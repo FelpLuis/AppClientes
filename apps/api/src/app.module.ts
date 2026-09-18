@@ -1,7 +1,16 @@
 import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
+import { AuthModule } from './auth/auth.module';
+import { ComumModule } from './comum/comum.module';
+import { EventosModule } from './eventos/eventos.module';
+import { MidiaModule } from './midia/midia.module';
+import { TicketsModule } from './tickets/tickets.module';
+import { WorkersModule } from './workers/workers.module';
+import { ContextoMiddleware } from './comum/contexto.middleware';
 import { FiltroDeExcecao } from './comum/filtro-excecao';
+import { IdempotenciaInterceptor } from './comum/idempotencia.interceptor';
+import { JwtAuthGuard } from './comum/jwt.guard';
 import { CABECALHO_REQUEST_ID, RequestIdMiddleware } from './comum/request-id.middleware';
 import { redigir } from './comum/redacao';
 import { config } from './config/config';
@@ -50,12 +59,25 @@ import { SaudeService } from './saude/saude.service';
         },
       }),
     }),
+    ComumModule,
+    EventosModule,
+    AuthModule,
+    TicketsModule,
+    MidiaModule,
+    WorkersModule,
   ],
   controllers: [SaudeController],
-  providers: [SaudeService, { provide: APP_FILTER, useClass: FiltroDeExcecao }],
+  providers: [
+    SaudeService,
+    { provide: APP_FILTER, useClass: FiltroDeExcecao },
+    // Autenticado por padrao: rota publica precisa dizer @Publico() explicitamente.
+    // O contrario — publico por padrao — deixa a proxima rota vazar por esquecimento.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_INTERCEPTOR, useClass: IdempotenciaInterceptor },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(RequestIdMiddleware, ContextoMiddleware).forRoutes('*');
   }
 }

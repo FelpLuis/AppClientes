@@ -1,8 +1,12 @@
 import { Controller, Get, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { Publico } from '../comum/jwt.guard';
 import { SaudeService } from './saude.service';
 
+// Sonda de infraestrutura: o orquestrador nao tem token. O corpo nao traz dado de
+// assinante — so nome de dependencia e latencia.
+@Publico()
 @ApiTags('operacao')
 @Controller()
 export class SaudeController {

@@ -4,15 +4,21 @@
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
-    "build": "prisma generate && tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json",
     "migrate": "dotenv -e ../../.env -- tsx src/migrate.ts && prisma generate",
     "migrate:down": "dotenv -e ../../.env -- tsx src/migrate.ts --down",
     "seed": "dotenv -e ../../.env -- tsx src/seed.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
-    "test": "dotenv -e ../../.env -- vitest run"
+    "test": "dotenv -e ../../.env -- vitest run",
+    "generate": "prisma generate"
   },
   "dependencies": {
     "@prisma/client": "^6.2.1",

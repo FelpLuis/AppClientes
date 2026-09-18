@@ -8,8 +8,24 @@ import {
 } from '@nestjs/common';
 import { CODIGOS_ERRO, MENSAGEM_PADRAO, type CodigoErro, type ErroApi } from '@updown/contracts';
 import type { Request, Response } from 'express';
-import { ZodError } from 'zod';
+import type { ZodError } from 'zod';
 import { redigir, redigirTexto } from './redacao';
+
+/**
+ * Reconhece o ZodError pela FORMA, nao por instanceof.
+ *
+ * `instanceof` compara identidade de classe. Quando o pnpm resolve duas copias do
+ * zod — uma para @updown/contracts, outra para a API — o schema lanca o erro de uma
+ * copia e o filtro compara com a classe da outra: a checagem da falso, e todo erro de
+ * validacao vira 500 na cara do cliente. Aconteceu de verdade no e2e desta sessao.
+ */
+function ehErroDeValidacao(e: unknown): e is ZodError {
+  return (
+    e instanceof Error &&
+    e.name === 'ZodError' &&
+    Array.isArray((e as { issues?: unknown }).issues)
+  );
+}
 
 const POR_STATUS: Record<number, CodigoErro> = {
   400: CODIGOS_ERRO.VALIDACAO,
@@ -46,7 +62,7 @@ export class FiltroDeExcecao implements ExceptionFilter {
     let mensagem = MENSAGEM_PADRAO.interno;
     let detalhes: ErroApi['detalhes'];
 
-    if (excecao instanceof ZodError) {
+    if (ehErroDeValidacao(excecao)) {
       status = HttpStatus.BAD_REQUEST;
       codigo = CODIGOS_ERRO.VALIDACAO;
       mensagem = MENSAGEM_PADRAO.validacao;

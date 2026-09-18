@@ -1,0 +1,134 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  abrirChamado,
+  consultaChamados,
+  consultaFila,
+  consultaMensagens,
+  enviarMensagem,
+  fecharChamado,
+  marcarComoLidas,
+} from '@updown/contracts';
+import type {
+  AbrirChamado,
+  ConsultaChamados,
+  ConsultaFila,
+  ConsultaMensagens,
+  EnviarMensagem,
+  FecharChamado,
+  MarcarComoLidas,
+} from '@updown/contracts';
+import type { Ator } from '../comum/contexto';
+import { AtorAtual } from '../comum/jwt.guard';
+import { LimiteDeTaxa } from '../comum/limite-de-taxa';
+import { PipeZod } from '../comum/pipe-zod';
+import { MensagensService } from '../mensagens/mensagens.service';
+import { TicketsService } from './tickets.service';
+
+@ApiTags('atendimento')
+@Controller('tickets')
+export class TicketsController {
+  constructor(
+    private readonly tickets: TicketsService,
+    private readonly mensagens: MensagensService,
+  ) {}
+
+  @Post()
+  @LimiteDeTaxa({ limite: 20, janelaSegundos: 3600 })
+  @ApiOperation({
+    summary: 'Abre um chamado',
+    description:
+      'Devolve o protocolo AAAAMMDD-NNNNNN. CNPJ em vendas ou suporte entra com ' +
+      'prioridade 1. Em cancelamento, o motivo e obrigatorio e fica registrado antes.',
+  })
+  abrir(@AtorAtual() ator: Ator, @Body(new PipeZod(abrirChamado)) corpo: AbrirChamado) {
+    return this.tickets.abrir(ator, corpo);
+  }
+
+  @Get()
+  @ApiOperation({
+    summary: 'Chamados do cliente',
+    description: 'Limitado aos ultimos 90 dias (§13.4 do plano de acao).',
+  })
+  listar(@AtorAtual() ator: Ator, @Query() consulta: unknown) {
+    return this.tickets.listarDoCliente(ator, consultaChamados.parse(consulta) as ConsultaChamados);
+  }
+
+  @Get('queue')
+  @ApiOperation({
+    summary: 'Fila do atendente',
+    description: 'Ordenada por prioridade e depois por abertura. Documento sempre mascarado.',
+  })
+  fila(@AtorAtual() ator: Ator, @Query() consulta: unknown) {
+    return this.tickets.fila(ator, consultaFila.parse(consulta) as ConsultaFila);
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Um chamado',
+    description: 'Chamado de outro cliente devolve 404, nao 403: 403 confirmaria que existe.',
+  })
+  buscar(@AtorAtual() ator: Ator, @Param('id', ParseUUIDPipe) id: string) {
+    return this.tickets.buscar(ator, id);
+  }
+
+  @Post(':id/close')
+  @ApiOperation({ summary: 'Encerra o chamado' })
+  fechar(
+    @AtorAtual() ator: Ator,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new PipeZod(fecharChamado)) corpo: FecharChamado,
+  ) {
+    return this.tickets.fechar(ator, id, corpo);
+  }
+
+  @Get(':id/messages')
+  @ApiOperation({
+    summary: 'Mensagens do chamado',
+    description: 'Use `desde` na reconexao para recuperar o que chegou enquanto estava offline.',
+  })
+  mensagensDo(
+    @AtorAtual() ator: Ator,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() consulta: unknown,
+  ) {
+    return this.mensagens.listar(ator, id, consultaMensagens.parse(consulta) as ConsultaMensagens);
+  }
+
+  @Post(':id/read')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Marca mensagens como lidas',
+    description:
+      'O aviso pelo socket e so para o outro lado ver na hora; a marcacao que vale e esta, ' +
+      'que grava no banco e sobrevive a reconexao.',
+  })
+  async marcarLidas(
+    @AtorAtual() ator: Ator,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new PipeZod(marcarComoLidas)) corpo: MarcarComoLidas,
+  ) {
+    return { marcadas: await this.mensagens.marcarLidas(ator, id, corpo.mensagemIds) };
+  }
+
+  @Post(':id/messages')
+  @LimiteDeTaxa({ limite: 120, janelaSegundos: 600 })
+  @ApiOperation({ summary: 'Envia mensagem no chamado' })
+  enviar(
+    @AtorAtual() ator: Ator,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new PipeZod(enviarMensagem)) corpo: EnviarMensagem,
+  ) {
+    return this.mensagens.enviar(ator, id, corpo);
+  }
+}

@@ -1,0 +1,312 @@
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type {
+  AbrirChamado,
+  Chamado,
+  ConsultaChamados,
+  ConsultaFila,
+  ItemDaFila,
+} from '@updown/contracts';
+import { decryptOptional, mascararDoc } from '@updown/db';
+import type { Ator } from '../comum/contexto';
+import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
+import { config } from '../config/config';
+import { EventosService } from '../eventos/eventos.service';
+import { calcularPrioridade, calcularSla } from './politica-prioridade';
+
+@Injectable()
+export class TicketsService {
+  constructor(
+    private readonly uow: UnidadeDeTrabalho,
+    private readonly eventos: EventosService,
+  ) {}
+
+  async abrir(ator: Ator, dados: AbrirChamado): Promise<Chamado> {
+    const customerId = ator.customerId;
+    if (!customerId) throw new ForbiddenException({ mensagem: 'Entre na sua conta para continuar.' });
+
+    return this.uow.executar(ator, async (tx, auditar) => {
+      const contrato = await tx.contract.findFirst({
+        where: {
+          customerId,
+          deletedAt: null,
+          ...(dados.contratoId ? { id: dados.contratoId } : {}),
+        },
+        select: { id: true, isDelinquent: true },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      const ehEmpresa = ator.ehEmpresa ?? false;
+      const entrada = {
+        canal: dados.canal,
+        ehEmpresa,
+        inadimplente: contrato?.isDelinquent ?? false,
+      };
+      const prioridade = calcularPrioridade(entrada);
+      const slaMinutos = calcularSla(entrada, {
+        cnpj: config().SLA_CNPJ_MINUTOS,
+        padrao: config().SLA_PADRAO_MINUTOS,
+      });
+
+      // Protocolo por funcao do banco: o UPSERT com RETURNING e atomico, entao dois
+      // clientes abrindo chamado no mesmo milissegundo recebem numeros diferentes.
+      const [linha] = await tx.$queryRawUnsafe<{ protocolo: string }[]>(
+        'SELECT proximo_protocolo() AS protocolo',
+      );
+      if (!linha) throw new Error('proximo_protocolo() nao devolveu numero.');
+      const protocolo = linha.protocolo;
+
+      const chamado = await tx.ticket.create({
+        data: {
+          protocol: protocolo,
+          customerId,
+          contractId: contrato?.id ?? null,
+          channel: dados.canal,
+          subtype: dados.subtipo ?? null,
+          subject: dados.assunto ?? null,
+          priority: prioridade,
+          slaDueAt: new Date(Date.now() + slaMinutos * 60_000),
+        },
+      });
+
+      // Fluxo de retencao: o motivo do cancelamento e registrado ANTES de o chamado
+      // existir para o atendente. Quem for atender ja abre a conversa sabendo o porque —
+      // perguntar de novo "por que quer cancelar?" e o que faz o cliente desistir de vez.
+      if (dados.canal === 'cancelamento' && dados.motivoCancelamento) {
+        await tx.message.create({
+          data: {
+            ticketId: chamado.id,
+            senderKind: 'system',
+            kind: 'sistema',
+            body: `Motivo informado pelo cliente: ${dados.motivoCancelamento}`,
+            metadata: { motivo_cancelamento: dados.motivoCancelamento },
+          },
+        });
+      }
+
+      if (dados.primeiraMensagem) {
+        await tx.message.create({
+          data: {
+            ticketId: chamado.id,
+            senderKind: 'customer',
+            senderId: customerId,
+            kind: 'texto',
+            body: dados.primeiraMensagem,
+          },
+        });
+      }
+
+      await auditar({
+        action: 'ticket.open',
+        entity: 'ticket',
+        entityId: chamado.id,
+        after: {
+          protocolo,
+          canal: dados.canal,
+          prioridade,
+          eh_empresa: ehEmpresa,
+          sla_minutos: slaMinutos,
+        },
+      });
+
+      await this.eventos.chamadoAtualizado(customerId, chamado.id, "aberto");
+      return this.paraChamado(chamado, 0, dados.primeiraMensagem ?? null);
+    });
+  }
+
+  /** Chamados do cliente, limitados a janela que o app mostra (§13.4: 90 dias). */
+  async listarDoCliente(ator: Ator, consulta: ConsultaChamados): Promise<Chamado[]> {
+    const desde = new Date(Date.now() - config().CUSTOMER_HISTORY_DAYS * 86400000);
+
+    return this.uow.executar(ator, async (tx) => {
+      const chamados = await tx.ticket.findMany({
+        where: {
+          customerId: ator.customerId ?? undefined,
+          openedAt: { gte: desde },
+          ...(consulta.status ? { status: consulta.status } : {}),
+          ...(consulta.canal ? { channel: consulta.canal } : {}),
+        },
+        orderBy: { openedAt: 'desc' },
+        take: consulta.limite,
+        ...(consulta.cursor ? { cursor: { id: consulta.cursor }, skip: 1 } : {}),
+      });
+
+      return Promise.all(chamados.map((c) => this.enriquecer(tx, c)));
+    });
+  }
+
+  /**
+   * Fila do atendente. A ordenacao (status, prioridade, abertura) e exatamente a do
+   * indice parcial `tickets_fila` criado na sessao 1 — mudar uma sem a outra faz o
+   * PostgreSQL varrer a tabela inteira.
+   */
+  async fila(ator: Ator, consulta: ConsultaFila): Promise<ItemDaFila[]> {
+    return this.uow.executar(ator, async (tx) => {
+      const chamados = await tx.ticket.findMany({
+        where: {
+          status: { not: 'fechado' },
+          ...(consulta.canal ? { channel: consulta.canal } : {}),
+          ...(consulta.apenasMeus && ator.id ? { assignedTo: ator.id } : {}),
+        },
+        orderBy: [{ priority: 'asc' }, { openedAt: 'asc' }],
+        take: consulta.limite,
+        include: {
+          customer: { select: { id: true, name: true, docType: true, docEnc: true } },
+          contract: { select: { isDelinquent: true } },
+        },
+      });
+
+      const agora = Date.now();
+      return Promise.all(
+        chamados.map(async (c) => {
+          const base = await this.enriquecer(tx, c);
+          const documento = decryptOptional(c.customer.docEnc as Buffer) ?? '';
+          return {
+            ...base,
+            cliente: {
+              id: c.customer.id,
+              nome: c.customer.name,
+              // Mascarado SEMPRE na listagem (§6.3, minimizacao). Ver o documento
+              // inteiro exige clique, justificativa e registro em audit_log.
+              documentoMascarado: mascararDoc(documento),
+              ehEmpresa: c.customer.docType === 'CNPJ',
+              inadimplente: c.contract?.isDelinquent ?? false,
+            },
+            esperandoHaSegundos: Math.floor((agora - c.openedAt.getTime()) / 1000),
+            slaEstourado: Boolean(c.slaDueAt && c.slaDueAt.getTime() < agora && !c.firstResponseAt),
+          } satisfies ItemDaFila;
+        }),
+      );
+    });
+  }
+
+  /**
+   * Busca um chamado do ator. Quem nao e dono recebe 404, NAO 403: um 403 confirmaria
+   * que o chamado existe, e "existe mas nao e seu" ja e informacao de outro cliente.
+   */
+  async buscar(ator: Ator, id: string): Promise<Chamado> {
+    return this.uow.executar(ator, async (tx) => {
+      // A RLS ja filtra por app.customer_id; o findFirst so devolve o que a politica
+      // deixou passar. Sao duas barreiras para o mesmo erro, de propósito.
+      const chamado = await tx.ticket.findFirst({ where: { id } });
+      if (!chamado) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
+      return this.enriquecer(tx, chamado);
+    });
+  }
+
+  async fechar(
+    ator: Ator,
+    id: string,
+    dados: { enviarConversaPorEmail: boolean; notaDeEncerramento?: string },
+  ): Promise<Chamado> {
+    return this.uow.executar(ator, async (tx, auditar) => {
+      const antes = await tx.ticket.findFirst({ where: { id } });
+      if (!antes) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
+      if (antes.status === 'fechado') {
+        // Fechar duas vezes nao e erro do cliente: ele tocou no botao duas vezes.
+        return this.enriquecer(tx, antes);
+      }
+
+      if (dados.notaDeEncerramento) {
+        await tx.message.create({
+          data: {
+            ticketId: id,
+            senderKind: ator.kind === 'staff' ? 'staff' : 'customer',
+            senderId: ator.id,
+            kind: 'sistema',
+            body: dados.notaDeEncerramento,
+          },
+        });
+      }
+
+      const fechado = await tx.ticket.update({
+        where: { id },
+        data: { status: 'fechado', closedAt: new Date() },
+      });
+
+      // A geracao do PDF vai para o outbox, nao para dentro do request (invariante 4):
+      // montar PDF e falar com SMTP sao chamadas externas e lentas.
+      if (dados.enviarConversaPorEmail) {
+        await tx.outbox.create({
+          data: {
+            topic: 'conversa.enviar_por_email',
+            payload: { ticketId: id, customerId: antes.customerId, protocolo: antes.protocol },
+          },
+        });
+      }
+
+      await auditar({
+        action: 'ticket.close',
+        entity: 'ticket',
+        entityId: id,
+        before: { status: antes.status },
+        after: {
+          status: 'fechado',
+          protocolo: antes.protocol,
+          conversa_por_email: dados.enviarConversaPorEmail,
+        },
+      });
+
+      await this.eventos.chamadoAtualizado(antes.customerId, id, "fechado");
+      return this.enriquecer(tx, fechado);
+    });
+  }
+
+  /** Conta nao lidas e pega a ultima mensagem. Uma consulta por chamado da lista. */
+  private async enriquecer(
+    tx: Tx,
+    c: {
+      id: string;
+      protocol: string;
+      channel: string;
+      subtype: string | null;
+      subject: string | null;
+      status: string;
+      priority: number;
+      openedAt: Date;
+      closedAt: Date | null;
+      slaDueAt: Date | null;
+    },
+  ): Promise<Chamado> {
+    const [naoLidas, ultima] = await Promise.all([
+      tx.message.count({ where: { ticketId: c.id, readAt: null, senderKind: { not: 'customer' } } }),
+      tx.message.findFirst({
+        where: { ticketId: c.id },
+        orderBy: { createdAt: 'desc' },
+        select: { body: true },
+      }),
+    ]);
+    return this.paraChamado(c, naoLidas, ultima?.body ?? null);
+  }
+
+  private paraChamado(
+    c: {
+      id: string;
+      protocol: string;
+      channel: string;
+      subtype: string | null;
+      subject: string | null;
+      status: string;
+      priority: number;
+      openedAt: Date;
+      closedAt: Date | null;
+      slaDueAt: Date | null;
+    },
+    naoLidas: number,
+    ultimaMensagem: string | null,
+  ): Chamado {
+    return {
+      id: c.id,
+      protocolo: c.protocol,
+      canal: c.channel as Chamado['canal'],
+      subtipo: c.subtype,
+      assunto: c.subject,
+      status: c.status as Chamado['status'],
+      prioridade: c.priority,
+      abertoEm: c.openedAt.toISOString(),
+      fechadoEm: c.closedAt?.toISOString() ?? null,
+      slaVenceEm: c.slaDueAt?.toISOString() ?? null,
+      naoLidas,
+      ultimaMensagem,
+    };
+  }
+}

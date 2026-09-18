@@ -8,13 +8,17 @@
     "start": "dotenv -e ../../.env -- node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
     "@updown/contracts": "workspace:*",
     "ioredis": "^5.4.2",
+    "jsonwebtoken": "^9.0.3",
     "pino": "^9.6.0",
     "ws": "^8.18.0"
   },
-  "devDependencies": { "@types/ws": "^8.5.13" }
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/ws": "^8.5.13"
+  }
 }

@@ -3,6 +3,10 @@ import { z } from 'zod';
 /**
  * Configuracao validada na PARTIDA, nao no primeiro uso.
  *
+ * ARMADILHA: nunca chame config() no escopo de modulo nem dentro de um decorator.
+ * Os dois sao avaliados no momento do import, ANTES de carregarConfig() rodar no
+ * main.ts, e a API nao sobe. Use fabrica (forRootAsync, useFactory) ou funcao.
+ *
  * Sem isto, um FIELD_ENCRYPTION_KEY ausente so aparece quando o primeiro cliente
  * tenta entrar — em producao, as 20h de uma sexta. Falhar cedo e barulhento e
  * melhor do que falhar tarde e silencioso.
@@ -12,6 +16,15 @@ const chaveBase64de32Bytes = z
   .refine((v) => Buffer.from(v, 'base64').length === 32, {
     message: 'precisa ser 32 bytes em base64 (gere com: openssl rand -base64 32)',
   });
+
+function paraSegundos(ttl: string): number {
+  const n = Number.parseInt(ttl, 10);
+  if (!Number.isFinite(n)) return 900;
+  if (ttl.endsWith('m')) return n * 60;
+  if (ttl.endsWith('h')) return n * 3600;
+  if (ttl.endsWith('d')) return n * 86400;
+  return n;
+}
 
 export const esquemaConfig = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -32,6 +45,24 @@ export const esquemaConfig = z.object({
   FIELD_ENCRYPTION_KEY: chaveBase64de32Bytes,
   DOC_HASH_PEPPER: chaveBase64de32Bytes,
   JWT_SECRET: z.string().min(32, 'JWT_SECRET curto demais (minimo 32 caracteres)'),
+  // Aceita '15m'/'2h'/'30d' no .env porque gente le isso melhor que 900,
+  // e entrega segundos para o codigo.
+  JWT_ACCESS_TTL: z.string().default('15m').transform(paraSegundos),
+  JWT_REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(30),
+
+  SMTP_HOST: z.string().min(1).default('localhost'),
+  SMTP_PORT: z.coerce.number().int().positive().default(1025),
+  EMAIL_REMETENTE: z.string().default('atendimento@updown.net.br'),
+
+  // Em dev o codigo e fixo e vai para o Mailpit. Em producao, provedor de SMS.
+  OTP_DEV_FIXED_CODE: z.string().regex(/^[0-9]{6}$/, 'O codigo de demonstracao tem 6 digitos.').default('000000'),
+  OTP_RATE_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(5),
+  OTP_TTL_SEGUNDOS: z.coerce.number().int().positive().default(600),
+  OTP_MAX_TENTATIVAS: z.coerce.number().int().positive().default(5),
+
+  CUSTOMER_HISTORY_DAYS: z.coerce.number().int().positive().default(90),
+  SLA_CNPJ_MINUTOS: z.coerce.number().int().positive().default(5),
+  SLA_PADRAO_MINUTOS: z.coerce.number().int().positive().default(60),
 });
 
 export type Config = z.infer<typeof esquemaConfig>;

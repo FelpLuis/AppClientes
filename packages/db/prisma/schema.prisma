@@ -55,6 +55,7 @@ model Customer {
   videoViews   VideoView[]
   mediaObjects MediaObject[]
   aiInteractions AiInteraction[]
+  authSessions   AuthSession[]
 
   @@map("customers")
 }
@@ -100,6 +101,7 @@ model AppInstall {
   customer      Customer      @relation(fields: [customerId], references: [id])
   raffleEntries RaffleEntry[]
   videoViews    VideoView[]
+  authSessions  AuthSession[]
 
   @@unique([customerId, deviceHash])
   @@map("app_installs")
@@ -211,14 +213,16 @@ model MediaObject {
   thumbKey       String?   @map("thumb_key")
   mime           String
   sizeBytes      BigInt    @map("size_bytes")
-  sha256         Bytes     @unique
+  sha256         Bytes
   scanStatus     String    @default("pending") @map("scan_status")
   exifStrippedAt DateTime? @map("exif_stripped_at") @db.Timestamptz(6)
+  rejectionReason String?  @map("rejection_reason")
   retentionUntil DateTime  @map("retention_until") @db.Date
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   customer Customer? @relation(fields: [customerId], references: [id])
 
+  @@index([sha256])
   @@map("media_objects")
 }
 
@@ -507,4 +511,34 @@ model AuditLog {
   hash       Bytes    @unique
 
   @@map("audit_log")
+}
+
+// Refresh token rotativo. Uma familia por login; reuso de token derruba a familia.
+model AuthSession {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  customerId    String    @map("customer_id") @db.Uuid
+  appInstallId  String    @map("app_install_id") @db.Uuid
+  familyId      String    @map("family_id") @db.Uuid
+  tokenHash     Bytes     @unique @map("token_hash")
+  parentId      String?   @map("parent_id") @db.Uuid
+  issuedAt      DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt        DateTime? @map("used_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?   @map("revoked_reason")
+  ip            String?   @db.Inet
+  userAgent     String?   @map("user_agent")
+
+  customer   Customer   @relation(fields: [customerId], references: [id])
+  appInstall AppInstall @relation(fields: [appInstallId], references: [id])
+
+  @@index([familyId])
+  @@map("auth_sessions")
+}
+
+model ProtocolCounter {
+  dia    DateTime @id @db.Date
+  ultimo BigInt
+
+  @@map("protocol_counters")
 }

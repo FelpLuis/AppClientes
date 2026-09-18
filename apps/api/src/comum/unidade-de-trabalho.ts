@@ -1,0 +1,60 @@
+import { Injectable } from '@nestjs/common';
+import { appendAudit, type EventoAuditoria } from '@updown/db';
+import { Prisma } from '@updown/db';
+import { exigirContexto, type Ator } from './contexto';
+import { PrismaService } from './prisma.service';
+
+export type Tx = Prisma.TransactionClient;
+
+/** O que o caso de uso informa ao auditar. Ator, request_id e IP vem do contexto. */
+export type EventoDeNegocio = Pick<EventoAuditoria, 'action' | 'entity'> &
+  Partial<Pick<EventoAuditoria, 'entityId' | 'before' | 'after'>>;
+
+export type Auditar = (evento: EventoDeNegocio) => Promise<void>;
+
+/**
+ * Transacao de negocio com contexto de RLS e auditoria embutidos.
+ *
+ * Tres coisas acontecem juntas ou nao acontecem:
+ *   1. `SET LOCAL app.customer_id` — a RLS passa a filtrar por este cliente;
+ *   2. o trabalho de negocio;
+ *   3. os eventos de auditoria, na MESMA transacao (invariante 1).
+ *
+ * Se a regra falha, a auditoria nao fica orfa. Se a auditoria falha, o negocio nao
+ * acontece. O `SET LOCAL` morre no COMMIT, e e isso que impede o contexto de um
+ * cliente vazar para a proxima requisicao que pegar a mesma conexao do pool.
+ */
+@Injectable()
+export class UnidadeDeTrabalho {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async executar<T>(ator: Ator, trabalho: (tx: Tx, auditar: Auditar) => Promise<T>): Promise<T> {
+    const ctx = exigirContexto();
+
+    return this.prisma.$transaction(
+      async (tx: Tx) => {
+        await tx.$executeRawUnsafe('SELECT set_config($1, $2, true)', 'app.actor_kind', ator.kind);
+        await tx.$executeRawUnsafe(
+          'SELECT set_config($1, $2, true)',
+          'app.customer_id',
+          ator.customerId ?? '',
+        );
+
+        const auditar: Auditar = async (evento) => {
+          await appendAudit(tx, {
+            ...evento,
+            actorKind: ator.kind,
+            actorId: ator.id,
+            requestId: ctx.requestId,
+            ip: ctx.ip,
+            userAgent: ctx.userAgent,
+          });
+        };
+
+        return trabalho(tx, auditar);
+      },
+      // O e2e sobe contêiner e faz upload no meio da transacao; 5 s (o padrao) aperta.
+      { timeout: 20000, maxWait: 10000 },
+    );
+  }
+}

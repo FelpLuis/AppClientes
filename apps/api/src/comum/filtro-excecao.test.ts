@@ -84,3 +84,26 @@ describe('FiltroDeExcecao', () => {
     expect(JSON.stringify(resposta)).not.toContain('52998224725999');
   });
 });
+
+describe('reconhecimento do erro de validacao', () => {
+  it('reconhece ZodError vindo de OUTRA copia do zod', () => {
+    // O bug real: com duas copias do zod no node_modules, `instanceof` da falso e
+    // todo erro de validacao virava 500 na cara do cliente.
+    const deOutraCopia = new Error('invalid') as Error & { issues: unknown[] };
+    deOutraCopia.name = 'ZodError';
+    deOutraCopia.issues = [{ path: ['documento'], message: 'Obrigatorio' }];
+
+    const { host, corpo } = contexto();
+    new FiltroDeExcecao().catch(deOutraCopia, host);
+
+    const resposta = corpo.json.mock.calls[0]![0] as { codigo: string; detalhes: unknown[] };
+    expect(resposta.codigo).toBe('validacao');
+    expect(resposta.detalhes).toHaveLength(1);
+  });
+
+  it('nao confunde erro comum com erro de validacao', () => {
+    const { host, corpo } = contexto();
+    new FiltroDeExcecao().catch(new Error('falha qualquer'), host);
+    expect((corpo.json.mock.calls[0]![0] as { codigo: string }).codigo).toBe('interno');
+  });
+});

@@ -35,3 +35,12 @@ describe('PipeZod', () => {
     }
   });
 });
+
+describe('PipeZod aplicado no lugar errado', () => {
+  it('acusa uso em parametro de decorator proprio', () => {
+    // Era o bug real: @UsePipes no metodo aplicava o schema tambem ao @AtorAtual(),
+    // e o cliente recebia "campo obrigatorio" sobre um campo que mandou certo.
+    const pipe = new PipeZod(z.object({ canal: z.string() }));
+    expect(() => pipe.transform({ kind: 'customer' }, { type: 'custom' })).toThrow(/@Body/);
+  });
+});
