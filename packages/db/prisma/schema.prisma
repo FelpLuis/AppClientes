@@ -1,0 +1,510 @@
+// Espelho do esquema real, escrito a mao. A fonte da verdade e
+// migrations/manual/*.sql — ver packages/db/README.md.
+//
+// A URL padrao e a do papel RESTRITO (updown_app), sujeito a RLS. Migrations e seed
+// passam DATABASE_URL (dono) explicitamente. Assim, esquecer de configurar nao vira
+// "a API rodou como dona e a RLS nao valeu nada".
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL_APP")
+}
+
+model Plan {
+  id                String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ixcPlanId         BigInt?   @unique @map("ixc_plan_id")
+  name              String
+  speedDownMbps     Int       @map("speed_down_mbps")
+  speedUpMbps       Int       @map("speed_up_mbps")
+  monthlyPriceCents Int       @map("monthly_price_cents")
+  status            String    @default("ativo")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  contracts Contract[]
+
+  @@map("plans")
+}
+
+model Customer {
+  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ixcId      BigInt?   @unique @map("ixc_id")
+  docType    String    @map("doc_type")
+  docHash    Bytes     @unique @map("doc_hash")
+  docEnc     Bytes     @map("doc_enc")
+  name       String
+  emailEnc   Bytes?    @map("email_enc")
+  phoneEnc   Bytes?    @map("phone_enc")
+  addressEnc Bytes?    @map("address_enc")
+  syncedAt   DateTime? @map("synced_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  contracts    Contract[]
+  appInstalls  AppInstall[]
+  tickets      Ticket[]
+  consents     Consent[]
+  coupons      Coupon[]
+  referrals    Referral[]
+  videoViews   VideoView[]
+  mediaObjects MediaObject[]
+  aiInteractions AiInteraction[]
+
+  @@map("customers")
+}
+
+model Contract {
+  id            String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  customerId    String      @map("customer_id") @db.Uuid
+  ixcContractId BigInt?   @unique @map("ixc_contract_id")
+  planId        String?     @map("plan_id") @db.Uuid
+  status        String    @default("ativo")
+  isDelinquent  Boolean   @default(false) @map("is_delinquent")
+  daysOverdue   Int       @default(0) @map("days_overdue")
+  addressEnc    Bytes?    @map("address_enc")
+  activatedAt   DateTime? @map("activated_at") @db.Timestamptz(6)
+  syncedAt      DateTime  @default(now()) @map("synced_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  customer      Customer       @relation(fields: [customerId], references: [id])
+  plan          Plan?          @relation(fields: [planId], references: [id])
+  tickets       Ticket[]
+  deviceActions DeviceAction[]
+  trustReleases TrustRelease[]
+  raffleEntries RaffleEntry[]
+  raffleResults RaffleResult[]
+  referrals     Referral[]
+
+  @@map("contracts")
+}
+
+model AppInstall {
+  id          String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  customerId  String      @map("customer_id") @db.Uuid
+  platform    String
+  pushToken   String?   @map("push_token")
+  appVersion  String    @map("app_version")
+  deviceHash  Bytes     @map("device_hash")
+  firstSeenAt DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  raffleEntries RaffleEntry[]
+  videoViews    VideoView[]
+
+  @@unique([customerId, deviceHash])
+  @@map("app_installs")
+}
+
+model Role {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  key         String   @unique
+  name        String
+  permissions String[]
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  staffUsers StaffUser[]
+
+  @@map("roles")
+}
+
+model StaffUser {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  roleId       String    @map("role_id") @db.Uuid
+  email        String    @unique
+  name         String
+  passwordHash String    @map("password_hash")
+  mfaSecretEnc Bytes?    @map("mfa_secret_enc")
+  mfaEnabled   Boolean   @default(false) @map("mfa_enabled")
+  status       String    @default("ativo")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  role    Role     @relation(fields: [roleId], references: [id])
+  tickets Ticket[]
+
+  @@map("staff_users")
+}
+
+model Consent {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  customerId  String   @map("customer_id") @db.Uuid
+  kind        String
+  granted     Boolean
+  textVersion String   @map("text_version")
+  source      String
+  ip          String?  @db.Inet
+  userAgent   String?  @map("user_agent")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@map("consents")
+}
+
+model Ticket {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  protocol        String    @unique
+  customerId      String    @map("customer_id") @db.Uuid
+  contractId      String?   @map("contract_id") @db.Uuid
+  channel         String
+  subtype         String?
+  subject         String?
+  priority        Int       @default(3) @db.SmallInt
+  status          String    @default("aberto")
+  assignedTo      String?   @map("assigned_to") @db.Uuid
+  slaDueAt        DateTime? @map("sla_due_at") @db.Timestamptz(6)
+  firstResponseAt DateTime? @map("first_response_at") @db.Timestamptz(6)
+  openedAt        DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt        DateTime? @map("closed_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  customer       Customer        @relation(fields: [customerId], references: [id])
+  contract       Contract?       @relation(fields: [contractId], references: [id])
+  assignee       StaffUser?      @relation(fields: [assignedTo], references: [id])
+  messages       Message[]
+  aiInteractions AiInteraction[]
+
+  @@index([status, priority, openedAt])
+  @@map("tickets")
+}
+
+// Tabela PARTICIONADA por mes. A PK composta existe porque a chave de particao
+// precisa fazer parte da chave primaria — nao e escolha de modelagem.
+model Message {
+  id          String   @default(dbgenerated("uuidv7()")) @db.Uuid
+  ticketId    String   @map("ticket_id") @db.Uuid
+  senderKind  String   @map("sender_kind")
+  senderId    String?  @map("sender_id") @db.Uuid
+  kind        String   @default("texto")
+  body        String?
+  metadata    Json     @default("{}")
+  clientMsgId String?  @map("client_msg_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt      DateTime? @map("read_at") @db.Timestamptz(6)
+
+  ticket Ticket @relation(fields: [ticketId], references: [id])
+
+  @@id([id, createdAt])
+  @@index([ticketId, createdAt])
+  @@map("messages")
+}
+
+model MediaObject {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  messageId      String?   @map("message_id") @db.Uuid
+  customerId     String?   @map("customer_id") @db.Uuid
+  bucketKey      String    @map("bucket_key")
+  thumbKey       String?   @map("thumb_key")
+  mime           String
+  sizeBytes      BigInt    @map("size_bytes")
+  sha256         Bytes     @unique
+  scanStatus     String    @default("pending") @map("scan_status")
+  exifStrippedAt DateTime? @map("exif_stripped_at") @db.Timestamptz(6)
+  retentionUntil DateTime  @map("retention_until") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer? @relation(fields: [customerId], references: [id])
+
+  @@map("media_objects")
+}
+
+model DeviceAction {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  contractId     String    @map("contract_id") @db.Uuid
+  action         String
+  requestedBy    String    @map("requested_by")
+  actorId        String    @map("actor_id") @db.Uuid
+  idempotencyKey String    @unique @map("idempotency_key")
+  status         String    @default("queued")
+  genieacsTaskId String?   @map("genieacs_task_id")
+  payloadHash    Bytes?    @map("payload_hash")
+  result         Json?
+  errorMessage   String?   @map("error_message")
+  requestId      String?   @map("request_id") @db.Uuid
+  requestedAt    DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  contract Contract @relation(fields: [contractId], references: [id])
+
+  @@map("device_actions")
+}
+
+model TrustRelease {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  contractId  String    @map("contract_id") @db.Uuid
+  grantedAt   DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  grantedBy   String    @map("granted_by")
+  actorId     String    @map("actor_id") @db.Uuid
+  ixcResponse Json      @default("{}") @map("ixc_response")
+  reason      String?
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  contract Contract @relation(fields: [contractId], references: [id])
+
+  @@map("trust_releases")
+}
+
+model Partner {
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name             String
+  cnpjHash         Bytes     @unique @map("cnpj_hash")
+  cnpjEnc          Bytes     @map("cnpj_enc")
+  siteUrl          String?   @map("site_url")
+  logoKey          String?   @map("logo_key")
+  category         String
+  status           String    @default("pendente")
+  contractSignedAt DateTime? @map("contract_signed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  offers Offer[]
+
+  @@map("partners")
+}
+
+model Offer {
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  partnerId        String   @map("partner_id") @db.Uuid
+  title            String
+  rulesMd          String   @map("rules_md")
+  discountType     String   @map("discount_type")
+  discountValue    Int      @default(0) @map("discount_value")
+  totalQuota       Int?     @map("total_quota")
+  perCustomerQuota Int      @default(1) @map("per_customer_quota")
+  startsAt         DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt           DateTime @map("ends_at") @db.Timestamptz(6)
+  status           String   @default("rascunho")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  partner Partner  @relation(fields: [partnerId], references: [id])
+  coupons Coupon[]
+
+  @@map("offers")
+}
+
+model Coupon {
+  id                    String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  offerId               String    @map("offer_id") @db.Uuid
+  customerId            String    @map("customer_id") @db.Uuid
+  codeHmac              Bytes     @unique @map("code_hmac")
+  issuedAt              DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  expiresAt             DateTime  @map("expires_at") @db.Timestamptz(6)
+  redeemedAt            DateTime? @map("redeemed_at") @db.Timestamptz(6)
+  redeemedByPartnerUser String?   @map("redeemed_by_partner_user")
+
+  offer    Offer    @relation(fields: [offerId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@unique([offerId, customerId])
+  @@map("coupons")
+}
+
+model Raffle {
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  title              String
+  rulesMd            String    @map("rules_md")
+  prizeDescription   String    @map("prize_description")
+  eligibilityRef     String    @map("eligibility_ref")
+  seedCommitHash     Bytes?    @map("seed_commit_hash")
+  commitPublishedAt  DateTime? @map("commit_published_at") @db.Timestamptz(6)
+  drawAt             DateTime  @map("draw_at") @db.Timestamptz(6)
+  externalEntropyRef String?   @map("external_entropy_ref")
+  status             String    @default("rascunho")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  snapshots RaffleSnapshot[]
+  entries   RaffleEntry[]
+  results   RaffleResult[]
+
+  @@map("raffles")
+}
+
+model RaffleSnapshot {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  raffleId       String   @map("raffle_id") @db.Uuid
+  takenAt        DateTime @default(now()) @map("taken_at") @db.Timestamptz(6)
+  entriesCount   Int      @map("entries_count")
+  snapshotSha256 Bytes    @map("snapshot_sha256")
+  fileKey        String   @map("file_key")
+
+  raffle Raffle @relation(fields: [raffleId], references: [id])
+
+  @@map("raffle_snapshots")
+}
+
+model RaffleEntry {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  raffleId     String   @map("raffle_id") @db.Uuid
+  contractId   String   @map("contract_id") @db.Uuid
+  appInstallId String?  @map("app_install_id") @db.Uuid
+  ticketNumber BigInt   @map("ticket_number")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  raffle     Raffle      @relation(fields: [raffleId], references: [id])
+  contract   Contract    @relation(fields: [contractId], references: [id])
+  appInstall AppInstall? @relation(fields: [appInstallId], references: [id])
+
+  @@unique([raffleId, contractId])
+  @@unique([raffleId, ticketNumber])
+  @@map("raffle_entries")
+}
+
+model RaffleResult {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  raffleId     String    @map("raffle_id") @db.Uuid
+  position     Int       @default(1) @db.SmallInt
+  ticketNumber BigInt    @map("ticket_number")
+  contractId   String    @map("contract_id") @db.Uuid
+  seedRevealed String    @map("seed_revealed")
+  proof        Json
+  verifiedAt   DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  raffle   Raffle   @relation(fields: [raffleId], references: [id])
+  contract Contract @relation(fields: [contractId], references: [id])
+
+  @@unique([raffleId, position])
+  @@map("raffle_results")
+}
+
+model Referral {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  referrerCustomerId  String   @map("referrer_customer_id") @db.Uuid
+  referredDocHash     Bytes?   @map("referred_doc_hash")
+  code                String   @unique
+  status              String   @default("enviado")
+  convertedContractId String?  @map("converted_contract_id") @db.Uuid
+  rewardStatus        String   @default("pendente") @map("reward_status")
+  rewardAmountCents   Int      @default(0) @map("reward_amount_cents")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  referrer          Customer  @relation(fields: [referrerCustomerId], references: [id])
+  convertedContract Contract? @relation(fields: [convertedContractId], references: [id])
+
+  @@unique([referrerCustomerId, referredDocHash])
+  @@map("referrals")
+}
+
+model Video {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  title          String
+  description    String?
+  hlsKey         String    @map("hls_key")
+  thumbKey       String?   @map("thumb_key")
+  durationS      Int       @map("duration_s")
+  requiredStatus String    @default("ativo") @map("required_status")
+  publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  views VideoView[]
+
+  @@map("videos")
+}
+
+model VideoView {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  videoId      String   @map("video_id") @db.Uuid
+  customerId   String   @map("customer_id") @db.Uuid
+  appInstallId String?  @map("app_install_id") @db.Uuid
+  watchedS     Int      @default(0) @map("watched_s")
+  at           DateTime @default(now()) @db.Timestamptz(6)
+
+  video      Video       @relation(fields: [videoId], references: [id])
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  appInstall AppInstall? @relation(fields: [appInstallId], references: [id])
+
+  @@map("video_views")
+}
+
+model AiInteraction {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ticketId            String?  @map("ticket_id") @db.Uuid
+  customerId          String?  @map("customer_id") @db.Uuid
+  model               String
+  intent              String?
+  promptTokens        Int      @default(0) @map("prompt_tokens")
+  completionTokens    Int      @default(0) @map("completion_tokens")
+  costBrl             Decimal  @default(0) @map("cost_brl") @db.Decimal(10, 4)
+  latencyMs           Int?     @map("latency_ms")
+  toolCalls           Json     @default("[]") @map("tool_calls")
+  suggestedAction     String?  @map("suggested_action")
+  confirmedByCustomer Boolean  @default(false) @map("confirmed_by_customer")
+  requestId           String?  @map("request_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket   Ticket?   @relation(fields: [ticketId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id])
+
+  @@map("ai_interactions")
+}
+
+model Outbox {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  topic          String
+  payload        Json
+  idempotencyKey String?   @unique @map("idempotency_key")
+  requestId      String?   @map("request_id") @db.Uuid
+  availableAt    DateTime  @default(now()) @map("available_at") @db.Timestamptz(6)
+  attempts       Int       @default(0) @db.SmallInt
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(6)
+  processedAt    DateTime? @map("processed_at") @db.Timestamptz(6)
+  lastError      String?   @map("last_error")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("outbox")
+}
+
+model IdempotencyKey {
+  key            String    @id
+  actorKind      String    @map("actor_kind")
+  actorId        String?   @map("actor_id") @db.Uuid
+  route          String
+  requestHash    Bytes     @map("request_hash")
+  responseStatus Int?      @map("response_status") @db.SmallInt
+  responseBody   Json?     @map("response_body")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+
+  @@map("idempotency_keys")
+}
+
+// Append-only. Um gatilho no banco recusa UPDATE, DELETE e TRUNCATE — inclusive
+// para o dono. Escrever aqui so por appendAudit(), nunca por prisma.auditLog.create.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actorKind  String   @map("actor_kind")
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entity     String
+  entityId   String?  @map("entity_id") @db.Uuid
+  before     Json?
+  after      Json?
+  ip         String?  @db.Inet
+  userAgent  String?  @map("user_agent")
+  requestId  String   @map("request_id") @db.Uuid
+  prevHash   Bytes    @map("prev_hash")
+  hash       Bytes    @unique
+
+  @@map("audit_log")
+}

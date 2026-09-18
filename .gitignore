@@ -1,0 +1,32 @@
+# segredos
+.env
+.env.local
+*.pem
+*.key
+
+# node
+node_modules/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# next
+.next/
+out/
+next-env.d.ts
+
+# flutter
+apps/mobile/.dart_tool/
+apps/mobile/build/
+apps/mobile/.flutter-plugins*
+apps/mobile/ios/Pods/
+
+# logs e temporarios
+logs/
+*.log
+.DS_Store
+coverage/
+
+# midia de demonstracao pesada
+docs/demo/*.mp4

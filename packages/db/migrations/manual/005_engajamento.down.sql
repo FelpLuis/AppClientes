@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS video_views;
+DROP TABLE IF EXISTS videos;
+DROP TABLE IF EXISTS referrals;
+DROP TABLE IF EXISTS raffle_results;
+DROP TABLE IF EXISTS raffle_entries;
+DROP TABLE IF EXISTS raffle_snapshots;
+DROP TABLE IF EXISTS raffles;
+DROP TABLE IF EXISTS coupons;
+DROP TABLE IF EXISTS offers;
+DROP TABLE IF EXISTS partners;
