@@ -5,186 +5,174 @@
 
 ## Sessão atual
 
-**Concluída:** Sessão 2 — Atendimento no backend (18/09/2026)
-**Próxima:** Sessão 3 — App do assinante em Flutter (`/sessao-3`)
+**Concluída:** Sessão 3 — App do assinante em Flutter (21/09/2026)
+**Próxima:** Sessão 4 — Autoatendimento + console do atendente (`/sessao-4`)
 
-**Primeiro passo concreto:** criar `apps/mobile/` a partir de `../chat/` e ligar a tela de
-login em `POST /auth/otp` → `POST /auth/verify`. O contrato já está tipado em
-`packages/contracts/src/auth.ts` — o app manda `documento` (só dígitos) e `aparelho`
-(impressão estável do aparelho, mínimo 8 caracteres), e recebe `accessToken` (15 min),
-`refreshToken` (30 dias) e `appInstallId`. Em desenvolvimento o código é sempre `000000`
-e também chega no Mailpit (http://localhost:8025).
+**Primeiro passo concreto:** autenticação de atendente por HTTP, que ficou faltando
+desde a sessão 2 — `POST /auth/staff/login` com Argon2id e TOTP (§6.1). Sem ela,
+`GET /tickets/queue` está no ar mas inalcançável: um cliente autenticado só enxerga os
+próprios chamados, porque a RLS filtra por `app.customer_id`. O seed já cria 5
+atendentes com papéis distintos em `packages/db/src/seed.ts`, com um hash de senha
+**de mentira** que precisa ser trocado por Argon2id de verdade.
 
-Para testar o app contra a API: `pnpm tsx scripts/documentos-de-demo.ts` imprime CPFs e
-CNPJs válidos da base de demonstração.
-
-**Duas coisas que o app precisa respeitar desde a primeira tela:**
-- o refresh é **rotativo**: guarde sempre o último `refreshToken` recebido e nunca
-  reenvie um já usado — o servidor derruba a sessão inteira ao detectar reuso;
-- toda escrita aceita `Idempotency-Key`; o app deve gerar uma por ação do usuário, para
-  que o duplo toque não abra dois chamados.
+Depois disso: `IxcAdapter` e `GenieAcsAdapter` atrás da interface, as ações de rede
+(reiniciar, trocar senha do Wi-Fi, liberar 48 h) pela fila, e o console em `apps/admin`.
 
 ## Situação por sessão
 
 | # | Sessão | Estado | Demonstrável |
 |---|---|---|---|
-| 1 | Fundação | **pronta** | esquema, RLS, cripto de campo, auditoria encadeada, `/health` |
-| 2 | Atendimento (backend) | **pronta** | login por OTP, chamado com protocolo, chat em tempo real, mídia |
-| 3 | App do assinante | não iniciada | — |
+| 1 | Fundação | **pronta** | esquema, RLS, cripto de campo, auditoria encadeada |
+| 2 | Atendimento (backend) | **pronta** | OTP, chamado com protocolo, chat, mídia |
+| 3 | App do assinante | **pronta** | login, home dos 6 canais, conversa com o backend real |
 | 4 | Autoatendimento + console | não iniciada | — |
 | 5 | Engajamento | não iniciada | — |
 | 6 | IA + demonstração | não iniciada | — |
 
-## Critérios de aceite da sessão 2
+## Critérios de aceite da sessão 3
 
-O e2e é `apps/api/test/atendimento.e2e-spec.ts` — 25 testes contra o Postgres, o Redis,
-o MinIO e o ws-gw do compose. Rodar com `pnpm dev:ws && pnpm test:e2e`.
+| Critério | Resultado |
+|---|---|
+| `flutter run` conversa com o backend real: login, chamado, texto | **passou** — percorrido no navegador contra API, ws-gw, Postgres e Redis de verdade |
+| Recebe resposta pelo WebSocket em tempo real | **passou parcialmente** — ver abaixo |
+| Mesmo fluxo em Android físico ou emulador | **não passou** — não há emulador nem aparelho nesta máquina |
+| Avião ligado: mensagem pendente sobe sozinha sem duplicar | **passou parcialmente** — coberto por teste de widget, não exercitado com rede real desligada |
+| Conta CNPJ mostra o selo empresarial | **passou** — com teste de widget |
+| `flutter analyze` sem avisos | **passou** — "No issues found" |
 
-| # | Critério | Resultado |
-|---|---|---|
-| 1 | OTP → login → chamado em `suporte` → protocolo devolvido | **passou** — `20260918-NNNNNN` |
-| 2 | Envia texto e uma foto (upload real no MinIO) | **passou** — presign, PUT direto, confirm |
-| 3 | Segundo socket recebe a mensagem em menos de 500 ms | **passou** |
-| 4 | CNPJ abre chamado e aparece **acima** do anterior na fila | **passou parcialmente** — ver abaixo |
-| 5 | Cliente B recebe 404 no chamado de A | **passou** — 404 em ler, listar e responder |
-| 6 | Mesma requisição com o mesmo `Idempotency-Key` não duplica | **passou** — e corpo diferente dá 409 |
-| 7 | `verificar-auditoria.ts` íntegro e eventos esperados presentes | **passou** — 165 eventos, cadeia fecha |
+**Sobre o tempo real.** A conversa aberta recebe a mensagem do atendente pelo socket —
+`scripts/responder-como-atendente.ts` publica no Redis e a bolha aparece. Mas a **home**
+não atualiza o contador de não lidas sozinha, porque o app só assina a sala do chamado
+ao abrir o chat. Está registrado como defeito abaixo, com a correção já identificada.
 
-**Sobre o critério 4 — o que exatamente foi verificado.** A prioridade é conferida ponta
-a ponta por HTTP (o chamado do CNPJ volta com `prioridade: 1`, o do CPF com `3`), e a
-ordenação da fila é exercitada chamando `TicketsService.fila()` com um ator `staff`
-contra o Postgres real. **A fila não foi percorrida por HTTP** porque não existe
-autenticação de atendente ainda — ela é da sessão 4. A ordenação, o índice parcial e o
-mascaramento do documento testados são exatamente os que o console vai usar.
+**Sobre o Android.** Não foi possível verificar: esta máquina não tem emulador nem
+aparelho conectado. O que existe de plataforma está pronto (o projeto Android veio de
+`../chat/`), e o app usa `--dart-define=API_URL/WS_URL` justamente para apontar para o
+IP da máquina a partir do aparelho. Precisa ser feito antes da demonstração.
 
-Além dos sete, o e2e cobre: recusa de arquivo cujo conteúdo não bate com o tipo
-declarado, pós-processamento da mídia (varredura, EXIF, miniatura), limite de 5 OTP por
-hora, rotação de refresh com detecção de reuso, confirmação de leitura e fechamento com
-envio da conversa por e-mail.
+**Sobre a fila offline.** O caminho está implementado e testado em `test/conversa_test.dart`
+(mensagem sem rede fica na tela, reenvio não duplica), mas não foi exercitado desligando
+a rede de verdade no navegador.
 
-`pnpm check`: 17 tarefas, 89 testes unitários verdes.
+`flutter test`: 24 testes. `pnpm check`: 17 tarefas, 94 testes. Auditoria: 308 eventos,
+cadeia íntegra.
 
 ## Cortado pela linha de corte
 
 | Item | Motivo | Volta em |
 |---|---|---|
-| Transcodificação de áudio | Depende de `ffmpeg`, que não está no compose. O áudio sobe, é validado por magic bytes e fica disponível no formato original — só não é normalizado. | Sessão 6, junto com a transcrição que o §13.5 exige por acessibilidade |
+| Vídeo no chat | Foto e áudio cobrem o caso de uso do suporte; vídeo custa transcodificação, que já tinha sido cortada na sessão 2 | 6 |
+| Transcrição do áudio | §13.5 exige, mas depende da IA | 6 |
 
-Nada mais foi cortado: PDF da conversa por e-mail e presença/digitando entraram.
+Tema escuro e fila offline **não** foram cortados: os dois entraram.
 
 ## Defeitos conhecidos
 
-- `[média]` **Não existe autenticação de atendente por HTTP.** `GET /tickets/queue` está
-  no ar e funciona, mas hoje só um ator `staff` construído em código chega nela — um
-  cliente autenticado recebe apenas os próprios chamados, porque a RLS filtra por
-  `app.customer_id`. Senha Argon2id + TOTP são o §6.1 e são a primeira tarefa da sessão 4.
-  — `apps/api/src/tickets/tickets.controller.ts` — visível na demo? não.
-- `[baixa]` **Reserva de upload abandonada não é limpa.** Um `POST /media/presign` sem
-  `confirm` deixa a linha em `pending` para sempre (6 no banco agora, todas de teste).
-  Precisa de um job de expurgo por `created_at`. — `apps/api/src/midia/midia.service.ts` —
-  visível na demo? não.
-- `[baixa]` **A varredura antivírus é simulada.** `VarreduraService` recusa EICAR e
-  assinatura de executável, mas não há ClamAV no compose. Está marcado como mock no
-  próprio arquivo, como o `IxcAdapter`. — `apps/api/src/workers/varredura.service.ts` —
-  visível na demo? não.
-- `[baixa]` **O worker roda no mesmo processo da API.** Correto para a demonstração
-  (um comando sobe tudo), errado para produção: uma imagem grande em processamento
-  concorre com o atendimento. Separar é mudar o `main.ts`, não o desenho — o outbox e a
-  fila já estão prontos. — `apps/api/src/workers/outbox.relay.ts` — visível na demo? não.
+- `[média]` **A home não atualiza o contador de não lidas em tempo real.** O app só
+  assina a sala do chamado quando o chat abre, então uma resposta do atendente só
+  aparece no contador depois de recarregar a home. A correção é assinar os chamados
+  abertos logo após `carregar()`, em `ChamadosEstado`. — `apps/mobile/lib/estado/chamados_estado.dart`
+  — visível na demo? **sim**, se a demonstração deixar a home aberta esperando resposta.
+- `[média]` **Sem autenticação de atendente por HTTP** (herdado da sessão 2).
+  `GET /tickets/queue` está no ar mas inalcançável na prática. É a primeira tarefa da
+  sessão 4. — `apps/api/src/tickets/tickets.controller.ts` — visível na demo? não.
+- `[baixa]` **Capturas de tela ainda não estão em `docs/demo/`.** As telas foram
+  percorridas e conferidas, mas o painel de navegador desta máquina não gravou os
+  arquivos. `docs/demo/README.md` tem o passo a passo para gerá-las. — visível na demo?
+  não, mas bloqueia o material impresso de aprovação.
+- `[baixa]` **Reserva de upload abandonada não é limpa** (herdado da sessão 2).
+- `[baixa]` **Varredura antivírus é simulada** (herdado da sessão 2).
 
 ## Defeitos encontrados e corrigidos nesta sessão
 
-Seis, quatro deles achados pelo próprio e2e. Ficam registrados porque são o tipo de erro
-que volta:
-
-1. **A revogação por reuso de refresh era desfeita.** O `throw` do 401 acontecia dentro
-   da transação, então o Prisma fazia rollback da revogação da família e do evento de
-   auditoria junto. O controle de segurança existia e não fazia nada: o token clonado
-   continuava valendo. Agora a transação sempre fecha e o 401 é lançado fora dela.
-2. **Todo erro de validação podia virar 500.** O filtro usava `instanceof ZodError`. Com
-   duas cópias do zod resolvidas pelo pnpm — uma para `@updown/contracts`, outra para a
-   API — a comparação dá falso. Agora o erro é reconhecido pela forma (`name` mais
-   `issues`), com teste.
-3. **`@UsePipes` no método validava o ator como se fosse o corpo.** O pipe se aplica a
-   todos os argumentos do handler, inclusive `@AtorAtual()`, e o cliente recebia
-   "campo obrigatório" sobre um campo que mandou certo. Os pipes passaram para o
-   parâmetro, e o `PipeZod` agora acusa o uso errado com erro de programação.
-4. **`UNIQUE (sha256)` em `media_objects` impedia a deduplicação que deveria servir.**
-   A tabela tem uma linha por anexo, não por arquivo: dois clientes mandando o mesmo
-   print são dois anexos com o mesmo conteúdo. Migration 013 troca por índice comum.
-5. **Mídia recusada era apagada fisicamente** — e a aplicação nem tem permissão de
-   `DELETE` (§4: exclusão lógica). Agora vira `scan_status = 'rejected'` com o motivo,
-   que também é a prova de que alguém tentou.
-6. **Config lida em decorator derrubava a API na partida.** Mesma armadilha da sessão 1:
-   decorator é avaliado no import, antes de `carregarConfig()`. O `@LimiteDeTaxa` passou
-   a aceitar função, e a armadilha está documentada no topo de `config.ts`.
+1. **O cliente HTTP e o canal de eventos eram criados dentro do `build()`.** Cada
+   reconstrução fazia instâncias novas, então quem assinava a conversa não era quem
+   estava conectado ao servidor: o socket abria, ninguém entrava na sala, e a resposta
+   do atendente não chegava — sem erro nenhum na tela. Agora nascem uma vez, em
+   `_AppDoAssinanteState`.
+2. **A bolha duplicava quando o servidor não devolvia o `idNoApp`.** A saída da fila
+   local dependia do eco do servidor; passou a usar o id que o próprio envio gerou.
+3. **`Semantics(button: true)` sem `onTap`.** O leitor de tela anunciava "botão", o
+   cliente ativava e nada acontecia. Na web o elemento de semântica ainda ficava por
+   cima do canvas e engolia o toque. Todos os nós de botão ganharam a ação.
+4. **`z.coerce.boolean()` lia a string `"false"` como `true`.** A bandeira que trava o
+   sorteio até a autorização legal sair (§9.3) estava ligada. Trocado por leitura
+   explícita, com teste.
+5. **Faltava CORS na API.** O app web em outra origem recebia falha de rede e mostrava
+   "você está sem conexão" com a API no ar do lado. Lista explícita de origens, nunca `*`.
+6. **Dois estouros de layout** no cartão de canal e no cabeçalho da home — os dois
+   apareciam com título de duas linhas e piorariam com a fonte do sistema aumentada.
+7. **O gerador de modelos Dart deduzia nome de classe pelo último segmento de um
+   `$ref`**, e gerava uma classe chamada `postgres`. Agora os contratos saem inline e o
+   gerador para com erro se encontrar um `$ref`.
+8. **`UNIQUE (sha256)` e o `assinatura()` do gerador** — ver detalhes no histórico do
+   commit; os dois vinham de comparação estrutural errada.
 
 ## Decisões de arquitetura tomadas nesta sessão
 
-- **Resposta do OTP idêntica para documento que existe e que não existe**, inclusive o
-  destino, que é uma frase constante. Distinguir os dois casos transformaria a rota em
-  consulta de base de assinantes.
-- **Autorização viaja no envelope do evento.** A API publica `{ para: { customerId },
-  evento }` no Redis; o ws-gw entrega comparando com a identidade do JWT do socket.
-  Assim o gateway não precisa de acesso ao Postgres, e assinar uma sala é declaração de
-  interesse, não permissão.
-- **Token do socket no handshake**, por header `Authorization` ou pelo subprotocolo
-  `bearer` (navegador). Nunca em query string, que aparece em log de proxy e histórico.
-- **Outbox transacional** para toda chamada externa: o caso de uso grava em `outbox` na
-  mesma transação, e o relay (`FOR UPDATE SKIP LOCKED`) publica no BullMQ depois.
-- **Protocolo por função do banco**, com `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`
-  sobre um contador diário. Sequence não reinicia sozinha, e reiniciar na virada do dia
-  abriria justamente a corrida que se quer evitar. O dia é o de São Paulo, não o UTC.
-- **SWC no Vitest.** O esbuild não emite `design:paramtypes`, e a injeção de dependência
-  do NestJS depende desse metadado — sem isso todo construtor chega com argumentos
-  `undefined` e o erro aparece longe da causa.
-- **`prisma generate` saiu do `build`.** No Windows ele falha sempre que algum processo
-  tem o client carregado (o motor é uma DLL aberta). Passou para o `migrate` e para o
-  `postinstall`.
+- **Os modelos Dart são gerados dos contratos Zod**, não escritos à mão
+  (`pnpm gerar:modelos` → `apps/mobile/lib/dados/contratos.g.dart`, 47 classes e 8
+  enums). O OpenAPI da sessão 2 tinha 14 rotas e **zero schemas**, porque a validação é
+  Zod e não há DTO decorado — então o mesmo registro de contratos agora alimenta o
+  `/docs-json` e o Dart. Uma fonte só para as duas pontas.
+- **`ensureSemantics()` forçado na web foi descartado.** Nesta versão do Flutter ele
+  quebra o roteamento de ponteiro: nenhum toque chega ao canvas. Os `Semantics` que
+  escrevemos continuam valendo quando o Flutter detecta o leitor de tela.
+- **Fila offline em `SharedPreferences`, não em Drift ou Isar.** São unidades de itens,
+  sem consulta nem índice; um banco embarcado traria geração de código e dependência
+  nativa — que é justamente o que quebra o `flutter run -d chrome`.
+- **O `Armazenamento` virou interface.** O `flutter_secure_storage` fala por canal de
+  plataforma, que não existe em teste de widget: a chamada nunca respondia e a suíte
+  inteira travava.
+- **O endpoint `GET /raffles/current` entrou agora**, para o cartão da home mostrar dado
+  do banco (bilhetes e prazo) em vez de número inventado. Só leitura; a mecânica do
+  sorteio continua sendo da sessão 5, e `RAFFLE_LIVE=false` mantém o selo DEMO.
 
 ## `TODO(negócio)` em aberto
 
 | Assunto | Valor usado enquanto não decidem | Quem decide | Cobra na sessão |
 |---|---|---|---|
-| SLA prometido ao CNPJ | 5 min (`SLA_CNPJ_MINUTOS`); CPF em 60 min | Operação | **já em uso** |
-| Retenção do histórico visível ao cliente | 90 dias (`CUSTOMER_HISTORY_DAYS`) | Jurídico | **já em uso** |
-| Liberação de 48 h: quantidade, carência, bloqueios | 3 por ano, carência de 30 dias | Financeiro | 4 |
-| Recompensa do indique-e-ganhe | R$ 50 de crédito em fatura | Comercial | 5 |
-| Prêmio e periodicidade do sorteio | sorteio de exemplo na demo | Diretoria | 5 |
+| SLA prometido ao CNPJ | 5 min; CPF em 60 min | Operação | **já em uso** |
+| Retenção do histórico visível ao cliente | 90 dias | Jurídico | **já em uso** |
+| Liberação de 48 h: quantidade, carência | 3 por ano, carência de 30 dias | Financeiro | 4 |
+| Recompensa do indique-e-ganhe | R$ 50 de crédito | Comercial | 5 |
+| Prêmio e periodicidade do sorteio | "1 ano de internet grátis", 12 dias | Diretoria | 5 |
 
-Dois desses saíram do papel nesta sessão: o SLA já carimba `sla_due_at` em todo chamado
-e aparece como `slaEstourado` na fila, e a retenção de 90 dias já corta a listagem do
-cliente. Se o negócio mudar os números, é uma variável de ambiente — mas os chamados já
-criados mantêm o prazo com que nasceram.
+O texto dos seis canais na home é linguagem de cliente e não de NOC ("Minha internet",
+não "Suporte técnico"). Vale confirmar com o Comercial antes da demonstração — é a
+primeira coisa que o diretor vai ler.
 
 ## Bloqueios externos
 
 | Item | Status | Impacto |
 |---|---|---|
-| Autorização legal do sorteio (§9.3 do plano) | não protocolado | Sorteio travado por `RAFFLE_LIVE=false` até sair |
-| Prazos legais de retenção (Marco Civil / Anatel) | não confirmado com jurídico | Hoje o app corta em 90 dias e a empresa retém tudo; a partição mensal permite `DROP PARTITION` quando o prazo for definido |
-| Acesso de homologação ao IXC | não solicitado | Se o negócio exigir dado real, custa uma sessão inteira |
-| ClamAV e ffmpeg na infraestrutura | não provisionados | Varredura é simulada e áudio não é transcodificado |
+| Autorização legal do sorteio (§9.3) | não protocolado | `RAFFLE_LIVE=false`; o cartão da home mostra selo DEMO |
+| Prazos legais de retenção (Marco Civil / Anatel) | não confirmado | App corta em 90 dias; empresa retém tudo |
+| Acesso de homologação ao IXC | não solicitado | Plano e status do contrato na home são adaptador falso, com selo DEMO |
+| ClamAV e ffmpeg na infraestrutura | não provisionados | Varredura simulada, sem transcodificação |
+| Emulador ou aparelho Android nesta máquina | não disponível | O app não foi verificado fora do navegador |
 
 ## Como rodar o que existe hoje
 
 ```bash
 docker compose up -d
 pnpm install && pnpm db:migrate && pnpm db:seed
-pnpm dev                                  # api:3000, ws:3001, admin:3002
-pnpm tsx scripts/documentos-de-demo.ts    # documentos válidos para login
-pnpm check                                # lint + tipos + testes unitários
-pnpm dev:ws && pnpm test:e2e              # os 7 critérios da sessão 2
-pnpm tsx scripts/verificar-auditoria.ts   # cadeia do audit_log
+bash scripts/api-dev.sh && pnpm dev:ws       # api:3000, ws:3001
+cd apps/mobile && flutter run -d chrome      # app do assinante
+
+pnpm tsx scripts/documentos-de-demo.ts       # documentos válidos (OTP fixo: 000000)
+pnpm tsx scripts/responder-como-atendente.ts <protocolo> "<texto>"
+pnpm gerar:modelos                           # regenera o Dart a partir dos contratos
+pnpm check                                   # lint + tipos + testes
 ```
 
 Swagger em http://localhost:3000/docs · Mailpit em http://localhost:8025
 
 ## Notas de ambiente
 
-- As imagens do MinIO **saíram do Docker Hub**; o compose aponta para `quay.io`.
-- A colação pt-BR do Postgres vem por **ICU** (a imagem não tem `pt_BR.UTF-8` gerado).
-- `corepack enable` falha sem administrador nesta máquina. Use `npm i -g pnpm@9`.
-- `scripts/api-dev.sh` e `scripts/ws-dev.sh` matam a porta antes de subir. Sem isso é
-  fácil testar contra o processo antigo e achar que o código novo está no ar —
-  aconteceu duas vezes nesta sessão.
+- Imagens do MinIO saíram do Docker Hub; o compose aponta para `quay.io`.
+- Colação pt-BR do Postgres vem por ICU.
+- `corepack enable` falha sem administrador. Use `npm i -g pnpm@9`.
+- `scripts/api-dev.sh` e `scripts/ws-dev.sh` matam a porta antes de subir.
+- O painel de navegador só desenha com a janela em primeiro plano; minimizado, a
+  captura falha e o toque não chega ao canvas do Flutter.

@@ -1,0 +1,90 @@
+import { zodToJsonSchema } from 'zod-to-json-schema';
+import type { ZodTypeAny } from 'zod';
+import { pedirOtp, respostaPedirOtp, renovarSessao, sessao, verificarOtp } from './auth';
+import { abrirChamado, chamado, consultaChamados, fecharChamado, itemDaFila } from './tickets';
+import {
+  comandoWs,
+  consultaMensagens,
+  enviarMensagem,
+  envelopeDeEvento,
+  eventoWs,
+  marcarComoLidas,
+  mensagem,
+  midiaDaMensagem,
+} from './mensagens';
+import { confirmarUpload, midiaConfirmada, pedirUpload, uploadAutorizado } from './midia';
+import { erroApi } from './erros';
+import { estadoDependencia, respostaSaude } from './saude';
+import { sorteioNaHome } from './sorteio';
+/**
+ * Registro dos contratos, por nome.
+ *
+ * Fonte unica dos tipos que cruzam a fronteira: daqui saem o JSON Schema que alimenta
+ * o OpenAPI da API e as classes Dart do app. Escrever o modelo dos dois lados a mao e
+ * como eles divergem — o backend renomeia um campo, o app continua compilando, e o
+ * erro so aparece no aparelho de alguem.
+ */
+export const REGISTRO_DE_CONTRATOS = {
+  ErroApi: erroApi,
+  RespostaSaude: respostaSaude,
+  EstadoDependencia: estadoDependencia,
+  PedirOtp: pedirOtp,
+  RespostaPedirOtp: respostaPedirOtp,
+  VerificarOtp: verificarOtp,
+  RenovarSessao: renovarSessao,
+  Sessao: sessao,
+  AbrirChamado: abrirChamado,
+  Chamado: chamado,
+  ItemDaFila: itemDaFila,
+  FecharChamado: fecharChamado,
+  ConsultaChamados: consultaChamados,
+  EnviarMensagem: enviarMensagem,
+  Mensagem: mensagem,
+  MidiaDaMensagem: midiaDaMensagem,
+  ConsultaMensagens: consultaMensagens,
+  MarcarComoLidas: marcarComoLidas,
+  EventoWs: eventoWs,
+  ComandoWs: comandoWs,
+  EnvelopeDeEvento: envelopeDeEvento,
+  PedirUpload: pedirUpload,
+  UploadAutorizado: uploadAutorizado,
+  ConfirmarUpload: confirmarUpload,
+  MidiaConfirmada: midiaConfirmada,
+
+  SorteioNaHome: sorteioNaHome,
+} as const;
+export type NomeDeContrato = keyof typeof REGISTRO_DE_CONTRATOS;
+/**
+ * A assinatura generica de `zodToJsonSchema` tenta inferir a forma exata de cada
+ * schema, e os nossos (uniao discriminada, transform, refine) estouram o limite de
+ * profundidade do TypeScript. Esta visao apaga o generico: na saida so interessa
+ * JSON, que tem sempre a mesma forma.
+ */
+const paraJsonSchema = zodToJsonSchema as unknown as (
+  schema: ZodTypeAny,
+  opcoes: { name: string; $refStrategy: string; basePath: string[]; target: string },
+) => { definitions?: Record<string, unknown> };
+/** JSON Schema de todos os contratos, com `$ref` para `#/components/schemas`. */
+export function jsonSchemaDosContratos(): Record<string, unknown> {
+  const saida: Record<string, unknown> = {};
+  // A visao achatada existe pelo mesmo motivo: indexar o registro pela uniao das 24
+  // chaves faria o TypeScript montar a uniao dos 24 tipos de schema.
+  const registro = REGISTRO_DE_CONTRATOS as unknown as Record<string, ZodTypeAny>;
+  for (const [nome, schema] of Object.entries(registro)) {
+    const gerado = paraJsonSchema(schema, {
+      name: nome,
+      // 'none' e nao 'root': com $ref, a segunda ocorrencia de uma forma repetida vira
+      // ponteiro para um caminho interno do proprio documento
+      // (#/.../dependencias/properties/postgres). Quem consome precisa resolver o
+      // caminho, e quem adivinha o nome pelo ultimo segmento gera uma classe 'postgres'.
+      // Inline sempre; quem gera codigo deduplica pela forma.
+      $refStrategy: 'none',
+      basePath: ['#', 'components', 'schemas'],
+      target: 'openApi3',
+    });
+    // Com `name`, a saida vem embrulhada em { definitions: { Nome: ... } };
+    // o OpenAPI quer o schema direto.
+    saida[nome] = gerado.definitions?.[nome] ?? gerado;
+  }
+  return saida;
+}

@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { ComumModule } from './comum/comum.module';
 import { EventosModule } from './eventos/eventos.module';
 import { MidiaModule } from './midia/midia.module';
+import { SorteioModule } from './sorteio/sorteio.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { WorkersModule } from './workers/workers.module';
 import { ContextoMiddleware } from './comum/contexto.middleware';
@@ -64,6 +65,7 @@ import { SaudeService } from './saude/saude.service';
     AuthModule,
     TicketsModule,
     MidiaModule,
+    SorteioModule,
     WorkersModule,
   ],
   controllers: [SaudeController],

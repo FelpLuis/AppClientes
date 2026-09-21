@@ -5,3 +5,5 @@ export * from './auth';
 export * from './tickets';
 export * from './mensagens';
 export * from './midia';
+export * from './sorteio';
+export * from './registro';

@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { carregarConfig } from './config/config';
+import { completarOpenApi } from './openapi';
 
 async function iniciar(): Promise<void> {
   // Antes de tudo: se falta env, a API nao sobe. Falhar na partida e melhor do
@@ -14,6 +15,17 @@ async function iniciar(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(PinoLogger));
   app.enableShutdownHooks();
+
+  // O app Flutter e o console rodam em outra origem, entao o navegador exige CORS.
+  // A lista vem da config; sem ela, o app web recebe falha de rede e mostra
+  // "voce esta sem conexao" mesmo com a API no ar do lado.
+  app.enableCors({
+    origin: cfg.CORS_ORIGENS,
+    credentials: true,
+    allowedHeaders: ['content-type', 'authorization', 'idempotency-key', 'x-request-id'],
+    // O request_id volta para o app poder mostrar ao cliente o codigo do atendimento.
+    exposedHeaders: ['x-request-id'],
+  });
 
   if (cfg.NODE_ENV !== 'production') {
     const doc = new DocumentBuilder()
@@ -25,7 +37,8 @@ async function iniciar(): Promise<void> {
       .setVersion('0.1.0')
       .addBearerAuth()
       .build();
-    SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, doc), {
+    const documento = completarOpenApi(SwaggerModule.createDocument(app, doc));
+    SwaggerModule.setup('docs', app, documento, {
       customSiteTitle: 'API do App do Assinante',
     });
   }

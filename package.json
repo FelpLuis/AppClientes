@@ -21,7 +21,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,json,md,yml}\"",
     "test:e2e": "pnpm --filter @updown/api run test:e2e",
     "dev:ws": "bash scripts/ws-dev.sh",
-    "postinstall": "pnpm --filter @updown/db run generate"
+    "postinstall": "node scripts/gerar-prisma.js",
+    "gerar:modelos": "tsx scripts/gerar-modelos-dart.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

@@ -1,0 +1,27 @@
+/// Endereços do backend.
+///
+/// Vêm por `--dart-define` para o mesmo binário servir emulador, aparelho físico e
+/// web sem recompilar código. O padrão é o da máquina de desenvolvimento.
+///
+///   flutter run -d chrome
+///   flutter run -d android --dart-define=API_URL=http://192.168.0.10:3000 \
+///                          --dart-define=WS_URL=ws://192.168.0.10:3001/ws
+class Ambiente {
+  const Ambiente._();
+
+  static const String apiUrl = String.fromEnvironment(
+    'API_URL',
+    defaultValue: 'http://localhost:3000',
+  );
+
+  static const String wsUrl = String.fromEnvironment(
+    'WS_URL',
+    defaultValue: 'ws://localhost:3001/ws',
+  );
+
+  static const String versaoApp = '0.3.0';
+
+  /// Em 4G o app não baixa mídia pesada sozinho (§13.5). A miniatura sempre vem;
+  /// o arquivo cheio só com toque.
+  static const int limiteAutomaticoDeBytes = 300 * 1024;
+}

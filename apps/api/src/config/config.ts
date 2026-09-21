@@ -17,6 +17,23 @@ const chaveBase64de32Bytes = z
     message: 'precisa ser 32 bytes em base64 (gere com: openssl rand -base64 32)',
   });
 
+/**
+ * Booleano de variavel de ambiente.
+ *
+ * `z.coerce.boolean()` NAO serve aqui: ele aplica `Boolean(valor)`, e em JavaScript
+ * a string 'false' e verdadeira. Uma bandeira que trava o sorteio por falta de
+ * autorizacao legal lendo como ligada e exatamente o erro que nao pode acontecer.
+ */
+function booleanoDeEnv(padrao: boolean) {
+  return z
+    .string()
+    .optional()
+    .transform((v) => {
+      if (v === undefined || v.trim() === '') return padrao;
+      return ['true', '1', 'sim', 'yes', 'on'].includes(v.trim().toLowerCase());
+    });
+}
+
 function paraSegundos(ttl: string): number {
   const n = Number.parseInt(ttl, 10);
   if (!Number.isFinite(n)) return 900;
@@ -63,6 +80,16 @@ export const esquemaConfig = z.object({
   CUSTOMER_HISTORY_DAYS: z.coerce.number().int().positive().default(90),
   SLA_CNPJ_MINUTOS: z.coerce.number().int().positive().default(5),
   SLA_PADRAO_MINUTOS: z.coerce.number().int().positive().default(60),
+
+  // Travado ate existir autorizacao legal previa para o sorteio (§9.3 do plano).
+  RAFFLE_LIVE: booleanoDeEnv(false),
+
+  // Origens que podem chamar a API pelo navegador. Lista explicita, nunca "*":
+  // com "*" qualquer pagina aberta pelo cliente conversaria com a API em nome dele.
+  CORS_ORIGENS: z
+    .string()
+    .default('http://localhost:5000,http://127.0.0.1:5000,http://localhost:3002')
+    .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)),
 });
 
 export type Config = z.infer<typeof esquemaConfig>;

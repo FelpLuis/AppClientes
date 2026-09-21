@@ -148,6 +148,45 @@ async function main(): Promise<void> {
     clientes.push({ id: cliente.id, contratoId: contrato.id, ehEmpresa });
   }
 
+  console.log('Sorteio de demonstracao...');
+  // Um sorteio aberto, para a home do app mostrar dado do banco em vez de numero
+  // inventado na tela. Ele NAO vale: RAFFLE_LIVE=false ate a autorizacao legal sair
+  // (§9.3 do plano), e a UI mostra o selo DEMO. A mecanica de verdade e da sessao 5.
+  const sorteio = await db.raffle.create({
+    data: {
+      title: `Sorteio de ${new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date())}`,
+      rulesMd:
+        'Concorre todo contrato ativo e adimplente com o app instalado. Um bilhete por contrato.',
+      prizeDescription: '1 ano de internet gratis',
+      eligibilityRef: 'contrato ativo + adimplente + app ativo',
+      drawAt: new Date(Date.now() + 12 * 86400000),
+      status: 'aberto',
+    },
+  });
+
+  // Bilhete por CONTRATO, nao por instalacao: sem isso o cliente instala o app em
+  // dez aparelhos e multiplica as chances.
+  const elegiveis = await db.contract.findMany({
+    where: { status: 'ativo', isDelinquent: false, deletedAt: null },
+    select: { id: true, customerId: true },
+  });
+  let numero = 0;
+  for (const contrato of elegiveis) {
+    const instalacao = await db.appInstall.findFirst({
+      where: { customerId: contrato.customerId, revokedAt: null },
+      select: { id: true },
+    });
+    if (!instalacao) continue;
+    numero += 1;
+    await db.raffleEntry.create({
+      data: {
+        raffleId: sorteio.id,
+        contractId: contrato.id,
+        appInstallId: instalacao.id,
+        ticketNumber: BigInt(numero),
+      },
+    });
+  }
   // Um evento de auditoria para a cadeia nao nascer vazia e o verificador ter o
   // que conferir logo na sessao 1.
   const requestId = randomUUID();
@@ -173,6 +212,7 @@ async function main(): Promise<void> {
   console.log(`  clientes       ${clientes.length} (${TOTAL_CNPJ} CNPJ)`);
   console.log(`  contratos      ${clientes.length}, ${inadimplentes} inadimplentes`);
   console.log(`  instalacoes    ${instalacoes}`);
+  console.log(`  bilhetes       ${await db.raffleEntry.count()} (sorteio de demonstracao)`);
   console.log(`  atendentes     ${papeis.length} com papeis distintos`);
   console.log(`  tempo          ${((Date.now() - inicio) / 1000).toFixed(1)}s`);
   console.log('');

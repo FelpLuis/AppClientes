@@ -1,0 +1,441 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../dados/contratos.g.dart';
+import '../../dados/erros.dart';
+import '../../estado/chamados_estado.dart';
+import '../../estado/sessao_estado.dart';
+import '../../nucleo/formatos.dart';
+import '../../nucleo/tema.dart';
+import '../comum/widgets.dart';
+import '../conversa/tela_conversa.dart';
+import 'cartao_canal.dart';
+import 'dialogo_abertura.dart';
+
+/// A home (§13.2). Três toques até o atendimento: abrir o app, escolher o canal,
+/// descrever. Nada de menu dentro de menu.
+class TelaInicio extends StatefulWidget {
+  const TelaInicio({super.key});
+
+  @override
+  State<TelaInicio> createState() => _TelaInicioState();
+}
+
+class _TelaInicioState extends State<TelaInicio> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ChamadosEstado>().carregar();
+    });
+  }
+
+  Future<void> _abrirCanal(DefinicaoDeCanal definicao) async {
+    final chamados = context.read<ChamadosEstado>();
+
+    final dados = await mostrarDialogoDeAbertura(context, definicao);
+    if (dados == null || !mounted) return;
+
+    try {
+      final chamado = await chamados.abrir(
+        canal: definicao.canal,
+        assunto: dados.assunto,
+        subtipo: dados.subtipo,
+        motivoCancelamento: dados.motivoCancelamento,
+        primeiraMensagem: dados.primeiraMensagem,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => TelaConversa(chamado: chamado)),
+      );
+    } on ErroDaApi catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.mensagem)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final sessao = context.watch<SessaoEstado>();
+    final chamados = context.watch<ChamadosEstado>();
+    final abertos = chamados.abertos;
+
+    return RefreshIndicator(
+      onRefresh: chamados.carregar,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          _Cabecalho(sessao: sessao),
+          const SizedBox(height: 16),
+
+          if (abertos.isNotEmpty) ...[
+            _ConversasEmAndamento(chamados: abertos),
+            const SizedBox(height: 20),
+          ],
+
+          Text(
+            'Como podemos ajudar?',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
+          const SizedBox(height: 12),
+
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            // Altura fixa em vez de proporcao: com proporcao, aumentar a fonte do
+            // sistema encolhe o espaco disponivel e o texto estoura o cartao.
+            mainAxisExtent: 164,
+            children: [
+              for (final d in DefinicaoDeCanal.todos)
+                CartaoDeCanal(
+                  canal: d.canal,
+                  titulo: d.titulo,
+                  descricao: d.descricao,
+                  icone: d.icone,
+                  cor: d.cor,
+                  destaque: sessao.ehEmpresa &&
+                      (d.canal == Canal.suporte || d.canal == Canal.vendas),
+                  aoTocar: () => _abrirCanal(d),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+          const _CartaoDeSorteio(),
+
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Icon(Icons.verified_user_outlined, size: 15, color: cores.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Toda ação sensível fica registrada. Você pode pedir o histórico completo '
+                  'a qualquer momento.',
+                  style: TextStyle(fontSize: 11, color: cores.onSurfaceVariant, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Cabecalho extends StatelessWidget {
+  const _Cabecalho({required this.sessao});
+
+  final SessaoEstado sessao;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final hora = DateTime.now().hour;
+    final saudacao = hora < 12
+        ? 'Bom dia'
+        : hora < 18
+            ? 'Boa tarde'
+            : 'Boa noite';
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [NocTokens.brandNavy, NocTokens.brandVivid],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(NocTokens.raio),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              Text(
+                '$saudacao, ${sessao.primeiroNome}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (sessao.ehEmpresa) const SeloEmpresarial(),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 6,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: NocTokens.sucesso,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Contrato ativo',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13),
+                  ),
+                ],
+              ),
+              // O plano vem do IXC, que nesta versão é adaptador falso — por isso o
+              // selo. Um diretor não pode confundir isto com dado real de faturamento.
+              const SeloDemo(),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Documento ${sessao.sessao?.cliente.documentoMascarado ?? ''}',
+            style: TextStyle(color: cores.onPrimary.withValues(alpha: 0.7), fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConversasEmAndamento extends StatelessWidget {
+  const _ConversasEmAndamento({required this.chamados});
+
+  final List<Chamado> chamados;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          chamados.length == 1 ? 'Sua conversa em aberto' : 'Suas conversas em aberto',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        for (final c in chamados.take(3))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: cores.surface,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => TelaConversa(chamado: c)),
+                ),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cores.outline),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              c.assunto ?? _rotuloDoCanal(c.canal),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${c.protocolo} · ${Formatos.quando(c.abertoEm)}',
+                              style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (c.naoLidas > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: cores.primary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '${c.naoLidas}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 6),
+                      Icon(Icons.chevron_right_rounded, color: cores.onSurfaceVariant),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  static String _rotuloDoCanal(Canal canal) => switch (canal) {
+        Canal.suporte => 'Minha internet',
+        Canal.financeiro => 'Financeiro',
+        Canal.vendas => 'Mudar de plano',
+        Canal.sac => 'Fale com a diretoria',
+        Canal.indicacoes => 'Indique e ganhe',
+        Canal.cancelamento => 'Cancelamento',
+      };
+}
+
+/// Cartão do sorteio (§13.2).
+///
+/// Os dados vêm do banco: se não houver sorteio aberto, o cartão diz isso em vez de
+/// inventar um. O sorteio só passa a valer de verdade quando a autorização legal sair
+/// (§9.3) — até lá ele roda como demonstração, e o selo diz isso na cara.
+/// A tela completa é da sessão 5.
+class _CartaoDeSorteio extends StatelessWidget {
+  const _CartaoDeSorteio();
+
+  @override
+  Widget build(BuildContext context) {
+    final sorteio = context.watch<ChamadosEstado>().sorteio;
+    final cores = Theme.of(context).colorScheme;
+
+    if (sorteio == null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cores.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(NocTokens.raio),
+          border: Border.all(color: cores.outline),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.card_giftcard_rounded, color: cores.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Nenhum sorteio aberto agora. Avisamos por aqui quando o próximo começar.',
+                style: TextStyle(fontSize: 13, color: cores.onSurfaceVariant, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Semantics(
+      label: '${sorteio.titulo}. Você tem ${sorteio.bilhetes} '
+          '${sorteio.bilhetes == 1 ? 'bilhete' : 'bilhetes'}. '
+          'Sorteio em ${Formatos.contagemRegressiva(sorteio.sorteioEm)}.',
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF3B1E7A), NocTokens.brandPurple],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(NocTokens.raio),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Text('🎁', style: TextStyle(fontSize: 20)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    sorteio.titulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                const SeloDemo(),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                _Pastilha(
+                  icone: Icons.confirmation_number_outlined,
+                  texto: sorteio.bilhetes == 1 ? '1 bilhete' : '${sorteio.bilhetes} bilhetes',
+                ),
+                const SizedBox(width: 8),
+                _Pastilha(
+                  icone: Icons.schedule_rounded,
+                  texto: 'Sorteio em ${Formatos.contagemRegressiva(sorteio.sorteioEm)}',
+                ),
+              ],
+            ),
+            if (sorteio.bilhetes == 0) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Para concorrer, mantenha a fatura em dia e o app instalado.',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Pastilha extends StatelessWidget {
+  const _Pastilha({required this.icone, required this.texto});
+
+  final IconData icone;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icone, size: 14, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(
+            texto,
+            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+}
