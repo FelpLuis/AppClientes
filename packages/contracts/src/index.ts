@@ -6,4 +6,6 @@ export * from './tickets';
 export * from './mensagens';
 export * from './midia';
 export * from './sorteio';
+export * from './atendente';
+export * from './autoatendimento';
 export * from './registro';

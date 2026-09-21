@@ -6,6 +6,7 @@
  * tabela.
  */
 import { createHash, randomUUID } from 'node:crypto';
+import * as argon2 from 'argon2';
 import { encryptField, hashDoc, paraBytes } from './crypto';
 import { gerarCnpj, gerarCpf, prngComSemente } from './documentos';
 import { prismaDono } from './client';
@@ -66,8 +67,17 @@ async function main(): Promise<void> {
     ].map((r) => db.role.create({ data: r })),
   );
 
-  // Hash Argon2id de "demo1234" — a autenticacao de verdade e da sessao 2.
-  const SENHA_DEMO = '$argon2id$v=19$m=65536,t=3,p=4$ZGVtb3NhbHRkZW1vc2FsdA$Vn1Ic2VlZERlbW9QbGFjZWhvbGRlckFVdGhTMg';
+  // Argon2id de verdade, calculado agora — o valor fixo que estava aqui era um texto
+  // com cara de hash e nao passava na verificacao. Senha de demonstracao: "demo1234".
+  //
+  // TODO(seguranca): antes de qualquer ambiente compartilhado, trocar por senha
+  // individual e forcar troca no primeiro acesso.
+  const SENHA_DEMO = await argon2.hash('demo1234', {
+    type: argon2.argon2id,
+    memoryCost: 19456,
+    timeCost: 2,
+    parallelism: 1,
+  });
   await Promise.all(
     papeis.map((papel, i) =>
       db.staffUser.create({
@@ -213,7 +223,7 @@ async function main(): Promise<void> {
   console.log(`  contratos      ${clientes.length}, ${inadimplentes} inadimplentes`);
   console.log(`  instalacoes    ${instalacoes}`);
   console.log(`  bilhetes       ${await db.raffleEntry.count()} (sorteio de demonstracao)`);
-  console.log(`  atendentes     ${papeis.length} com papeis distintos`);
+  console.log(`  atendentes     ${papeis.length} com papeis distintos (senha: demo1234)`);
   console.log(`  tempo          ${((Date.now() - inicio) / 1000).toFixed(1)}s`);
   console.log('');
   console.log('  Documentos sao sinteticos com digito verificador valido.');

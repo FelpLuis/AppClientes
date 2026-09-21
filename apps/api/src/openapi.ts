@@ -39,6 +39,17 @@ const ROTAS: Record<string, LigacaoDeRota> = {
   'post /media/presign': { corpo: 'PedirUpload', resposta: 'UploadAutorizado' },
   'post /media/confirm': { corpo: 'ConfirmarUpload', resposta: 'MidiaConfirmada' },
   'get /raffles/current': { resposta: 'SorteioNaHome' },
+
+  'post /staff/login': { corpo: 'LoginAtendente', resposta: 'SessaoDeAtendente' },
+  'get /staff/customers/{id}/audit': { resposta: 'LinhaDoTempoDeAuditoria' },
+  'post /staff/customers/{id}/reveal-document': { corpo: 'RevelarDocumento', resposta: 'DocumentoRevelado' },
+
+  'get /devices/{contratoId}/status': {},
+  'get /devices/{contratoId}/actions': { resposta: { array: 'AcaoNoAparelho' } },
+  'post /devices/{contratoId}/reboot': { corpo: 'PedirReboot', resposta: 'AcaoNoAparelho' },
+  'post /devices/{contratoId}/wifi-password': { corpo: 'TrocarSenhaDoWifi', resposta: 'AcaoNoAparelho' },
+  'get /contracts/{contratoId}/trust-release': { resposta: 'SaldoDeLiberacao' },
+  'post /contracts/{contratoId}/trust-release': { corpo: 'PedirLiberacao', resposta: 'LiberacaoConcedida' },
 };
 
 export function completarOpenApi(doc: OpenAPIObject): OpenAPIObject {

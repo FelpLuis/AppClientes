@@ -16,6 +16,8 @@ import { confirmarUpload, midiaConfirmada, pedirUpload, uploadAutorizado } from 
 import { erroApi } from './erros';
 import { estadoDependencia, respostaSaude } from './saude';
 import { sorteioNaHome } from './sorteio';
+import { documentoRevelado, linhaDoTempoDeAuditoria, loginAtendente, revelarDocumento, sessaoDeAtendente } from './atendente';
+import { acaoNoAparelho, liberacaoConcedida, pedirLiberacao, pedirReboot, saldoDeLiberacao, trocarSenhaDoWifi } from './autoatendimento';
 /**
  * Registro dos contratos, por nome.
  *
@@ -52,6 +54,19 @@ export const REGISTRO_DE_CONTRATOS = {
   MidiaConfirmada: midiaConfirmada,
 
   SorteioNaHome: sorteioNaHome,
+
+  LoginAtendente: loginAtendente,
+  SessaoDeAtendente: sessaoDeAtendente,
+  RevelarDocumento: revelarDocumento,
+  DocumentoRevelado: documentoRevelado,
+  LinhaDoTempoDeAuditoria: linhaDoTempoDeAuditoria,
+
+  PedirReboot: pedirReboot,
+  TrocarSenhaDoWifi: trocarSenhaDoWifi,
+  AcaoNoAparelho: acaoNoAparelho,
+  SaldoDeLiberacao: saldoDeLiberacao,
+  PedirLiberacao: pedirLiberacao,
+  LiberacaoConcedida: liberacaoConcedida,
 } as const;
 export type NomeDeContrato = keyof typeof REGISTRO_DE_CONTRATOS;
 /**

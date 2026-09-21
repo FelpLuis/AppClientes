@@ -1,9 +1,12 @@
 import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
+import { AtendenteModule } from './atendente/atendente.module';
 import { AuthModule } from './auth/auth.module';
+import { AutoatendimentoModule } from './autoatendimento/autoatendimento.module';
 import { ComumModule } from './comum/comum.module';
 import { EventosModule } from './eventos/eventos.module';
+import { IntegracoesModule } from './integracoes/integracoes.module';
 import { MidiaModule } from './midia/midia.module';
 import { SorteioModule } from './sorteio/sorteio.module';
 import { TicketsModule } from './tickets/tickets.module';
@@ -62,8 +65,11 @@ import { SaudeService } from './saude/saude.service';
     }),
     ComumModule,
     EventosModule,
+    IntegracoesModule,
     AuthModule,
+    AtendenteModule,
     TicketsModule,
+    AutoatendimentoModule,
     MidiaModule,
     SorteioModule,
     WorkersModule,

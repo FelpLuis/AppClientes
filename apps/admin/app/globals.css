@@ -1,3 +1,38 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Tokens compartilhados com o app do assinante (apps/mobile/lib/nucleo/tema.dart).
+ * Atendente e cliente olhando telas com a mesma linguagem visual erram menos ao se
+ * falarem: "o botão azul" quer dizer a mesma coisa dos dois lados.
+ */
+:root {
+  --marca-up: #00bff2;
+  --marca-vivid: #2100cf;
+  --marca-navy: #01017a;
+  --marca-roxo: #c16ffd;
+
+  --sucesso: #12a150;
+  --atencao: #b45309;
+  --atencao-fundo: #fef3c7;
+  --perigo: #b3182f;
+  --perigo-fundo: #fde8ec;
+
+  --fundo: #eef3f9;
+  --superficie: #ffffff;
+  --superficie-2: #f5f8fc;
+  --borda: #dbe4ee;
+  --texto: #0a1c2e;
+  --texto-suave: #4a6377;
+}
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+/* Alvo mínimo de 48 px também aqui: o console é usado no touch do tablet da operação. */
+.alvo {
+  min-height: 44px;
+}

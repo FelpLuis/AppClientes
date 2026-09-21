@@ -9,6 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { conteudoToken } from '@updown/contracts';
+import type { ConteudoToken } from '@updown/contracts';
 import type { Request } from 'express';
 import { contextoAtual, type Ator } from './contexto';
 
@@ -43,22 +44,41 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException({ mensagem: 'Entre na sua conta para continuar.' });
     }
 
-    let conteudo;
+    let conteudo: unknown;
     try {
-      conteudo = conteudoToken.parse(await this.jwt.verifyAsync(cabecalho.slice(7)));
+      const bruto = await this.jwt.verifyAsync(cabecalho.slice(7));
+      conteudo = (bruto as { stf?: boolean }).stf === true ? bruto : conteudoToken.parse(bruto);
     } catch {
       // Expirado, adulterado ou com formato estranho: a resposta e a mesma.
       // Distinguir os casos so ajudaria quem esta testando token.
       throw new UnauthorizedException({ mensagem: 'Sua sessao expirou. Entre novamente.' });
     }
 
+    // Token de atendente tem  e nao tem : a RLS o reconhece
+    // pelo actor_kind, e ele enxerga a fila inteira em vez de um cliente so.
+    if ((conteudo as { stf?: boolean }).stf === true) {
+      const bruto = conteudo as unknown as { sub: string; papel: string; perm: string[] };
+      const atendente: Ator = {
+        kind: 'staff',
+        id: bruto.sub,
+        customerId: null,
+        papel: bruto.papel,
+        permissoes: bruto.perm,
+      };
+      const contexto = contextoAtual();
+      if (contexto) contexto.ator = atendente;
+      req.ator = atendente;
+      return true;
+    }
+
+    const cliente = conteudo as ConteudoToken;
     const ator: Ator = {
       kind: 'customer',
-      id: conteudo.sub,
-      customerId: conteudo.sub,
-      sessaoId: conteudo.sid,
-      appInstallId: conteudo.aid,
-      ehEmpresa: conteudo.emp,
+      id: cliente.sub,
+      customerId: cliente.sub,
+      sessaoId: cliente.sid,
+      appInstallId: cliente.aid,
+      ehEmpresa: cliente.emp,
     };
     const ctx = contextoAtual();
     if (ctx) ctx.ator = ator;

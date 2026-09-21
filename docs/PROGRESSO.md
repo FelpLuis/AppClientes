@@ -5,18 +5,18 @@
 
 ## Sessão atual
 
-**Concluída:** Sessão 3 — App do assinante em Flutter (21/09/2026)
-**Próxima:** Sessão 4 — Autoatendimento + console do atendente (`/sessao-4`)
+**Concluída:** Sessão 4 — Autoatendimento + console do atendente (21/09/2026)
+**Próxima:** Sessão 5 — Engajamento (`/sessao-5`)
 
-**Primeiro passo concreto:** autenticação de atendente por HTTP, que ficou faltando
-desde a sessão 2 — `POST /auth/staff/login` com Argon2id e TOTP (§6.1). Sem ela,
-`GET /tickets/queue` está no ar mas inalcançável: um cliente autenticado só enxerga os
-próprios chamados, porque a RLS filtra por `app.customer_id`. O seed já cria 5
-atendentes com papéis distintos em `packages/db/src/seed.ts`, com um hash de senha
-**de mentira** que precisa ser trocado por Argon2id de verdade.
+**Primeiro passo concreto:** clube de cupons. As tabelas `partners`, `offers` e
+`coupons` existem desde a sessão 1 e estão **vazias** — o seed precisa criar parceiros
+e ofertas antes de qualquer tela. O `code_hmac` já tem a função pronta
+(`hmacComPepper(codigo, 'cupom')` em `packages/db/src/crypto.ts`): o cupom nunca é
+guardado em claro.
 
-Depois disso: `IxcAdapter` e `GenieAcsAdapter` atrás da interface, as ações de rede
-(reiniciar, trocar senha do Wi-Fi, liberar 48 h) pela fila, e o console em `apps/admin`.
+O sorteio já tem leitura (`GET /raffles/current`) e 210 bilhetes no seed, um por
+contrato ativo e adimplente com app instalado. Falta o commit-reveal, o snapshot e a
+apuração — e `RAFFLE_LIVE=false` continua travando tudo até a autorização legal sair.
 
 ## Situação por sessão
 
@@ -24,147 +24,140 @@ Depois disso: `IxcAdapter` e `GenieAcsAdapter` atrás da interface, as ações d
 |---|---|---|---|
 | 1 | Fundação | **pronta** | esquema, RLS, cripto de campo, auditoria encadeada |
 | 2 | Atendimento (backend) | **pronta** | OTP, chamado com protocolo, chat, mídia |
-| 3 | App do assinante | **pronta** | login, home dos 6 canais, conversa com o backend real |
-| 4 | Autoatendimento + console | não iniciada | — |
+| 3 | App do assinante | **pronta** | login, home dos 6 canais, conversa |
+| 4 | Autoatendimento + console | **pronta** | reboot, senha do Wi-Fi, 48 h, fila e auditoria |
 | 5 | Engajamento | não iniciada | — |
 | 6 | IA + demonstração | não iniciada | — |
 
-## Critérios de aceite da sessão 3
+## Critérios de aceite da sessão 4
 
-| Critério | Resultado |
-|---|---|
-| `flutter run` conversa com o backend real: login, chamado, texto | **passou** — percorrido no navegador contra API, ws-gw, Postgres e Redis de verdade |
-| Recebe resposta pelo WebSocket em tempo real | **passou parcialmente** — ver abaixo |
-| Mesmo fluxo em Android físico ou emulador | **não passou** — não há emulador nem aparelho nesta máquina |
-| Avião ligado: mensagem pendente sobe sozinha sem duplicar | **passou parcialmente** — coberto por teste de widget, não exercitado com rede real desligada |
-| Conta CNPJ mostra o selo empresarial | **passou** — com teste de widget |
-| `flutter analyze` sem avisos | **passou** — "No issues found" |
+A demonstração encadeada foi percorrida de ponta a ponta, contra o backend real:
 
-**Sobre o tempo real.** A conversa aberta recebe a mensagem do atendente pelo socket —
-`scripts/responder-como-atendente.ts` publica no Redis e a bolha aparece. Mas a **home**
-não atualiza o contador de não lidas sozinha, porque o app só assina a sala do chamado
-ao abrir o chat. Está registrado como defeito abaixo, com a correção já identificada.
+| # | Critério | Resultado |
+|---|---|---|
+| 1 | Cliente pede reboot no app, confirma e vê o progresso | **passou** — via API; a tela do app é da sessão 5 (ver abaixo) |
+| 2 | O job roda, o aparelho cai e volta, e chega mensagem de sistema no chat | **passou** — `device.finished` e a mensagem na conversa |
+| 3 | O console mostra a ação na fila e na linha do tempo de auditoria | **passou** |
+| 4 | `verificar-auditoria.ts` confirma a cadeia íntegra | **passou** — 329 eventos |
+| 5 | Cliente CNPJ abre chamado e salta para o topo da fila | **passou** — P1 no topo, mesmo aberto depois |
+| 6 | `grep -ri "wifi.*password" logs/` não encontra senha nenhuma | **passou** — só rota e URL; o corpo sai `[redigido]` |
+| 7 | Duas liberações de 48 h simultâneas → só uma é concedida | **passou** — 1 concedida, 1 recusada, 1 linha no banco |
 
-**Sobre o Android.** Não foi possível verificar: esta máquina não tem emulador nem
-aparelho conectado. O que existe de plataforma está pronto (o projeto Android veio de
-`../chat/`), e o app usa `--dart-define=API_URL/WS_URL` justamente para apontar para o
-IP da máquina a partir do aparelho. Precisa ser feito antes da demonstração.
+**Sobre o critério 1 — o que exatamente foi verificado.** O fluxo inteiro roda pela
+API: confirmação obrigatória, `Idempotency-Key` obrigatória, intervalo de 15 minutos,
+fila, execução no adaptador e mensagem de sistema no chamado. **Os botões no app
+Flutter não foram feitos** — a sessão 4 tinha o console e o autoatendimento no mesmo
+escopo, e o console (com o visualizador de auditoria, que é o clímax da demonstração)
+foi priorizado. Está registrado como pendência abaixo.
 
-**Sobre a fila offline.** O caminho está implementado e testado em `test/conversa_test.dart`
-(mensagem sem rede fica na tela, reenvio não duplica), mas não foi exercitado desligando
-a rede de verdade no navegador.
-
-`flutter test`: 24 testes. `pnpm check`: 17 tarefas, 94 testes. Auditoria: 308 eventos,
-cadeia íntegra.
+`pnpm check`: 17 tarefas, 110 testes unitários. E2e da sessão 2: 25 testes, todos verdes.
 
 ## Cortado pela linha de corte
 
 | Item | Motivo | Volta em |
 |---|---|---|
-| Vídeo no chat | Foto e áudio cobrem o caso de uso do suporte; vídeo custa transcodificação, que já tinha sido cortada na sessão 2 | 6 |
-| Transcrição do áudio | §13.5 exige, mas depende da IA | 6 |
-
-Tema escuro e fila offline **não** foram cortados: os dois entraram.
+| Ferramentas no app (teste de velocidade, Meu Wi-Fi, status de serviços) | O console e o visualizador de auditoria pesam mais na aprovação, e a linha de corte manda cortar painel e status antes deles | 5 ou 6 |
+| Botões de autoatendimento na tela do app | Mesma razão; a API está pronta e testada, falta a tela | 5 |
+| Painel de métricas do console | Primeiro item da linha de corte | 6 |
 
 ## Defeitos conhecidos
 
-- `[média]` **A home não atualiza o contador de não lidas em tempo real.** O app só
-  assina a sala do chamado quando o chat abre, então uma resposta do atendente só
-  aparece no contador depois de recarregar a home. A correção é assinar os chamados
-  abertos logo após `carregar()`, em `ChamadosEstado`. — `apps/mobile/lib/estado/chamados_estado.dart`
-  — visível na demo? **sim**, se a demonstração deixar a home aberta esperando resposta.
-- `[média]` **Sem autenticação de atendente por HTTP** (herdado da sessão 2).
-  `GET /tickets/queue` está no ar mas inalcançável na prática. É a primeira tarefa da
-  sessão 4. — `apps/api/src/tickets/tickets.controller.ts` — visível na demo? não.
-- `[baixa]` **Capturas de tela ainda não estão em `docs/demo/`.** As telas foram
-  percorridas e conferidas, mas o painel de navegador desta máquina não gravou os
-  arquivos. `docs/demo/README.md` tem o passo a passo para gerá-las. — visível na demo?
-  não, mas bloqueia o material impresso de aprovação.
+- `[alta]` **O autoatendimento não tem tela no app.** Reiniciar, trocar a senha do
+  Wi-Fi e pedir a liberação de 48 h funcionam pela API e estão testados, mas o cliente
+  ainda não tem por onde tocar. Sem isso, "o cliente resolve sozinho" só é demonstrável
+  com `curl`. — `apps/mobile` — visível na demo? **sim**.
+- `[média]` **A home do app não atualiza o contador de não lidas em tempo real**
+  (herdado da sessão 3). O app só assina a sala do chamado ao abrir o chat.
+  — `apps/mobile/lib/estado/chamados_estado.dart` — visível na demo? sim.
+- `[média]` **O console não usa WebSocket.** A fila e a conversa atualizam por consulta
+  a cada 10 s e 5 s. Funciona, mas o atendente vê a mensagem do cliente com atraso, e o
+  ws-gw já está pronto para isso. — `apps/admin` — visível na demo? sim, como lentidão.
+- `[baixa]` **Capturas de tela ainda não estão em `docs/demo/`** (herdado da sessão 3).
 - `[baixa]` **Reserva de upload abandonada não é limpa** (herdado da sessão 2).
 - `[baixa]` **Varredura antivírus é simulada** (herdado da sessão 2).
 
 ## Defeitos encontrados e corrigidos nesta sessão
 
-1. **O cliente HTTP e o canal de eventos eram criados dentro do `build()`.** Cada
-   reconstrução fazia instâncias novas, então quem assinava a conversa não era quem
-   estava conectado ao servidor: o socket abria, ninguém entrava na sala, e a resposta
-   do atendente não chegava — sem erro nenhum na tela. Agora nascem uma vez, em
-   `_AppDoAssinanteState`.
-2. **A bolha duplicava quando o servidor não devolvia o `idNoApp`.** A saída da fila
-   local dependia do eco do servidor; passou a usar o id que o próprio envio gerou.
-3. **`Semantics(button: true)` sem `onTap`.** O leitor de tela anunciava "botão", o
-   cliente ativava e nada acontecia. Na web o elemento de semântica ainda ficava por
-   cima do canvas e engolia o toque. Todos os nós de botão ganharam a ação.
-4. **`z.coerce.boolean()` lia a string `"false"` como `true`.** A bandeira que trava o
-   sorteio até a autorização legal sair (§9.3) estava ligada. Trocado por leitura
-   explícita, com teste.
-5. **Faltava CORS na API.** O app web em outra origem recebia falha de rede e mostrava
-   "você está sem conexão" com a API no ar do lado. Lista explícita de origens, nunca `*`.
-6. **Dois estouros de layout** no cartão de canal e no cabeçalho da home — os dois
-   apareciam com título de duas linhas e piorariam com a fonte do sistema aumentada.
-7. **O gerador de modelos Dart deduzia nome de classe pelo último segmento de um
-   `$ref`**, e gerava uma classe chamada `postgres`. Agora os contratos saem inline e o
-   gerador para com erro se encontrar um `$ref`.
-8. **`UNIQUE (sha256)` e o `assinatura()` do gerador** — ver detalhes no histórico do
-   commit; os dois vinham de comparação estrutural errada.
+1. **O hash de senha dos atendentes no seed era texto com cara de hash.** Nunca passou
+   por Argon2id, então nenhum login funcionaria. Agora o seed calcula o hash de verdade.
+2. **O adaptador do IXC lia o banco pelo client sujeito a RLS, sem contexto.** A
+   política negava tudo, o adaptador não encontrava o contrato e respondia "contrato
+   cancelado" para um contrato ativo. Agora lê com ator `system`, e "não encontrado"
+   deixou de ser confundido com "cancelado".
+3. **A auditoria dizia que o Sistema entrou no app.** O login roda em contexto de
+   sistema porque o cliente ainda não está identificado, e o evento herdava esse ator.
+   O evento agora aceita ator explícito — quem entrou foi o cliente.
+4. **`otplib` v13 mudou de API.** O `authenticator` não existe mais; migrado para
+   `generateSecret`/`generateURI`/`verify`.
 
 ## Decisões de arquitetura tomadas nesta sessão
 
-- **Os modelos Dart são gerados dos contratos Zod**, não escritos à mão
-  (`pnpm gerar:modelos` → `apps/mobile/lib/dados/contratos.g.dart`, 47 classes e 8
-  enums). O OpenAPI da sessão 2 tinha 14 rotas e **zero schemas**, porque a validação é
-  Zod e não há DTO decorado — então o mesmo registro de contratos agora alimenta o
-  `/docs-json` e o Dart. Uma fonte só para as duas pontas.
-- **`ensureSemantics()` forçado na web foi descartado.** Nesta versão do Flutter ele
-  quebra o roteamento de ponteiro: nenhum toque chega ao canvas. Os `Semantics` que
-  escrevemos continuam valendo quando o Flutter detecta o leitor de tela.
-- **Fila offline em `SharedPreferences`, não em Drift ou Isar.** São unidades de itens,
-  sem consulta nem índice; um banco embarcado traria geração de código e dependência
-  nativa — que é justamente o que quebra o `flutter run -d chrome`.
-- **O `Armazenamento` virou interface.** O `flutter_secure_storage` fala por canal de
-  plataforma, que não existe em teste de widget: a chamada nunca respondia e a suíte
-  inteira travava.
-- **O endpoint `GET /raffles/current` entrou agora**, para o cartão da home mostrar dado
-  do banco (bilhetes e prazo) em vez de número inventado. Só leitura; a mecânica do
-  sorteio continua sendo da sessão 5, e `RAFFLE_LIVE=false` mantém o selo DEMO.
+- **Disjuntor existe agora, não "quando o IXC cair".** 5 falhas em 30 s abrem o
+  circuito, meio-aberto em 60 s, timeout de 10 s. O comportamento do sistema com a
+  integração fora do ar é demonstrável hoje — com teste cobrindo abertura, janela
+  deslizante, meio-aberto e timeout.
+- **A senha do Wi-Fi vive no Redis por 5 minutos e em nenhum outro lugar.** Ela precisa
+  cruzar do request para o worker; o banco guarda só o sha256 do payload, e o log sai
+  redigido. Verificado com `grep` no log, no banco e no Redis.
+- **A ação no aparelho passa pelo outbox**, como toda chamada externa. Manter o request
+  preso nos 800 a 2500 ms do aparelho seria prender conexão do pool — e travar de vez
+  quando ele não responde.
+- **Duas proteções contra a corrida da liberação**, e as duas precisam existir: a regra
+  de negócio e o índice único parcial da sessão 1. A regra sozinha deixa dois toques
+  simultâneos passarem; o índice é quem realmente garante.
+- **A regra da liberação ficou isolada em `politica-liberacao.ts`**, com teste por caso.
+  Ela vai mudar quando o Financeiro confirmar os números — e quando mudar, muda num
+  lugar só.
+- **A permissão fica no papel, no banco**, e o guard resolve com curinga (`ticket.*`).
+  Espalhar `if` de permissão pelo código é como uma rota nova nasce sem proteção.
+- **O console guarda a sessão em `sessionStorage`**, não `localStorage`: máquina
+  compartilhada de operação, e fechar a aba encerra a sessão.
 
 ## `TODO(negócio)` em aberto
 
-| Assunto | Valor usado enquanto não decidem | Quem decide | Cobra na sessão |
+| Assunto | Valor usado enquanto não decidem | Quem decide | Situação |
 |---|---|---|---|
-| SLA prometido ao CNPJ | 5 min; CPF em 60 min | Operação | **já em uso** |
+| Liberação de 48 h: quantidade, carência, bloqueio | 3 por ano, carência de 30 dias, 48 h | Financeiro | **já em uso e demonstrável** |
+| SLA prometido ao CNPJ | 5 min; CPF em 60 min | Operação | **já em uso** — aparece como "SLA estourado" na fila |
 | Retenção do histórico visível ao cliente | 90 dias | Jurídico | **já em uso** |
-| Liberação de 48 h: quantidade, carência | 3 por ano, carência de 30 dias | Financeiro | 4 |
+| Intervalo entre reinícios do aparelho | 1 por 15 min | Operação | **já em uso** |
 | Recompensa do indique-e-ganhe | R$ 50 de crédito | Comercial | 5 |
 | Prêmio e periodicidade do sorteio | "1 ano de internet grátis", 12 dias | Diretoria | 5 |
 
-O texto dos seis canais na home é linguagem de cliente e não de NOC ("Minha internet",
-não "Suporte técnico"). Vale confirmar com o Comercial antes da demonstração — é a
-primeira coisa que o diretor vai ler.
+A regra da liberação é a que mais pesa: ela decide quem fica sem internet. Os três
+números estão em variável de ambiente e a regra tem teste por caso, então mudar é
+barato — mas **o Financeiro precisa confirmar antes da demonstração**, porque o número
+vai aparecer na tela ("você tem 2 liberações restantes no ano").
 
 ## Bloqueios externos
 
 | Item | Status | Impacto |
 |---|---|---|
-| Autorização legal do sorteio (§9.3) | não protocolado | `RAFFLE_LIVE=false`; o cartão da home mostra selo DEMO |
-| Prazos legais de retenção (Marco Civil / Anatel) | não confirmado | App corta em 90 dias; empresa retém tudo |
-| Acesso de homologação ao IXC | não solicitado | Plano e status do contrato na home são adaptador falso, com selo DEMO |
-| ClamAV e ffmpeg na infraestrutura | não provisionados | Varredura simulada, sem transcodificação |
-| Emulador ou aparelho Android nesta máquina | não disponível | O app não foi verificado fora do navegador |
+| Acesso de homologação ao IXC | não solicitado | Situação financeira e liberação são adaptador falso, com selo DEMO |
+| Acesso ao GenieACS | não solicitado | Reboot e troca de senha são simulados; o aparelho "cai" por 90 s e volta |
+| Autorização legal do sorteio (§9.3) | não protocolado | `RAFFLE_LIVE=false` |
+| Prazos legais de retenção (Marco Civil / Anatel) | não confirmado | App corta em 90 dias |
+| ClamAV e ffmpeg | não provisionados | Varredura simulada, sem transcodificação |
+| Emulador ou aparelho Android | não disponível | O app só foi verificado no navegador |
 
 ## Como rodar o que existe hoje
 
 ```bash
 docker compose up -d
 pnpm install && pnpm db:migrate && pnpm db:seed
-bash scripts/api-dev.sh && pnpm dev:ws       # api:3000, ws:3001
-cd apps/mobile && flutter run -d chrome      # app do assinante
+bash scripts/api-dev.sh && pnpm dev:ws                    # api:3000, ws:3001
+pnpm --filter @updown/admin run build && pnpm --filter @updown/admin exec next start --port 3002
+cd apps/mobile && flutter run -d chrome                   # app do assinante
 
-pnpm tsx scripts/documentos-de-demo.ts       # documentos válidos (OTP fixo: 000000)
+pnpm tsx scripts/documentos-de-demo.ts                    # documentos (OTP: 000000)
 pnpm tsx scripts/responder-como-atendente.ts <protocolo> "<texto>"
-pnpm gerar:modelos                           # regenera o Dart a partir dos contratos
-pnpm check                                   # lint + tipos + testes
+pnpm check                                                # lint + tipos + testes
+pnpm dev:ws && pnpm test:e2e                              # e2e do atendimento
+pnpm tsx scripts/verificar-auditoria.ts                   # cadeia do audit_log
 ```
+
+**Console do atendente:** http://localhost:3002 · `supervisor@updown.net.br` / `demo1234`.
+No primeiro acesso a tela mostra o segredo do TOTP para cadastrar no autenticador.
 
 Swagger em http://localhost:3000/docs · Mailpit em http://localhost:8025
 
@@ -174,5 +167,5 @@ Swagger em http://localhost:3000/docs · Mailpit em http://localhost:8025
 - Colação pt-BR do Postgres vem por ICU.
 - `corepack enable` falha sem administrador. Use `npm i -g pnpm@9`.
 - `scripts/api-dev.sh` e `scripts/ws-dev.sh` matam a porta antes de subir.
-- O painel de navegador só desenha com a janela em primeiro plano; minimizado, a
-  captura falha e o toque não chega ao canvas do Flutter.
+- O painel de navegador só desenha com a janela em primeiro plano. O console (DOM
+  normal) responde bem à automação; o app Flutter, que desenha em canvas, não.

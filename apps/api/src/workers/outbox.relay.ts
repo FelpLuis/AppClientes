@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { Queue, Worker, type Job } from 'bullmq';
 import { config } from '../config/config';
 import { PrismaService } from '../comum/prisma.service';
+import { AparelhoWorker, type TarefaDeAparelho } from './aparelho.worker';
 import { ConversaWorker } from './conversa.worker';
 import { MidiaWorker, type TarefaDeMidia } from './midia.worker';
 
@@ -45,6 +46,7 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly midia: MidiaWorker,
     private readonly conversa: ConversaWorker,
+    private readonly aparelho: AparelhoWorker,
   ) {}
 
   onModuleInit(): void {
@@ -66,6 +68,9 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     switch (job.name) {
       case 'midia.processar':
         await this.midia.processar(job.data as TarefaDeMidia, requestId);
+        return;
+      case 'aparelho.executar':
+        await this.aparelho.executar(job.data as TarefaDeAparelho, requestId);
         return;
       case 'conversa.enviar_por_email':
         await this.conversa.enviar(job.data as { ticketId: string }, requestId);

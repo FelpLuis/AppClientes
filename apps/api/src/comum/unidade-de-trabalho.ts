@@ -6,9 +6,15 @@ import { PrismaService } from './prisma.service';
 
 export type Tx = Prisma.TransactionClient;
 
-/** O que o caso de uso informa ao auditar. Ator, request_id e IP vem do contexto. */
+/**
+ * O que o caso de uso informa ao auditar. request_id e IP vêm do contexto.
+ *
+ * O ator também vem do contexto, mas pode ser dito explicitamente: o login roda em
+ * contexto de sistema (ainda não há cliente identificado) e mesmo assim quem entrou
+ * foi o cliente. Sem esse escape, a linha do tempo diria "Sistema entrou no app".
+ */
 export type EventoDeNegocio = Pick<EventoAuditoria, 'action' | 'entity'> &
-  Partial<Pick<EventoAuditoria, 'entityId' | 'before' | 'after'>>;
+  Partial<Pick<EventoAuditoria, 'entityId' | 'before' | 'after' | 'actorKind' | 'actorId'>>;
 
 export type Auditar = (evento: EventoDeNegocio) => Promise<void>;
 
@@ -43,8 +49,8 @@ export class UnidadeDeTrabalho {
         const auditar: Auditar = async (evento) => {
           await appendAudit(tx, {
             ...evento,
-            actorKind: ator.kind,
-            actorId: ator.id,
+            actorKind: evento.actorKind ?? ator.kind,
+            actorId: evento.actorId ?? ator.id,
             requestId: ctx.requestId,
             ip: ctx.ip,
             userAgent: ctx.userAgent,

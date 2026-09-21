@@ -17,6 +17,9 @@ export interface Ator {
   sessaoId?: string | null;
   appInstallId?: string | null;
   ehEmpresa?: boolean;
+  /** Papel e permissoes do atendente. Vazios para o assinante. */
+  papel?: string;
+  permissoes?: string[];
 }
 
 export interface ContextoRequisicao {

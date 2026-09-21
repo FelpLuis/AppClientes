@@ -65,6 +65,9 @@ export const esquemaConfig = z.object({
   // Aceita '15m'/'2h'/'30d' no .env porque gente le isso melhor que 900,
   // e entrega segundos para o codigo.
   JWT_ACCESS_TTL: z.string().default('15m').transform(paraSegundos),
+  // Sessao do atendente e mais curta: o console fica aberto em maquina compartilhada
+  // de operacao, e quem senta na cadeira depois nao herda o acesso.
+  JWT_STAFF_TTL: z.string().default('8h').transform(paraSegundos),
   JWT_REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(30),
 
   SMTP_HOST: z.string().min(1).default('localhost'),
@@ -83,6 +86,28 @@ export const esquemaConfig = z.object({
 
   // Travado ate existir autorizacao legal previa para o sorteio (§9.3 do plano).
   RAFFLE_LIVE: booleanoDeEnv(false),
+
+  // --- Integracoes (§3.3) ---
+  // `mock` ate existir credencial de homologacao. O modo `real` so passa quando a
+  // implementacao existir; ate la, subir com ele e prometer o que nao entregamos.
+  IXC_MODE: z.enum(['mock', 'real']).default('mock'),
+  GENIEACS_MODE: z.enum(['mock', 'real']).default('mock'),
+
+  // Latencia e falha simuladas do adaptador falso. Nao sao enfeite: e com elas que
+  // a UI mostra estado de espera e caminho de erro antes de existir integracao real.
+  MOCK_LATENCY_MS_MIN: z.coerce.number().int().nonnegative().default(800),
+  MOCK_LATENCY_MS_MAX: z.coerce.number().int().nonnegative().default(2500),
+  MOCK_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+
+  // --- Regras da liberacao de 48 h (§4.3) ---
+  // TODO(negocio): numeros sugeridos, pendentes de confirmacao do Financeiro.
+  TRUST_RELEASE_HOURS: z.coerce.number().int().positive().default(48),
+  TRUST_RELEASE_MAX_PER_YEAR: z.coerce.number().int().positive().default(3),
+  TRUST_RELEASE_COOLDOWN_DAYS: z.coerce.number().int().nonnegative().default(30),
+
+  // Reiniciar aparelho derruba a conexao: 1 por 15 min e o suficiente para quem
+  // precisa e pouco para quem esta so testando o botao.
+  REBOOT_COOLDOWN_MINUTOS: z.coerce.number().int().positive().default(15),
 
   // Origens que podem chamar a API pelo navegador. Lista explicita, nunca "*":
   // com "*" qualquer pagina aberta pelo cliente conversaria com a API em nome dele.

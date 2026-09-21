@@ -48,6 +48,7 @@ export class AuthService {
         action: 'auth.otp_requested',
         entity: 'customer',
         entityId: cliente?.id ?? null,
+        ...(cliente ? { actorKind: 'customer' as const, actorId: cliente.id } : {}),
         after: { doc_hash: docHash.toString('hex'), encontrado: Boolean(cliente) },
       });
     });
@@ -103,6 +104,9 @@ export class AuthService {
         action: 'auth.login',
         entity: 'customer',
         entityId: cliente.id,
+        // Quem entrou foi o cliente, mesmo a transação rodando como sistema.
+        actorKind: 'customer',
+        actorId: cliente.id,
         after: {
           sessao: par.sessaoId,
           app_install: instalacao.id,
