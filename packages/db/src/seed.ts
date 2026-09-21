@@ -11,6 +11,7 @@ import { encryptField, hashDoc, paraBytes } from './crypto';
 import { gerarCnpj, gerarCpf, prngComSemente } from './documentos';
 import { prismaDono } from './client';
 import { appendAudit } from './audit';
+import { semearEngajamento } from './seed-engajamento';
 
 const SEMENTE = 20260918;
 const TOTAL_CPF = 270;
@@ -39,8 +40,10 @@ async function main(): Promise<void> {
   // Ordem importa: filho antes do pai. audit_log e append-only e nao entra aqui —
   // a cadeia de hash tem que sobreviver ao reseed, senao a verificacao perde sentido.
   await db.$executeRawUnsafe(`
-    TRUNCATE video_views, videos, raffle_results, raffle_entries, raffle_snapshots,
-             raffles, coupons, offers, partners, referrals, trust_releases,
+    TRUNCATE manual_feedback, manual_articles, video_views, videos,
+             raffle_results, raffle_entries, raffle_snapshots, raffles,
+             coupons, offers, partner_users, partners,
+             referral_rewards, referrals, trust_releases,
              device_actions, media_objects, messages, tickets, consents,
              app_installs, contracts, customers, staff_users, roles, plans,
              contracts_history, tickets_history, offers_history, raffles_history,
@@ -60,10 +63,12 @@ async function main(): Promise<void> {
   const papeis = await Promise.all(
     [
       { key: 'admin', name: 'Administrador', permissions: ['*'] },
-      { key: 'supervisor', name: 'Supervisor de atendimento', permissions: ['ticket.*', 'staff.read', 'audit.read', 'doc.reveal'] },
+      // O sorteio fica com o supervisor, nao com o suporte: comprometer, fechar,
+      // apurar e revelar sao passos irreversiveis com peso juridico (§9.3).
+      { key: 'supervisor', name: 'Supervisor de atendimento', permissions: ['ticket.*', 'staff.read', 'audit.read', 'doc.reveal', 'raffle.*'] },
       { key: 'suporte', name: 'Atendente de suporte', permissions: ['ticket.read', 'ticket.reply', 'device.reboot', 'device.wifi'] },
       { key: 'financeiro', name: 'Atendente financeiro', permissions: ['ticket.read', 'ticket.reply', 'trust_release.grant', 'doc.reveal'] },
-      { key: 'vendas', name: 'Atendente de vendas', permissions: ['ticket.read', 'ticket.reply', 'referral.read'] },
+      { key: 'vendas', name: 'Atendente de vendas', permissions: ['ticket.read', 'ticket.reply', 'referral.read', 'referral.convert'] },
     ].map((r) => db.role.create({ data: r })),
   );
 
@@ -158,45 +163,12 @@ async function main(): Promise<void> {
     clientes.push({ id: cliente.id, contratoId: contrato.id, ehEmpresa });
   }
 
-  console.log('Sorteio de demonstracao...');
-  // Um sorteio aberto, para a home do app mostrar dado do banco em vez de numero
-  // inventado na tela. Ele NAO vale: RAFFLE_LIVE=false ate a autorizacao legal sair
-  // (§9.3 do plano), e a UI mostra o selo DEMO. A mecanica de verdade e da sessao 5.
-  const sorteio = await db.raffle.create({
-    data: {
-      title: `Sorteio de ${new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date())}`,
-      rulesMd:
-        'Concorre todo contrato ativo e adimplente com o app instalado. Um bilhete por contrato.',
-      prizeDescription: '1 ano de internet gratis',
-      eligibilityRef: 'contrato ativo + adimplente + app ativo',
-      drawAt: new Date(Date.now() + 12 * 86400000),
-      status: 'aberto',
-    },
-  });
-
-  // Bilhete por CONTRATO, nao por instalacao: sem isso o cliente instala o app em
-  // dez aparelhos e multiplica as chances.
-  const elegiveis = await db.contract.findMany({
-    where: { status: 'ativo', isDelinquent: false, deletedAt: null },
-    select: { id: true, customerId: true },
-  });
-  let numero = 0;
-  for (const contrato of elegiveis) {
-    const instalacao = await db.appInstall.findFirst({
-      where: { customerId: contrato.customerId, revokedAt: null },
-      select: { id: true },
-    });
-    if (!instalacao) continue;
-    numero += 1;
-    await db.raffleEntry.create({
-      data: {
-        raffleId: sorteio.id,
-        contractId: contrato.id,
-        appInstallId: instalacao.id,
-        ticketNumber: BigInt(numero),
-      },
-    });
-  }
+  console.log('Engajamento: parceiros, ofertas, sorteios, videos e manual...');
+  // O sorteio da demonstracao nasce em RASCUNHO, sem commit e sem bilhete: os quatro
+  // passos (comprometer, fechar, apurar, revelar) sao o que se demonstra no console, e
+  // deixar tudo pronto aqui tiraria justamente a parte que prova o mecanismo. Quem
+  // numera os bilhetes e o fechamento, que congela a lista e publica o hash dela.
+  const engajamento = await semearEngajamento(db);
   // Um evento de auditoria para a cadeia nao nascer vazia e o verificador ter o
   // que conferir logo na sessao 1.
   const requestId = randomUUID();
@@ -211,6 +183,9 @@ async function main(): Promise<void> {
         clientes: clientes.length,
         cnpj: clientes.filter((c) => c.ehEmpresa).length,
         planos: planos.length,
+        parceiros: engajamento.parceiros,
+        sorteio_em_rascunho: engajamento.sorteioId,
+        sorteio_concluido: engajamento.sorteioAnteriorId,
       },
     });
   });
@@ -222,8 +197,12 @@ async function main(): Promise<void> {
   console.log(`  clientes       ${clientes.length} (${TOTAL_CNPJ} CNPJ)`);
   console.log(`  contratos      ${clientes.length}, ${inadimplentes} inadimplentes`);
   console.log(`  instalacoes    ${instalacoes}`);
-  console.log(`  bilhetes       ${await db.raffleEntry.count()} (sorteio de demonstracao)`);
+  console.log(`  parceiros      ${engajamento.parceiros} com ${engajamento.ofertas} ofertas publicadas`);
+  console.log(`  sorteios       1 comprometido (o app mostra) + 1 rascunho + 1 concluido`);
+  console.log(`  bilhetes       ${await db.raffleEntry.count()} (campanha corrente + sorteio concluido)`);
+  console.log(`  conteudo       ${engajamento.videos} videos e ${engajamento.artigos} artigos do manual`);
   console.log(`  atendentes     ${papeis.length} com papeis distintos (senha: demo1234)`);
+  console.log(`  parceiros      senha do painel: parceiro123`);
   console.log(`  tempo          ${((Date.now() - inicio) / 1000).toFixed(1)}s`);
   console.log('');
   console.log('  Documentos sao sinteticos com digito verificador valido.');

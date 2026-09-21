@@ -1,9 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!--
+         `usesCleartextTraffic`: na demonstração a API sobe em http na máquina de
+         quem apresenta, sem certificado. Android 9+ bloqueia texto claro por
+         padrão e o app mostraria "você está sem conexão" com o backend no ar do
+         lado. TODO(segurança): remover quando o ambiente de demonstração falar https.
+    -->
     <application
         android:label="Suporte UpDown"
         android:name="${applicationName}"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/launcher_icon">
         <activity
             android:name=".MainActivity"

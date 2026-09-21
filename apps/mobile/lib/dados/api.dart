@@ -288,3 +288,178 @@ extension RotasDeAtendimento on Api {
     return MidiaConfirmada.deJson(j as Map<String, dynamic>);
   }
 }
+
+/// Rotas do autoatendimento (§7).
+///
+/// Todas as escritas aqui são ações no mundo físico — derrubam a conexão do cliente
+/// ou liberam sinal bloqueado. Por isso as três exigem `Idempotency-Key` **e**
+/// `confirmado: true`: o servidor recusa sem qualquer um dos dois, e o app não tem
+/// como "esquecer" de confirmar por engano.
+extension RotasDeAutoatendimento on Api {
+  /// Os contratos do assinante. Toda ação é endereçada ao contrato, e a sessão só
+  /// carrega o cliente — sem esta chamada os botões não teriam para onde apontar.
+  Future<List<ContratoDoCliente>> contratos() async {
+    final j = await _chamar('GET', '/contracts');
+    return (j as List<dynamic>)
+        .map((e) => ContratoDoCliente.deJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<StatusDoAparelho> statusDoAparelho(String contratoId) async {
+    final j = await _chamar('GET', '/devices/$contratoId/status');
+    return StatusDoAparelho.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<List<AcaoNoAparelho>> acoesNoAparelho(String contratoId) async {
+    final j = await _chamar('GET', '/devices/$contratoId/actions');
+    return (j as List<dynamic>)
+        .map((e) => AcaoNoAparelho.deJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<AcaoNoAparelho> reiniciarAparelho(
+    String contratoId, {
+    String? chamadoId,
+    required String idempotencia,
+  }) async {
+    final j = await _chamar('POST', '/devices/$contratoId/reboot',
+        idempotencia: idempotencia,
+        corpo: {'confirmado': true, 'chamadoId': ?chamadoId});
+    return AcaoNoAparelho.deJson(j as Map<String, dynamic>);
+  }
+
+  /// A senha vai no corpo e não volta de lá: o app não a guarda em lugar nenhum,
+  /// nem em campo de estado depois do envio (invariante 2).
+  Future<AcaoNoAparelho> trocarSenhaDoWifi(
+    String contratoId, {
+    required String novaSenha,
+    String? chamadoId,
+    required String idempotencia,
+  }) async {
+    final j = await _chamar('POST', '/devices/$contratoId/wifi-password',
+        idempotencia: idempotencia,
+        corpo: {'novaSenha': novaSenha, 'confirmado': true, 'chamadoId': ?chamadoId});
+    return AcaoNoAparelho.deJson(j as Map<String, dynamic>);
+  }
+
+  /// O saldo é consultado ANTES de o cliente pedir: pedir e ouvir não vira chamado
+  /// no SAC, não economia.
+  Future<SaldoDeLiberacao> saldoDeLiberacao(String contratoId) async {
+    final j = await _chamar('GET', '/contracts/$contratoId/trust-release');
+    return SaldoDeLiberacao.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<LiberacaoConcedida> pedirLiberacao(
+    String contratoId, {
+    String? chamadoId,
+    required String idempotencia,
+  }) async {
+    final j = await _chamar('POST', '/contracts/$contratoId/trust-release',
+        idempotencia: idempotencia,
+        corpo: {'confirmado': true, 'chamadoId': ?chamadoId});
+    return LiberacaoConcedida.deJson(j as Map<String, dynamic>);
+  }
+}
+
+/// Rotas do engajamento (§9, §10, §11, §12).
+///
+/// O que estas rotas têm em comum é serem o motivo de o cliente **abrir** o app sem
+/// ter problema nenhum. Nenhuma delas é ação no mundo físico, então nenhuma exige
+/// confirmação em duas etapas — mas o resgate manda `Idempotency-Key` mesmo assim,
+/// porque duplo toque num cartão de oferta é o gesto mais natural que existe.
+extension RotasDeEngajamento on Api {
+  Future<List<OfertaDoClube>> ofertasDoClube({String? categoria, String? busca}) async {
+    final j = await _chamar('GET', '/club/offers', consulta: {
+      'categoria': categoria,
+      'busca': busca,
+    });
+    return (j as List<dynamic>)
+        .map((o) => OfertaDoClube.deJson(o as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<Cupom>> meusCupons() async {
+    final j = await _chamar('GET', '/club/coupons');
+    return (j as List<dynamic>).map((c) => Cupom.deJson(c as Map<String, dynamic>)).toList();
+  }
+
+  Future<Cupom> resgatarCupom(String ofertaId, {required String idempotencia}) async {
+    final j = await _chamar('POST', '/club/offers/$ofertaId/redeem',
+        idempotencia: idempotencia, corpo: {'aceitoRegras': true});
+    return Cupom.deJson(j as Map<String, dynamic>);
+  }
+
+  /// A tela do sorteio. Devolve null quando não há sorteio no ar — a tela mostra
+  /// isso em vez de inventar um.
+  Future<SorteioDetalhado?> sorteioDetalhado() async {
+    final j = await _chamar('GET', '/raffles/current/details');
+    if (j == null) return null;
+    return SorteioDetalhado.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<PainelDeIndicacao> painelDeIndicacao() async {
+    final j = await _chamar('GET', '/referrals');
+    return PainelDeIndicacao.deJson(j as Map<String, dynamic>);
+  }
+
+  /// O documento do indicado sobe no corpo e **não fica** no aparelho: ele é
+  /// parâmetro de método, nunca campo de estado (a mesma regra da senha do Wi-Fi).
+  Future<Indicacao> indicar({
+    required String documento,
+    String? endereco,
+    required String idempotencia,
+  }) async {
+    final j = await _chamar('POST', '/referrals',
+        idempotencia: idempotencia,
+        corpo: {'documento': documento, 'endereco': ?endereco});
+    return Indicacao.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<VitrineDePlanos> planos() async {
+    final j = await _chamar('GET', '/content/plans');
+    return VitrineDePlanos.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<Chamado> quero(String planoId, {String? observacao, required String idempotencia}) async {
+    final j = await _chamar('POST', '/content/plans/interest',
+        idempotencia: idempotencia,
+        corpo: {'planoId': planoId, 'observacao': ?observacao});
+    return Chamado.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<List<VideoDoApp>> videos() async {
+    final j = await _chamar('GET', '/content/videos');
+    return (j as List<dynamic>).map((v) => VideoDoApp.deJson(v as Map<String, dynamic>)).toList();
+  }
+
+  Future<AcessoAoVideo> acessoAoVideo(String videoId) async {
+    final j = await _chamar('POST', '/content/videos/$videoId/access');
+    return AcessoAoVideo.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<List<ArtigoDoManual>> manual({String? busca, String? categoria}) async {
+    final j = await _chamar('GET', '/content/manual', consulta: {
+      'busca': busca,
+      'categoria': categoria,
+    });
+    return (j as List<dynamic>)
+        .map((a) => ArtigoDoManual.deJson(a as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<ArtigoDoManual> artigo(String slug) async {
+    final j = await _chamar('GET', '/content/manual/$slug');
+    return ArtigoDoManual.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<ArtigoDoManual> votarNoArtigo(String slug, {required bool util, String? comentario}) async {
+    final j = await _chamar('POST', '/content/manual/$slug/feedback',
+        corpo: {'util': util, 'comentario': ?comentario});
+    return ArtigoDoManual.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<LinksDoApp> linksExternos() async {
+    final j = await _chamar('GET', '/content/links');
+    return LinksDoApp.deJson(j as Map<String, dynamic>);
+  }
+}

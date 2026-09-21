@@ -8,11 +8,19 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * repassar seria um evento de auditoria sem rastro — exatamente o que nao pode existir.
  */
 export interface Ator {
-  kind: 'customer' | 'staff' | 'ai' | 'system';
-  /** Id do proprio ator (cliente, atendente). */
+  kind: 'customer' | 'staff' | 'partner' | 'ai' | 'system';
+  /** Id do proprio ator (cliente, atendente, usuario do parceiro). */
   id: string | null;
   /** De quem sao os dados. Para o cliente e o proprio id; para o atendente, nulo. */
   customerId: string | null;
+  /**
+   * Parceiro do clube de cupons (§10). Existe so para o ator 'partner'.
+   *
+   * Ele NAO entra em app_is_staff(): o parceiro enxerga os cupons das proprias
+   * ofertas e nada mais. Tratar parceiro como staff seria dar a uma pizzaria a
+   * mesma visao que o supervisor de atendimento tem.
+   */
+  partnerId?: string | null;
   /** Sessao que emitiu o token, quando houver. */
   sessaoId?: string | null;
   appInstallId?: string | null;

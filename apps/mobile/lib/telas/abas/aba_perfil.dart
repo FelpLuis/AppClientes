@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../dados/api.dart';
+
+import '../../estado/autoatendimento_estado.dart';
 import '../../estado/sessao_estado.dart';
 import '../../nucleo/ambiente.dart';
 import '../comum/widgets.dart';
+import '../conteudo/cartao_links.dart';
+import '../conteudo/tela_planos.dart';
+import '../ferramentas/tela_autoatendimento.dart';
+import '../indicacao/tela_indicacao.dart';
 
 /// Perfil e privacidade.
 ///
 /// O que existe aqui hoje é o que o cliente tem direito de ver sobre os próprios
-/// dados. Autoatendimento (reiniciar aparelho, trocar senha do Wi-Fi, liberar 48 h)
-/// é da sessão 4.
+/// dados, mais o atalho para o autoatendimento — que também está na home, porque é
+/// lá que quem está sem internet procura primeiro.
 class AbaPerfil extends StatelessWidget {
   const AbaPerfil({super.key});
 
@@ -101,6 +108,88 @@ class AbaPerfil extends StatelessWidget {
         const SizedBox(height: 16),
 
         Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            leading: CircleAvatar(
+              backgroundColor: cores.primaryContainer,
+              child: Icon(Icons.build_rounded, color: cores.onPrimaryContainer),
+            ),
+            title: const Text(
+              'Resolver sozinho',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              'Reiniciar o aparelho, trocar a senha do Wi-Fi e liberar o sinal por 48 h.',
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: cores.onSurfaceVariant),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const TelaAutoatendimento()),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Indique e ganhe (§12). Fica no Perfil, e não numa aba própria: o cliente
+        // indica algumas vezes por ano, não toda semana. Uma aba fixa para algo raro
+        // rouba espaço do que ele usa sempre.
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            leading: CircleAvatar(
+              backgroundColor: cores.primaryContainer,
+              child: Icon(Icons.card_giftcard_rounded, color: cores.onPrimaryContainer),
+            ),
+            title: const Text(
+              'Indique e ganhe',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              'Seu código, quem já indicou e quanto crédito entrou.',
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: cores.onSurfaceVariant),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TelaIndicacao(api: context.read<Api>()),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            leading: CircleAvatar(
+              backgroundColor: cores.primaryContainer,
+              child: Icon(Icons.speed_rounded, color: cores.onPrimaryContainer),
+            ),
+            title: const Text(
+              'Planos e serviços',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              'Compare velocidades e fale com vendas sem sair do app.',
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: cores.onSurfaceVariant),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TelaPlanos(api: context.read<Api>()),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        CartaoDeLinks(api: context.read<Api>()),
+        const SizedBox(height: 16),
+
+        Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
@@ -108,9 +197,8 @@ class AbaPerfil extends StatelessWidget {
               children: [
                 const Text('Em breve', style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
-                _Linha(texto: 'Reiniciar o aparelho e trocar a senha do Wi-Fi sem ligar.'),
-                _Linha(texto: 'Liberar o sinal por 48 h quando a fatura atrasar.'),
                 _Linha(texto: 'Indicar amigos e acompanhar o crédito na fatura.'),
+                _Linha(texto: 'Cupons dos comércios do seu bairro.'),
               ],
             ),
           ),
@@ -138,7 +226,11 @@ class AbaPerfil extends StatelessWidget {
                 ],
               ),
             );
-            if (confirmou ?? false) await sessao.sair();
+            if (!(confirmou ?? false)) return;
+            // O contrato e o estado do aparelho saem da memória junto com a sessão:
+            // quem entrar depois neste aparelho não pode ver dado do anterior.
+            if (context.mounted) context.read<AutoatendimentoEstado>().esquecer();
+            await sessao.sair();
           },
           icon: const Icon(Icons.logout_rounded),
           label: const Text('Sair da conta'),

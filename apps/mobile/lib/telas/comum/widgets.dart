@@ -128,11 +128,24 @@ class EstadoVazio extends StatelessWidget {
 
 /// Faixa de erro em português, com o código que o cliente repete ao atendente.
 class FaixaDeErro extends StatelessWidget {
-  const FaixaDeErro({super.key, required this.mensagem, this.requestId, this.aoFechar});
+  const FaixaDeErro({
+    super.key,
+    required this.mensagem,
+    this.requestId,
+    this.aoFechar,
+    this.aoTentar,
+  });
 
   final String mensagem;
   final String? requestId;
   final VoidCallback? aoFechar;
+
+  /// "Tentar de novo".
+  ///
+  /// A maioria dos erros que o cliente vê aqui é falha de rede ou do adaptador —
+  /// coisas que passam sozinhas. Uma faixa que só informa obriga a pessoa a sair e
+  /// voltar na tela para descobrir isso.
+  final Future<void> Function()? aoTentar;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +174,21 @@ class FaixaDeErro extends StatelessWidget {
                     style: TextStyle(
                       color: cores.onErrorContainer.withValues(alpha: 0.8),
                       fontSize: 11,
+                    ),
+                  ),
+                ],
+                if (aoTentar != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: aoTentar,
+                    icon: Icon(Icons.refresh_rounded, size: 18, color: cores.onErrorContainer),
+                    label: Text(
+                      'Tentar de novo',
+                      style: TextStyle(color: cores.onErrorContainer),
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 40),
                     ),
                   ),
                 ],

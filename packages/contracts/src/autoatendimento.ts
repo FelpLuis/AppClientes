@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { acaoAparelho, statusAcaoAparelho } from './enums';
+import { acaoAparelho, statusAcaoAparelho, statusContrato } from './enums';
 
 /**
  * Reiniciar o aparelho (§7).
@@ -95,3 +95,44 @@ export const liberacaoConcedida = z.object({
   restantesNoAno: z.number().int().nonnegative(),
 });
 export type LiberacaoConcedida = z.infer<typeof liberacaoConcedida>;
+
+/**
+ * Estado do aparelho do cliente, como a tela mostra.
+ *
+ * `simulado` não é detalhe de implementação: é o que decide o selo DEMO na tela. Um
+ * diretor não pode confundir um roteador de mentira com o roteador da casa dele.
+ */
+export const statusDoAparelho = z.object({
+  online: z.boolean(),
+  modelo: z.string(),
+  ssid: z.string().nullable(),
+  sinalDbm: z.number().int().nullable(),
+  ultimaVezVistoEm: z.string().datetime(),
+  simulado: z.boolean(),
+});
+export type StatusDoAparelho = z.infer<typeof statusDoAparelho>;
+
+/**
+ * O contrato do assinante, do ponto de vista do app.
+ *
+ * Existe porque toda ação de autoatendimento é endereçada ao contrato
+ * (`/devices/:contratoId/...`), e até aqui o app não tinha como descobrir esse id: a
+ * sessão só carrega o cliente. Sem esta rota, os botões não teriam para onde apontar.
+ *
+ * O endereço vem cifrado no banco (`address_enc`) e é decifrado só na resposta, para
+ * o cliente conferir de qual ponto estamos falando quando ele tem mais de um.
+ */
+export const contratoDoCliente = z.object({
+  id: z.string().uuid(),
+  plano: z.string(),
+  velocidadeDownMbps: z.number().int().nonnegative(),
+  velocidadeUpMbps: z.number().int().nonnegative(),
+  status: statusContrato,
+  enderecoResumido: z.string().nullable(),
+  /** Situação financeira. Move a tela: é ela que oferece a liberação de 48 h. */
+  inadimplente: z.boolean(),
+  diasEmAtraso: z.number().int().nonnegative(),
+  /** Veio de adaptador falso: a tela marca com o selo DEMO. */
+  simulado: z.boolean(),
+});
+export type ContratoDoCliente = z.infer<typeof contratoDoCliente>;

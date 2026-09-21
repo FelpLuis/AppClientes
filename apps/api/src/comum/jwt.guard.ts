@@ -47,7 +47,8 @@ export class JwtAuthGuard implements CanActivate {
     let conteudo: unknown;
     try {
       const bruto = await this.jwt.verifyAsync(cabecalho.slice(7));
-      conteudo = (bruto as { stf?: boolean }).stf === true ? bruto : conteudoToken.parse(bruto);
+      const marcado = bruto as { stf?: boolean; ptn?: boolean };
+      conteudo = marcado.stf === true || marcado.ptn === true ? bruto : conteudoToken.parse(bruto);
     } catch {
       // Expirado, adulterado ou com formato estranho: a resposta e a mesma.
       // Distinguir os casos so ajudaria quem esta testando token.
@@ -68,6 +69,23 @@ export class JwtAuthGuard implements CanActivate {
       const contexto = contextoAtual();
       if (contexto) contexto.ator = atendente;
       req.ator = atendente;
+      return true;
+    }
+
+    // Token do parceiro do clube (§10). Terceiro ator, nem cliente nem atendente:
+    // ele recebe `partnerId` e nenhum `customerId`, e a RLS so lhe abre os cupons
+    // das proprias ofertas.
+    if ((conteudo as { ptn?: boolean }).ptn === true) {
+      const bruto = conteudo as unknown as { sub: string; pid: string };
+      const parceiro: Ator = {
+        kind: 'partner',
+        id: bruto.sub,
+        customerId: null,
+        partnerId: bruto.pid,
+      };
+      const contexto = contextoAtual();
+      if (contexto) contexto.ator = parceiro;
+      req.ator = parceiro;
       return true;
     }
 

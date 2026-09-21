@@ -16,6 +16,7 @@ import { AtorAtual } from '../comum/jwt.guard';
 import { LimiteDeTaxa } from '../comum/limite-de-taxa';
 import { PipeZod } from '../comum/pipe-zod';
 import { AparelhoService } from './aparelho.service';
+import { ContratoService } from './contrato.service';
 import { LiberacaoService } from './liberacao.service';
 
 /**
@@ -81,6 +82,23 @@ export class AparelhoController {
     @Headers('idempotency-key') chave?: string,
   ) {
     return this.aparelho.trocarSenhaDoWifi(ator, contratoId, corpo, exigirChave(chave));
+  }
+}
+
+@ApiTags('autoatendimento')
+@Controller('contracts')
+export class ContratoController {
+  constructor(private readonly contratos: ContratoService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Contratos do assinante',
+    description:
+      'O app precisa do id do contrato antes de qualquer botão de autoatendimento: ' +
+      'as ações são todas endereçadas ao contrato, e a sessão só carrega o cliente.',
+  })
+  meus(@AtorAtual() ator: Ator) {
+    return this.contratos.meus(ator);
   }
 }
 

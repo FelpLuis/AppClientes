@@ -1,6 +1,13 @@
 import { Module } from '@nestjs/common';
-import { SorteioController } from './sorteio.controller';
+import { MidiaModule } from '../midia/midia.module';
+import { SorteioController, SorteioDoConsoleController } from './sorteio.controller';
 import { SorteioService } from './sorteio.service';
 
-@Module({ controllers: [SorteioController], providers: [SorteioService] })
+/** MidiaModule entra pela foto do prêmio e pelo CSV do snapshot no MinIO. */
+@Module({
+  imports: [MidiaModule],
+  controllers: [SorteioController, SorteioDoConsoleController],
+  providers: [SorteioService],
+  exports: [SorteioService],
+})
 export class SorteioModule {}

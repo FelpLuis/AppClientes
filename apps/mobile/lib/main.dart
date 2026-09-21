@@ -6,7 +6,9 @@ import 'dados/api.dart';
 import 'dados/armazenamento.dart';
 import 'dados/fila_local.dart';
 import 'dados/ws.dart';
+import 'estado/autoatendimento_estado.dart';
 import 'estado/chamados_estado.dart';
+import 'estado/clube_estado.dart';
 import 'estado/sessao_estado.dart';
 import 'nucleo/tema.dart';
 import 'telas/casco.dart';
@@ -57,6 +59,8 @@ class _AppDoAssinanteState extends State<AppDoAssinante> {
               SessaoEstado(api: _api, armazenamento: _armazenamento, canal: _canal)..iniciar(),
         ),
         ChangeNotifierProvider(create: (_) => ChamadosEstado(api: _api, canal: _canal)),
+        ChangeNotifierProvider(create: (_) => AutoatendimentoEstado(api: _api)),
+        ChangeNotifierProvider(create: (_) => ClubeEstado(api: _api)),
       ],
       child: MaterialApp(
         title: 'UpDown Internet',

@@ -68,7 +68,13 @@ export class AtendenteAuthService {
 
       // Primeiro acesso: entrega o segredo do TOTP e para aqui. O atendente cadastra
       // no aplicativo e volta com o código — não existe login sem segundo fator.
-      if (!atendente.mfaEnabled || !atendente.mfaSecretEnc) {
+      //
+      // A condição olha só para o SEGREDO, nunca para `mfaEnabled`. Olhar para a
+      // bandeira fazia quem tinha `mfa_enabled = false` gerar um segredo novo a cada
+      // tentativa: o atendente cadastrava um código no autenticador, voltava, e o
+      // servidor já tinha trocado o segredo por outro. Login impossível, em laço.
+      // `mfaEnabled` passa a ser consequência da primeira verificação bem-sucedida.
+      if (!atendente.mfaSecretEnc) {
         const segredo = generateSecret();
         await tx.staffUser.update({
           where: { id: atendente.id },

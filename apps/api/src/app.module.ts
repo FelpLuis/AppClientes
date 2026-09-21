@@ -4,6 +4,9 @@ import { LoggerModule } from 'nestjs-pino';
 import { AtendenteModule } from './atendente/atendente.module';
 import { AuthModule } from './auth/auth.module';
 import { AutoatendimentoModule } from './autoatendimento/autoatendimento.module';
+import { ClubeModule } from './clube/clube.module';
+import { ConteudoModule } from './conteudo/conteudo.module';
+import { IndicacaoModule } from './indicacao/indicacao.module';
 import { ComumModule } from './comum/comum.module';
 import { EventosModule } from './eventos/eventos.module';
 import { IntegracoesModule } from './integracoes/integracoes.module';
@@ -72,6 +75,9 @@ import { SaudeService } from './saude/saude.service';
     AutoatendimentoModule,
     MidiaModule,
     SorteioModule,
+    ClubeModule,
+    IndicacaoModule,
+    ConteudoModule,
     WorkersModule,
   ],
   controllers: [SaudeController],

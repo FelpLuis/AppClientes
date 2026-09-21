@@ -85,7 +85,31 @@ export const esquemaConfig = z.object({
   SLA_PADRAO_MINUTOS: z.coerce.number().int().positive().default(60),
 
   // Travado ate existir autorizacao legal previa para o sorteio (§9.3 do plano).
+  //
+  // Nao basta ligar esta bandeira: o sorteio tambem precisa ter `simulated = false` e
+  // o numero da autorizacao gravado. Uma variavel de ambiente sozinha nao pode
+  // transformar uma demonstracao em promocao comercial valendo de verdade.
   RAFFLE_LIVE: booleanoDeEnv(false),
+
+  // Onde mora a pagina publica de verificacao do sorteio. E o console (Next.js) que
+  // a serve: ela precisa abrir para quem NAO e cliente, sem app e sem login.
+  PUBLIC_WEB_URL: z.string().url().default('http://localhost:3002'),
+
+  // --- Indique e ganhe (§12) ---
+  // TODO(negocio): valor sugerido, pendente de confirmacao do Comercial.
+  REFERRAL_REWARD_CENTS: z.coerce.number().int().positive().default(5000),
+  REFERRAL_MAX_PER_MONTH: z.coerce.number().int().positive().default(10),
+
+  // Acesso ao video privado (§11). Minutos, nao horas: um link de HLS que vale uma
+  // hora acaba em grupo de WhatsApp, e o player renova sozinho quando precisa.
+  VIDEO_TOKEN_TTL_SEGUNDOS: z.coerce.number().int().positive().default(300),
+
+  // Avaliacao no Google, so depois de atendimento resolvido com CSAT positivo (§11).
+  URL_AVALIACAO_GOOGLE: z
+    .string()
+    .url()
+    .default('https://g.page/r/updown-internet/review'),
+  URL_SITE: z.string().url().default('https://updown.net.br'),
 
   // --- Integracoes (§3.3) ---
   // `mock` ate existir credencial de homologacao. O modo `real` so passa quando a

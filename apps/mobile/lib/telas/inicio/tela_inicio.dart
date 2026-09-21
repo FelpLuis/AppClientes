@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
 import '../../dados/erros.dart';
 import '../../estado/chamados_estado.dart';
@@ -9,6 +10,8 @@ import '../../nucleo/formatos.dart';
 import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 import '../conversa/tela_conversa.dart';
+import '../ferramentas/tela_autoatendimento.dart';
+import '../sorteio/tela_sorteio.dart';
 import 'cartao_canal.dart';
 import 'dialogo_abertura.dart';
 
@@ -105,6 +108,9 @@ class _TelaInicioState extends State<TelaInicio> {
                 ),
             ],
           ),
+
+          const SizedBox(height: 20),
+          const _CartaoDeAutoatendimento(),
 
           const SizedBox(height: 20),
           const _CartaoDeSorteio(),
@@ -306,12 +312,133 @@ class _ConversasEmAndamento extends StatelessWidget {
       };
 }
 
+/// A porta do autoatendimento, na home.
+///
+/// Fica **acima** do sorteio e logo abaixo dos canais de propósito: a tese do
+/// projeto é que o cliente resolve sozinho, e o caminho para isso não pode estar
+/// escondido dentro do Perfil. Quem abre o app porque a internet caiu tem que ver
+/// "reiniciar o aparelho" sem procurar.
+class _CartaoDeAutoatendimento extends StatelessWidget {
+  const _CartaoDeAutoatendimento();
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+
+    return Semantics(
+      button: true,
+      label: 'Resolver sozinho. Reiniciar o aparelho, trocar a senha do Wi-Fi e '
+          'liberar o sinal por 48 horas, sem falar com ninguém.',
+      child: Material(
+        color: cores.surface,
+        borderRadius: BorderRadius.circular(NocTokens.raio),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(NocTokens.raio),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const TelaAutoatendimento()),
+          ),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(NocTokens.raio),
+              border: Border.all(color: cores.outline),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: cores.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.build_rounded, color: cores.onPrimaryContainer),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Resolver sozinho',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Sem ligar, sem esperar na fila.',
+                            style: TextStyle(fontSize: 12.5, color: cores.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: cores.onSurfaceVariant),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _Etiqueta(icone: Icons.restart_alt_rounded, texto: 'Reiniciar aparelho'),
+                    _Etiqueta(icone: Icons.wifi_password_rounded, texto: 'Senha do Wi-Fi'),
+                    _Etiqueta(icone: Icons.lock_open_rounded, texto: 'Liberar 48 h'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Etiqueta extends StatelessWidget {
+  const _Etiqueta({required this.icone, required this.texto});
+
+  final IconData icone;
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: cores.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icone, size: 14, color: cores.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Text(
+            texto,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: cores.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Cartão do sorteio (§13.2).
 ///
 /// Os dados vêm do banco: se não houver sorteio aberto, o cartão diz isso em vez de
 /// inventar um. O sorteio só passa a valer de verdade quando a autorização legal sair
 /// (§9.3) — até lá ele roda como demonstração, e o selo diz isso na cara.
-/// A tela completa é da sessão 5.
+///
+/// Toque abre a tela completa, com bilhetes, contagem regressiva, ganhadores
+/// anteriores e o link da verificação pública.
 class _CartaoDeSorteio extends StatelessWidget {
   const _CartaoDeSorteio();
 
@@ -344,10 +471,18 @@ class _CartaoDeSorteio extends StatelessWidget {
     }
 
     return Semantics(
+      button: true,
       label: '${sorteio.titulo}. Você tem ${sorteio.bilhetes} '
           '${sorteio.bilhetes == 1 ? 'bilhete' : 'bilhetes'}. '
           'Sorteio em ${Formatos.contagemRegressiva(sorteio.sorteioEm)}.',
-      child: Container(
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => TelaSorteio(api: context.read<Api>()),
+          ),
+        ),
+        borderRadius: BorderRadius.circular(NocTokens.raio),
+        child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
@@ -404,7 +539,27 @@ class _CartaoDeSorteio extends StatelessWidget {
                 ),
               ),
             ],
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  'Ver bilhetes e como conferir',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: Colors.white.withValues(alpha: 0.9),
+                ),
+              ],
+            ),
           ],
+        ),
         ),
       ),
     );

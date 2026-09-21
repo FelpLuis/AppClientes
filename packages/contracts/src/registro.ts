@@ -15,9 +15,58 @@ import {
 import { confirmarUpload, midiaConfirmada, pedirUpload, uploadAutorizado } from './midia';
 import { erroApi } from './erros';
 import { estadoDependencia, respostaSaude } from './saude';
-import { sorteioNaHome } from './sorteio';
+import {
+  apurarSorteio,
+  bilhete,
+  comprometerSorteio,
+  ganhadorAnterior,
+  provaDoSorteio,
+  sorteioDetalhado,
+  sorteioNaHome,
+  sorteioNoConsole,
+  verificacaoDeSorteio,
+} from './sorteio';
+import {
+  consultaDoClube,
+  cupom,
+  cupomNoParceiro,
+  darBaixaNoCupom,
+  loginParceiro,
+  ofertaDoClube,
+  ofertaDoParceiro,
+  painelDoParceiro,
+  resgatarCupom,
+  sessaoDeParceiro,
+} from './clube';
+import {
+  converterIndicacao,
+  indicacao,
+  painelDeIndicacao,
+  registrarIndicacao,
+} from './indicacao';
+import {
+  acessoAoVideo,
+  artigoDoManual,
+  consultaDoManual,
+  linkExterno,
+  linksDoApp,
+  pedirContatoDeVendas,
+  planoDaVitrine,
+  videoDoApp,
+  vitrineDePlanos,
+  votarNoArtigo,
+} from './conteudo';
 import { documentoRevelado, linhaDoTempoDeAuditoria, loginAtendente, revelarDocumento, sessaoDeAtendente } from './atendente';
-import { acaoNoAparelho, liberacaoConcedida, pedirLiberacao, pedirReboot, saldoDeLiberacao, trocarSenhaDoWifi } from './autoatendimento';
+import {
+  acaoNoAparelho,
+  contratoDoCliente,
+  liberacaoConcedida,
+  pedirLiberacao,
+  pedirReboot,
+  saldoDeLiberacao,
+  statusDoAparelho,
+  trocarSenhaDoWifi,
+} from './autoatendimento';
 /**
  * Registro dos contratos, por nome.
  *
@@ -54,6 +103,41 @@ export const REGISTRO_DE_CONTRATOS = {
   MidiaConfirmada: midiaConfirmada,
 
   SorteioNaHome: sorteioNaHome,
+  Bilhete: bilhete,
+  GanhadorAnterior: ganhadorAnterior,
+  SorteioDetalhado: sorteioDetalhado,
+  ProvaDoSorteio: provaDoSorteio,
+  VerificacaoDeSorteio: verificacaoDeSorteio,
+  ComprometerSorteio: comprometerSorteio,
+  ApurarSorteio: apurarSorteio,
+  SorteioNoConsole: sorteioNoConsole,
+
+  OfertaDoClube: ofertaDoClube,
+  Cupom: cupom,
+  ConsultaDoClube: consultaDoClube,
+  ResgatarCupom: resgatarCupom,
+  LoginParceiro: loginParceiro,
+  SessaoDeParceiro: sessaoDeParceiro,
+  CupomNoParceiro: cupomNoParceiro,
+  OfertaDoParceiro: ofertaDoParceiro,
+  PainelDoParceiro: painelDoParceiro,
+  DarBaixaNoCupom: darBaixaNoCupom,
+
+  Indicacao: indicacao,
+  PainelDeIndicacao: painelDeIndicacao,
+  RegistrarIndicacao: registrarIndicacao,
+  ConverterIndicacao: converterIndicacao,
+
+  PlanoDaVitrine: planoDaVitrine,
+  VitrineDePlanos: vitrineDePlanos,
+  PedirContatoDeVendas: pedirContatoDeVendas,
+  VideoDoApp: videoDoApp,
+  AcessoAoVideo: acessoAoVideo,
+  ArtigoDoManual: artigoDoManual,
+  ConsultaDoManual: consultaDoManual,
+  VotarNoArtigo: votarNoArtigo,
+  LinkExterno: linkExterno,
+  LinksDoApp: linksDoApp,
 
   LoginAtendente: loginAtendente,
   SessaoDeAtendente: sessaoDeAtendente,
@@ -61,6 +145,8 @@ export const REGISTRO_DE_CONTRATOS = {
   DocumentoRevelado: documentoRevelado,
   LinhaDoTempoDeAuditoria: linhaDoTempoDeAuditoria,
 
+  ContratoDoCliente: contratoDoCliente,
+  StatusDoAparelho: statusDoAparelho,
   PedirReboot: pedirReboot,
   TrocarSenhaDoWifi: trocarSenhaDoWifi,
   AcaoNoAparelho: acaoNoAparelho,

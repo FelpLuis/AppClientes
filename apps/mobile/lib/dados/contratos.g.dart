@@ -6,6 +6,61 @@
 // ignore_for_file: unnecessary_cast, prefer_const_constructors
 // ignore_for_file: prefer_null_aware_operators, use_null_aware_elements
 
+enum AcaoDeAparelho {
+  reboot('reboot'),
+  wifiPassword('wifi_password'),
+  wifiSsid('wifi_ssid'),
+  diagnostico('diagnostico');
+
+  const AcaoDeAparelho(this.valor);
+  final String valor;
+
+  static AcaoDeAparelho deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum ArtigoDoManualCategoria {
+  instalacao('instalacao'),
+  wifi('wifi'),
+  fatura('fatura'),
+  conta('conta');
+
+  const ArtigoDoManualCategoria(this.valor);
+  final String valor;
+
+  static ArtigoDoManualCategoria deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum BilheteOrigem {
+  contrato('contrato'),
+  indicacao('indicacao');
+
+  const BilheteOrigem(this.valor);
+  final String valor;
+
+  static BilheteOrigem deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
 enum Canal {
   vendas('vendas'),
   indicacoes('indicacoes'),
@@ -18,6 +73,250 @@ enum Canal {
   final String valor;
 
   static Canal deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum ConsultaDoClubeCategoria {
+  alimentacao('alimentacao'),
+  saude('saude'),
+  pet('pet'),
+  academia('academia'),
+  otica('otica'),
+  beleza('beleza'),
+  construcao('construcao'),
+  hortifruti('hortifruti');
+
+  const ConsultaDoClubeCategoria(this.valor);
+  final String valor;
+
+  static ConsultaDoClubeCategoria deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum ConsultaDoManualCategoria {
+  instalacao('instalacao'),
+  wifi('wifi'),
+  fatura('fatura'),
+  conta('conta');
+
+  const ConsultaDoManualCategoria(this.valor);
+  final String valor;
+
+  static ConsultaDoManualCategoria deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum CupomCategoria {
+  alimentacao('alimentacao'),
+  saude('saude'),
+  pet('pet'),
+  academia('academia'),
+  otica('otica'),
+  beleza('beleza'),
+  construcao('construcao'),
+  hortifruti('hortifruti');
+
+  const CupomCategoria(this.valor);
+  final String valor;
+
+  static CupomCategoria deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum IndicacaoStatus {
+  enviado('enviado'),
+  cadastrado('cadastrado'),
+  convertido('convertido'),
+  expirado('expirado'),
+  recusado('recusado');
+
+  const IndicacaoStatus(this.valor);
+  final String valor;
+
+  static IndicacaoStatus deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum IndicacaoStatusRecompensa {
+  pendente('pendente'),
+  aprovado('aprovado'),
+  creditado('creditado'),
+  negado('negado');
+
+  const IndicacaoStatusRecompensa(this.valor);
+  final String valor;
+
+  static IndicacaoStatusRecompensa deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum LinhaDoTempoDeAuditoriaEventosItemAutorTipo {
+  customer('customer'),
+  staff('staff'),
+  partner('partner'),
+  ai('ai'),
+  system('system');
+
+  const LinhaDoTempoDeAuditoriaEventosItemAutorTipo(this.valor);
+  final String valor;
+
+  static LinhaDoTempoDeAuditoriaEventosItemAutorTipo deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum LinkExternoTipo {
+  avaliacaoGoogle('avaliacao_google'),
+  site('site'),
+  central('central');
+
+  const LinkExternoTipo(this.valor);
+  final String valor;
+
+  static LinkExternoTipo deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum OfertaDoClubeCategoria {
+  alimentacao('alimentacao'),
+  saude('saude'),
+  pet('pet'),
+  academia('academia'),
+  otica('otica'),
+  beleza('beleza'),
+  construcao('construcao'),
+  hortifruti('hortifruti');
+
+  const OfertaDoClubeCategoria(this.valor);
+  final String valor;
+
+  static OfertaDoClubeCategoria deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum OfertaDoClubeImpedimento {
+  cotaEsgotada('cota_esgotada'),
+  jaResgatou('ja_resgatou'),
+  ofertaEncerrada('oferta_encerrada'),
+  contratoInativo('contrato_inativo');
+
+  const OfertaDoClubeImpedimento(this.valor);
+  final String valor;
+
+  static OfertaDoClubeImpedimento deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum OfertaDoClubeTipoDesconto {
+  percentual('percentual'),
+  reais('reais'),
+  brinde('brinde');
+
+  const OfertaDoClubeTipoDesconto(this.valor);
+  final String valor;
+
+  static OfertaDoClubeTipoDesconto deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum OfertaDoParceiroStatus {
+  rascunho('rascunho'),
+  publicada('publicada'),
+  pausada('pausada'),
+  encerrada('encerrada');
+
+  const OfertaDoParceiroStatus(this.valor);
+  final String valor;
+
+  static OfertaDoParceiroStatus deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum PainelDoParceiroCategoria {
+  alimentacao('alimentacao'),
+  saude('saude'),
+  pet('pet'),
+  academia('academia'),
+  otica('otica'),
+  beleza('beleza'),
+  construcao('construcao'),
+  hortifruti('hortifruti');
+
+  const PainelDoParceiroCategoria(this.valor);
+  final String valor;
+
+  static PainelDoParceiroCategoria deJson(String valor) => values.firstWhere(
         (e) => e.valor == valor,
         // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
         // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
@@ -90,6 +389,66 @@ enum Remetente {
   String paraJson() => valor;
 }
 
+enum SorteioDetalhadoStatus {
+  rascunho('rascunho'),
+  comprometido('comprometido'),
+  aberto('aberto'),
+  sorteado('sorteado'),
+  cancelado('cancelado');
+
+  const SorteioDetalhadoStatus(this.valor);
+  final String valor;
+
+  static SorteioDetalhadoStatus deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum SorteioNoConsoleProximoPasso {
+  comprometer('comprometer'),
+  fechar('fechar'),
+  apurar('apurar'),
+  revelar('revelar'),
+  concluido('concluido');
+
+  const SorteioNoConsoleProximoPasso(this.valor);
+  final String valor;
+
+  static SorteioNoConsoleProximoPasso deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum SorteioNoConsoleStatus {
+  rascunho('rascunho'),
+  comprometido('comprometido'),
+  aberto('aberto'),
+  sorteado('sorteado'),
+  cancelado('cancelado');
+
+  const SorteioNoConsoleStatus(this.valor);
+  final String valor;
+
+  static SorteioNoConsoleStatus deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
 enum StatusChamado {
   aberto('aberto'),
   emAtendimento('em_atendimento'),
@@ -100,6 +459,45 @@ enum StatusChamado {
   final String valor;
 
   static StatusChamado deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum StatusContrato {
+  ativo('ativo'),
+  bloqueado('bloqueado'),
+  suspenso('suspenso'),
+  cancelado('cancelado');
+
+  const StatusContrato(this.valor);
+  final String valor;
+
+  static StatusContrato deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum StatusDaAcao {
+  queued('queued'),
+  running('running'),
+  done('done'),
+  failed('failed'),
+  timeout('timeout');
+
+  const StatusDaAcao(this.valor);
+  final String valor;
+
+  static StatusDaAcao deJson(String valor) => values.firstWhere(
         (e) => e.valor == valor,
         // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
         // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
@@ -163,6 +561,44 @@ enum TipoMensagem {
   String paraJson() => valor;
 }
 
+enum VerificacaoDeSorteioStatus {
+  rascunho('rascunho'),
+  comprometido('comprometido'),
+  aberto('aberto'),
+  sorteado('sorteado'),
+  cancelado('cancelado');
+
+  const VerificacaoDeSorteioStatus(this.valor);
+  final String valor;
+
+  static VerificacaoDeSorteioStatus deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum VideoDoAppCategoria {
+  suporte('suporte'),
+  fatura('fatura'),
+  seguranca('seguranca');
+
+  const VideoDoAppCategoria(this.valor);
+  final String valor;
+
+  static VideoDoAppCategoria deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
 class AbrirChamado {
   const AbrirChamado({
     required this.canal,
@@ -213,6 +649,241 @@ class AbrirChamado {
         motivoCancelamento: motivoCancelamento ?? this.motivoCancelamento,
         contratoId: contratoId ?? this.contratoId,
         primeiraMensagem: primeiraMensagem ?? this.primeiraMensagem,
+      );
+}
+
+class AcaoNoAparelho {
+  const AcaoNoAparelho({
+    required this.id,
+    required this.acao,
+    required this.status,
+    required this.descricao,
+    required this.pedidoEm,
+    this.concluidoEm,
+    this.erro,
+  });
+
+  final String id;
+  final AcaoDeAparelho acao;
+  final StatusDaAcao status;
+  final String descricao;
+  final DateTime pedidoEm;
+  final DateTime? concluidoEm;
+  final String? erro;
+
+  factory AcaoNoAparelho.deJson(Map<String, dynamic> json) => AcaoNoAparelho(
+        id: json['id'] as String,
+        acao: AcaoDeAparelho.deJson(json['acao'] as String),
+        status: StatusDaAcao.deJson(json['status'] as String),
+        descricao: json['descricao'] as String,
+        pedidoEm: DateTime.parse(json['pedidoEm'] as String),
+        concluidoEm: json['concluidoEm'] == null ? null : DateTime.parse(json['concluidoEm'] as String),
+        erro: json['erro'] == null ? null : json['erro'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'acao': acao.paraJson(),
+        'status': status.paraJson(),
+        'descricao': descricao,
+        'pedidoEm': pedidoEm.toIso8601String(),
+        'concluidoEm': concluidoEm == null ? null : concluidoEm!.toIso8601String(),
+        'erro': erro == null ? null : erro!,
+      };
+
+  AcaoNoAparelho copiarCom({
+    String? id,
+    AcaoDeAparelho? acao,
+    StatusDaAcao? status,
+    String? descricao,
+    DateTime? pedidoEm,
+    DateTime? concluidoEm,
+    String? erro,
+  }) =>
+      AcaoNoAparelho(
+        id: id ?? this.id,
+        acao: acao ?? this.acao,
+        status: status ?? this.status,
+        descricao: descricao ?? this.descricao,
+        pedidoEm: pedidoEm ?? this.pedidoEm,
+        concluidoEm: concluidoEm ?? this.concluidoEm,
+        erro: erro ?? this.erro,
+      );
+}
+
+class AcessoAoVideo {
+  const AcessoAoVideo({
+    required this.videoId,
+    required this.url,
+    required this.expiraEmSegundos,
+    required this.marcaDagua,
+  });
+
+  final String videoId;
+  final String url;
+  final int expiraEmSegundos;
+  final String marcaDagua;
+
+  factory AcessoAoVideo.deJson(Map<String, dynamic> json) => AcessoAoVideo(
+        videoId: json['videoId'] as String,
+        url: json['url'] as String,
+        expiraEmSegundos: (json['expiraEmSegundos'] as num).toInt(),
+        marcaDagua: json['marcaDagua'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'videoId': videoId,
+        'url': url,
+        'expiraEmSegundos': expiraEmSegundos,
+        'marcaDagua': marcaDagua,
+      };
+
+  AcessoAoVideo copiarCom({
+    String? videoId,
+    String? url,
+    int? expiraEmSegundos,
+    String? marcaDagua,
+  }) =>
+      AcessoAoVideo(
+        videoId: videoId ?? this.videoId,
+        url: url ?? this.url,
+        expiraEmSegundos: expiraEmSegundos ?? this.expiraEmSegundos,
+        marcaDagua: marcaDagua ?? this.marcaDagua,
+      );
+}
+
+class ApurarSorteio {
+  const ApurarSorteio({
+    required this.entropia,
+    required this.confirmado,
+  });
+
+  final String entropia;
+  final bool confirmado;
+
+  factory ApurarSorteio.deJson(Map<String, dynamic> json) => ApurarSorteio(
+        entropia: json['entropia'] as String,
+        confirmado: json['confirmado'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'entropia': entropia,
+        'confirmado': confirmado,
+      };
+
+  ApurarSorteio copiarCom({
+    String? entropia,
+    bool? confirmado,
+  }) =>
+      ApurarSorteio(
+        entropia: entropia ?? this.entropia,
+        confirmado: confirmado ?? this.confirmado,
+      );
+}
+
+class ArtigoDoManual {
+  const ArtigoDoManual({
+    required this.id,
+    required this.slug,
+    required this.titulo,
+    required this.resumo,
+    required this.categoria,
+    this.corpoMd,
+    this.meuVoto,
+    required this.uteis,
+    required this.naoUteis,
+  });
+
+  final String id;
+  final String slug;
+  final String titulo;
+  final String resumo;
+  final ArtigoDoManualCategoria categoria;
+  final String? corpoMd;
+  final bool? meuVoto;
+  final int uteis;
+  final int naoUteis;
+
+  factory ArtigoDoManual.deJson(Map<String, dynamic> json) => ArtigoDoManual(
+        id: json['id'] as String,
+        slug: json['slug'] as String,
+        titulo: json['titulo'] as String,
+        resumo: json['resumo'] as String,
+        categoria: ArtigoDoManualCategoria.deJson(json['categoria'] as String),
+        corpoMd: json['corpoMd'] == null ? null : json['corpoMd'] as String,
+        meuVoto: json['meuVoto'] == null ? null : json['meuVoto'] as bool,
+        uteis: (json['uteis'] as num).toInt(),
+        naoUteis: (json['naoUteis'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'slug': slug,
+        'titulo': titulo,
+        'resumo': resumo,
+        'categoria': categoria.paraJson(),
+        'corpoMd': corpoMd == null ? null : corpoMd!,
+        'meuVoto': meuVoto == null ? null : meuVoto!,
+        'uteis': uteis,
+        'naoUteis': naoUteis,
+      };
+
+  ArtigoDoManual copiarCom({
+    String? id,
+    String? slug,
+    String? titulo,
+    String? resumo,
+    ArtigoDoManualCategoria? categoria,
+    String? corpoMd,
+    bool? meuVoto,
+    int? uteis,
+    int? naoUteis,
+  }) =>
+      ArtigoDoManual(
+        id: id ?? this.id,
+        slug: slug ?? this.slug,
+        titulo: titulo ?? this.titulo,
+        resumo: resumo ?? this.resumo,
+        categoria: categoria ?? this.categoria,
+        corpoMd: corpoMd ?? this.corpoMd,
+        meuVoto: meuVoto ?? this.meuVoto,
+        uteis: uteis ?? this.uteis,
+        naoUteis: naoUteis ?? this.naoUteis,
+      );
+}
+
+class Bilhete {
+  const Bilhete({
+    required this.numero,
+    required this.origem,
+    required this.porQue,
+  });
+
+  final int numero;
+  final BilheteOrigem origem;
+  final String porQue;
+
+  factory Bilhete.deJson(Map<String, dynamic> json) => Bilhete(
+        numero: (json['numero'] as num).toInt(),
+        origem: BilheteOrigem.deJson(json['origem'] as String),
+        porQue: json['porQue'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'numero': numero,
+        'origem': origem.paraJson(),
+        'porQue': porQue,
+      };
+
+  Bilhete copiarCom({
+    int? numero,
+    BilheteOrigem? origem,
+    String? porQue,
+  }) =>
+      Bilhete(
+        numero: numero ?? this.numero,
+        origem: origem ?? this.origem,
+        porQue: porQue ?? this.porQue,
       );
 }
 
@@ -495,6 +1166,29 @@ class ComandoWsPing extends ComandoWs {
       );
 }
 
+class ComprometerSorteio {
+  const ComprometerSorteio({
+    required this.confirmado,
+  });
+
+  final bool confirmado;
+
+  factory ComprometerSorteio.deJson(Map<String, dynamic> json) => ComprometerSorteio(
+        confirmado: json['confirmado'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'confirmado': confirmado,
+      };
+
+  ComprometerSorteio copiarCom({
+    bool? confirmado,
+  }) =>
+      ComprometerSorteio(
+        confirmado: confirmado ?? this.confirmado,
+      );
+}
+
 class ConfirmarUpload {
   const ConfirmarUpload({
     required this.midiaId,
@@ -565,6 +1259,64 @@ class ConsultaChamados {
       );
 }
 
+class ConsultaDoClube {
+  const ConsultaDoClube({
+    this.categoria,
+    this.busca,
+  });
+
+  final ConsultaDoClubeCategoria? categoria;
+  final String? busca;
+
+  factory ConsultaDoClube.deJson(Map<String, dynamic> json) => ConsultaDoClube(
+        categoria: json['categoria'] == null ? null : ConsultaDoClubeCategoria.deJson(json['categoria'] as String),
+        busca: json['busca'] == null ? null : json['busca'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'categoria': categoria == null ? null : categoria!.paraJson(),
+        'busca': busca == null ? null : busca!,
+      };
+
+  ConsultaDoClube copiarCom({
+    ConsultaDoClubeCategoria? categoria,
+    String? busca,
+  }) =>
+      ConsultaDoClube(
+        categoria: categoria ?? this.categoria,
+        busca: busca ?? this.busca,
+      );
+}
+
+class ConsultaDoManual {
+  const ConsultaDoManual({
+    this.busca,
+    this.categoria,
+  });
+
+  final String? busca;
+  final ConsultaDoManualCategoria? categoria;
+
+  factory ConsultaDoManual.deJson(Map<String, dynamic> json) => ConsultaDoManual(
+        busca: json['busca'] == null ? null : json['busca'] as String,
+        categoria: json['categoria'] == null ? null : ConsultaDoManualCategoria.deJson(json['categoria'] as String),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'busca': busca == null ? null : busca!,
+        'categoria': categoria == null ? null : categoria!.paraJson(),
+      };
+
+  ConsultaDoManual copiarCom({
+    String? busca,
+    ConsultaDoManualCategoria? categoria,
+  }) =>
+      ConsultaDoManual(
+        busca: busca ?? this.busca,
+        categoria: categoria ?? this.categoria,
+      );
+}
+
 class ConsultaMensagens {
   const ConsultaMensagens({
     required this.limite,
@@ -597,6 +1349,318 @@ class ConsultaMensagens {
         limite: limite ?? this.limite,
         antesDe: antesDe ?? this.antesDe,
         desde: desde ?? this.desde,
+      );
+}
+
+class ContratoDoCliente {
+  const ContratoDoCliente({
+    required this.id,
+    required this.plano,
+    required this.velocidadeDownMbps,
+    required this.velocidadeUpMbps,
+    required this.status,
+    this.enderecoResumido,
+    required this.inadimplente,
+    required this.diasEmAtraso,
+    required this.simulado,
+  });
+
+  final String id;
+  final String plano;
+  final int velocidadeDownMbps;
+  final int velocidadeUpMbps;
+  final StatusContrato status;
+  final String? enderecoResumido;
+  final bool inadimplente;
+  final int diasEmAtraso;
+  final bool simulado;
+
+  factory ContratoDoCliente.deJson(Map<String, dynamic> json) => ContratoDoCliente(
+        id: json['id'] as String,
+        plano: json['plano'] as String,
+        velocidadeDownMbps: (json['velocidadeDownMbps'] as num).toInt(),
+        velocidadeUpMbps: (json['velocidadeUpMbps'] as num).toInt(),
+        status: StatusContrato.deJson(json['status'] as String),
+        enderecoResumido: json['enderecoResumido'] == null ? null : json['enderecoResumido'] as String,
+        inadimplente: json['inadimplente'] as bool,
+        diasEmAtraso: (json['diasEmAtraso'] as num).toInt(),
+        simulado: json['simulado'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'plano': plano,
+        'velocidadeDownMbps': velocidadeDownMbps,
+        'velocidadeUpMbps': velocidadeUpMbps,
+        'status': status.paraJson(),
+        'enderecoResumido': enderecoResumido == null ? null : enderecoResumido!,
+        'inadimplente': inadimplente,
+        'diasEmAtraso': diasEmAtraso,
+        'simulado': simulado,
+      };
+
+  ContratoDoCliente copiarCom({
+    String? id,
+    String? plano,
+    int? velocidadeDownMbps,
+    int? velocidadeUpMbps,
+    StatusContrato? status,
+    String? enderecoResumido,
+    bool? inadimplente,
+    int? diasEmAtraso,
+    bool? simulado,
+  }) =>
+      ContratoDoCliente(
+        id: id ?? this.id,
+        plano: plano ?? this.plano,
+        velocidadeDownMbps: velocidadeDownMbps ?? this.velocidadeDownMbps,
+        velocidadeUpMbps: velocidadeUpMbps ?? this.velocidadeUpMbps,
+        status: status ?? this.status,
+        enderecoResumido: enderecoResumido ?? this.enderecoResumido,
+        inadimplente: inadimplente ?? this.inadimplente,
+        diasEmAtraso: diasEmAtraso ?? this.diasEmAtraso,
+        simulado: simulado ?? this.simulado,
+      );
+}
+
+class ConverterIndicacao {
+  const ConverterIndicacao({
+    required this.documento,
+    required this.contratoId,
+    required this.primeiraFaturaPaga,
+  });
+
+  final String documento;
+  final String contratoId;
+  final bool primeiraFaturaPaga;
+
+  factory ConverterIndicacao.deJson(Map<String, dynamic> json) => ConverterIndicacao(
+        documento: json['documento'] as String,
+        contratoId: json['contratoId'] as String,
+        primeiraFaturaPaga: json['primeiraFaturaPaga'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'documento': documento,
+        'contratoId': contratoId,
+        'primeiraFaturaPaga': primeiraFaturaPaga,
+      };
+
+  ConverterIndicacao copiarCom({
+    String? documento,
+    String? contratoId,
+    bool? primeiraFaturaPaga,
+  }) =>
+      ConverterIndicacao(
+        documento: documento ?? this.documento,
+        contratoId: contratoId ?? this.contratoId,
+        primeiraFaturaPaga: primeiraFaturaPaga ?? this.primeiraFaturaPaga,
+      );
+}
+
+class Cupom {
+  const Cupom({
+    required this.id,
+    required this.ofertaId,
+    required this.oferta,
+    required this.parceiro,
+    required this.categoria,
+    required this.codigo,
+    required this.qr,
+    required this.selo,
+    required this.regrasMd,
+    required this.emitidoEm,
+    required this.expiraEm,
+    this.resgatadoEm,
+    this.resgatadoPor,
+  });
+
+  final String id;
+  final String ofertaId;
+  final String oferta;
+  final String parceiro;
+  final CupomCategoria categoria;
+  final String codigo;
+  final String qr;
+  final String selo;
+  final String regrasMd;
+  final DateTime emitidoEm;
+  final DateTime expiraEm;
+  final DateTime? resgatadoEm;
+  final String? resgatadoPor;
+
+  factory Cupom.deJson(Map<String, dynamic> json) => Cupom(
+        id: json['id'] as String,
+        ofertaId: json['ofertaId'] as String,
+        oferta: json['oferta'] as String,
+        parceiro: json['parceiro'] as String,
+        categoria: CupomCategoria.deJson(json['categoria'] as String),
+        codigo: json['codigo'] as String,
+        qr: json['qr'] as String,
+        selo: json['selo'] as String,
+        regrasMd: json['regrasMd'] as String,
+        emitidoEm: DateTime.parse(json['emitidoEm'] as String),
+        expiraEm: DateTime.parse(json['expiraEm'] as String),
+        resgatadoEm: json['resgatadoEm'] == null ? null : DateTime.parse(json['resgatadoEm'] as String),
+        resgatadoPor: json['resgatadoPor'] == null ? null : json['resgatadoPor'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'ofertaId': ofertaId,
+        'oferta': oferta,
+        'parceiro': parceiro,
+        'categoria': categoria.paraJson(),
+        'codigo': codigo,
+        'qr': qr,
+        'selo': selo,
+        'regrasMd': regrasMd,
+        'emitidoEm': emitidoEm.toIso8601String(),
+        'expiraEm': expiraEm.toIso8601String(),
+        'resgatadoEm': resgatadoEm == null ? null : resgatadoEm!.toIso8601String(),
+        'resgatadoPor': resgatadoPor == null ? null : resgatadoPor!,
+      };
+
+  Cupom copiarCom({
+    String? id,
+    String? ofertaId,
+    String? oferta,
+    String? parceiro,
+    CupomCategoria? categoria,
+    String? codigo,
+    String? qr,
+    String? selo,
+    String? regrasMd,
+    DateTime? emitidoEm,
+    DateTime? expiraEm,
+    DateTime? resgatadoEm,
+    String? resgatadoPor,
+  }) =>
+      Cupom(
+        id: id ?? this.id,
+        ofertaId: ofertaId ?? this.ofertaId,
+        oferta: oferta ?? this.oferta,
+        parceiro: parceiro ?? this.parceiro,
+        categoria: categoria ?? this.categoria,
+        codigo: codigo ?? this.codigo,
+        qr: qr ?? this.qr,
+        selo: selo ?? this.selo,
+        regrasMd: regrasMd ?? this.regrasMd,
+        emitidoEm: emitidoEm ?? this.emitidoEm,
+        expiraEm: expiraEm ?? this.expiraEm,
+        resgatadoEm: resgatadoEm ?? this.resgatadoEm,
+        resgatadoPor: resgatadoPor ?? this.resgatadoPor,
+      );
+}
+
+class CupomNoParceiro {
+  const CupomNoParceiro({
+    required this.id,
+    required this.codigo,
+    required this.oferta,
+    required this.primeiroNome,
+    required this.emitidoEm,
+    required this.expiraEm,
+    this.resgatadoEm,
+  });
+
+  final String id;
+  final String codigo;
+  final String oferta;
+  final String primeiroNome;
+  final DateTime emitidoEm;
+  final DateTime expiraEm;
+  final DateTime? resgatadoEm;
+
+  factory CupomNoParceiro.deJson(Map<String, dynamic> json) => CupomNoParceiro(
+        id: json['id'] as String,
+        codigo: json['codigo'] as String,
+        oferta: json['oferta'] as String,
+        primeiroNome: json['primeiroNome'] as String,
+        emitidoEm: DateTime.parse(json['emitidoEm'] as String),
+        expiraEm: DateTime.parse(json['expiraEm'] as String),
+        resgatadoEm: json['resgatadoEm'] == null ? null : DateTime.parse(json['resgatadoEm'] as String),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'codigo': codigo,
+        'oferta': oferta,
+        'primeiroNome': primeiroNome,
+        'emitidoEm': emitidoEm.toIso8601String(),
+        'expiraEm': expiraEm.toIso8601String(),
+        'resgatadoEm': resgatadoEm == null ? null : resgatadoEm!.toIso8601String(),
+      };
+
+  CupomNoParceiro copiarCom({
+    String? id,
+    String? codigo,
+    String? oferta,
+    String? primeiroNome,
+    DateTime? emitidoEm,
+    DateTime? expiraEm,
+    DateTime? resgatadoEm,
+  }) =>
+      CupomNoParceiro(
+        id: id ?? this.id,
+        codigo: codigo ?? this.codigo,
+        oferta: oferta ?? this.oferta,
+        primeiroNome: primeiroNome ?? this.primeiroNome,
+        emitidoEm: emitidoEm ?? this.emitidoEm,
+        expiraEm: expiraEm ?? this.expiraEm,
+        resgatadoEm: resgatadoEm ?? this.resgatadoEm,
+      );
+}
+
+class DarBaixaNoCupom {
+  const DarBaixaNoCupom({
+    required this.codigo,
+  });
+
+  final String codigo;
+
+  factory DarBaixaNoCupom.deJson(Map<String, dynamic> json) => DarBaixaNoCupom(
+        codigo: json['codigo'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'codigo': codigo,
+      };
+
+  DarBaixaNoCupom copiarCom({
+    String? codigo,
+  }) =>
+      DarBaixaNoCupom(
+        codigo: codigo ?? this.codigo,
+      );
+}
+
+class DocumentoRevelado {
+  const DocumentoRevelado({
+    required this.documento,
+    required this.reveladoEm,
+  });
+
+  final String documento;
+  final DateTime reveladoEm;
+
+  factory DocumentoRevelado.deJson(Map<String, dynamic> json) => DocumentoRevelado(
+        documento: json['documento'] as String,
+        reveladoEm: DateTime.parse(json['reveladoEm'] as String),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'documento': documento,
+        'reveladoEm': reveladoEm.toIso8601String(),
+      };
+
+  DocumentoRevelado copiarCom({
+    String? documento,
+    DateTime? reveladoEm,
+  }) =>
+      DocumentoRevelado(
+        documento: documento ?? this.documento,
+        reveladoEm: reveladoEm ?? this.reveladoEm,
       );
 }
 
@@ -1291,6 +2355,130 @@ class FecharChamado {
       );
 }
 
+class GanhadorAnterior {
+  const GanhadorAnterior({
+    required this.sorteioId,
+    required this.titulo,
+    required this.premio,
+    required this.sorteadoEm,
+    required this.bilheteVencedor,
+    required this.ganhador,
+    required this.urlDeVerificacao,
+  });
+
+  final String sorteioId;
+  final String titulo;
+  final String premio;
+  final DateTime sorteadoEm;
+  final int bilheteVencedor;
+  final String ganhador;
+  final String urlDeVerificacao;
+
+  factory GanhadorAnterior.deJson(Map<String, dynamic> json) => GanhadorAnterior(
+        sorteioId: json['sorteioId'] as String,
+        titulo: json['titulo'] as String,
+        premio: json['premio'] as String,
+        sorteadoEm: DateTime.parse(json['sorteadoEm'] as String),
+        bilheteVencedor: (json['bilheteVencedor'] as num).toInt(),
+        ganhador: json['ganhador'] as String,
+        urlDeVerificacao: json['urlDeVerificacao'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'sorteioId': sorteioId,
+        'titulo': titulo,
+        'premio': premio,
+        'sorteadoEm': sorteadoEm.toIso8601String(),
+        'bilheteVencedor': bilheteVencedor,
+        'ganhador': ganhador,
+        'urlDeVerificacao': urlDeVerificacao,
+      };
+
+  GanhadorAnterior copiarCom({
+    String? sorteioId,
+    String? titulo,
+    String? premio,
+    DateTime? sorteadoEm,
+    int? bilheteVencedor,
+    String? ganhador,
+    String? urlDeVerificacao,
+  }) =>
+      GanhadorAnterior(
+        sorteioId: sorteioId ?? this.sorteioId,
+        titulo: titulo ?? this.titulo,
+        premio: premio ?? this.premio,
+        sorteadoEm: sorteadoEm ?? this.sorteadoEm,
+        bilheteVencedor: bilheteVencedor ?? this.bilheteVencedor,
+        ganhador: ganhador ?? this.ganhador,
+        urlDeVerificacao: urlDeVerificacao ?? this.urlDeVerificacao,
+      );
+}
+
+class Indicacao {
+  const Indicacao({
+    required this.id,
+    required this.indicado,
+    required this.status,
+    required this.statusRecompensa,
+    required this.situacao,
+    required this.criadaEm,
+    this.convertidaEm,
+    required this.recompensaCentavos,
+  });
+
+  final String id;
+  final String indicado;
+  final IndicacaoStatus status;
+  final IndicacaoStatusRecompensa statusRecompensa;
+  final String situacao;
+  final DateTime criadaEm;
+  final DateTime? convertidaEm;
+  final int recompensaCentavos;
+
+  factory Indicacao.deJson(Map<String, dynamic> json) => Indicacao(
+        id: json['id'] as String,
+        indicado: json['indicado'] as String,
+        status: IndicacaoStatus.deJson(json['status'] as String),
+        statusRecompensa: IndicacaoStatusRecompensa.deJson(json['statusRecompensa'] as String),
+        situacao: json['situacao'] as String,
+        criadaEm: DateTime.parse(json['criadaEm'] as String),
+        convertidaEm: json['convertidaEm'] == null ? null : DateTime.parse(json['convertidaEm'] as String),
+        recompensaCentavos: (json['recompensaCentavos'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'indicado': indicado,
+        'status': status.paraJson(),
+        'statusRecompensa': statusRecompensa.paraJson(),
+        'situacao': situacao,
+        'criadaEm': criadaEm.toIso8601String(),
+        'convertidaEm': convertidaEm == null ? null : convertidaEm!.toIso8601String(),
+        'recompensaCentavos': recompensaCentavos,
+      };
+
+  Indicacao copiarCom({
+    String? id,
+    String? indicado,
+    IndicacaoStatus? status,
+    IndicacaoStatusRecompensa? statusRecompensa,
+    String? situacao,
+    DateTime? criadaEm,
+    DateTime? convertidaEm,
+    int? recompensaCentavos,
+  }) =>
+      Indicacao(
+        id: id ?? this.id,
+        indicado: indicado ?? this.indicado,
+        status: status ?? this.status,
+        statusRecompensa: statusRecompensa ?? this.statusRecompensa,
+        situacao: situacao ?? this.situacao,
+        criadaEm: criadaEm ?? this.criadaEm,
+        convertidaEm: convertidaEm ?? this.convertidaEm,
+        recompensaCentavos: recompensaCentavos ?? this.recompensaCentavos,
+      );
+}
+
 class ItemDaFila {
   const ItemDaFila({
     required this.id,
@@ -1442,6 +2630,346 @@ class ItemDaFilaCliente {
         documentoMascarado: documentoMascarado ?? this.documentoMascarado,
         ehEmpresa: ehEmpresa ?? this.ehEmpresa,
         inadimplente: inadimplente ?? this.inadimplente,
+      );
+}
+
+class LiberacaoConcedida {
+  const LiberacaoConcedida({
+    required this.id,
+    required this.concedidaEm,
+    required this.expiraEm,
+    required this.restantesNoAno,
+  });
+
+  final String id;
+  final DateTime concedidaEm;
+  final DateTime expiraEm;
+  final int restantesNoAno;
+
+  factory LiberacaoConcedida.deJson(Map<String, dynamic> json) => LiberacaoConcedida(
+        id: json['id'] as String,
+        concedidaEm: DateTime.parse(json['concedidaEm'] as String),
+        expiraEm: DateTime.parse(json['expiraEm'] as String),
+        restantesNoAno: (json['restantesNoAno'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'concedidaEm': concedidaEm.toIso8601String(),
+        'expiraEm': expiraEm.toIso8601String(),
+        'restantesNoAno': restantesNoAno,
+      };
+
+  LiberacaoConcedida copiarCom({
+    String? id,
+    DateTime? concedidaEm,
+    DateTime? expiraEm,
+    int? restantesNoAno,
+  }) =>
+      LiberacaoConcedida(
+        id: id ?? this.id,
+        concedidaEm: concedidaEm ?? this.concedidaEm,
+        expiraEm: expiraEm ?? this.expiraEm,
+        restantesNoAno: restantesNoAno ?? this.restantesNoAno,
+      );
+}
+
+class LinhaDoTempoDeAuditoria {
+  const LinhaDoTempoDeAuditoria({
+    required this.eventos,
+    required this.cadeiaIntegra,
+    required this.elosConferidos,
+    required this.quebras,
+  });
+
+  final List<LinhaDoTempoDeAuditoriaEventosItem> eventos;
+  final bool cadeiaIntegra;
+  final int elosConferidos;
+  final List<LinhaDoTempoDeAuditoriaQuebrasItem> quebras;
+
+  factory LinhaDoTempoDeAuditoria.deJson(Map<String, dynamic> json) => LinhaDoTempoDeAuditoria(
+        eventos: (json['eventos'] as List<dynamic>).map((e) => LinhaDoTempoDeAuditoriaEventosItem.deJson(e as Map<String, dynamic>)).toList(),
+        cadeiaIntegra: json['cadeiaIntegra'] as bool,
+        elosConferidos: (json['elosConferidos'] as num).toInt(),
+        quebras: (json['quebras'] as List<dynamic>).map((e) => LinhaDoTempoDeAuditoriaQuebrasItem.deJson(e as Map<String, dynamic>)).toList(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'eventos': eventos.map((e) => e.paraJson()).toList(),
+        'cadeiaIntegra': cadeiaIntegra,
+        'elosConferidos': elosConferidos,
+        'quebras': quebras.map((e) => e.paraJson()).toList(),
+      };
+
+  LinhaDoTempoDeAuditoria copiarCom({
+    List<LinhaDoTempoDeAuditoriaEventosItem>? eventos,
+    bool? cadeiaIntegra,
+    int? elosConferidos,
+    List<LinhaDoTempoDeAuditoriaQuebrasItem>? quebras,
+  }) =>
+      LinhaDoTempoDeAuditoria(
+        eventos: eventos ?? this.eventos,
+        cadeiaIntegra: cadeiaIntegra ?? this.cadeiaIntegra,
+        elosConferidos: elosConferidos ?? this.elosConferidos,
+        quebras: quebras ?? this.quebras,
+      );
+}
+
+class LinhaDoTempoDeAuditoriaEventosItem {
+  const LinhaDoTempoDeAuditoriaEventosItem({
+    required this.id,
+    required this.ocorridoEm,
+    required this.autor,
+    required this.autorTipo,
+    required this.acao,
+    required this.entidade,
+    this.entidadeId,
+    required this.resumo,
+    this.ip,
+    required this.requestId,
+    required this.hash,
+    required this.hashAnterior,
+  });
+
+  final String id;
+  final DateTime ocorridoEm;
+  final String autor;
+  final LinhaDoTempoDeAuditoriaEventosItemAutorTipo autorTipo;
+  final String acao;
+  final String entidade;
+  final String? entidadeId;
+  final String resumo;
+  final String? ip;
+  final String requestId;
+  final String hash;
+  final String hashAnterior;
+
+  factory LinhaDoTempoDeAuditoriaEventosItem.deJson(Map<String, dynamic> json) => LinhaDoTempoDeAuditoriaEventosItem(
+        id: json['id'] as String,
+        ocorridoEm: DateTime.parse(json['ocorridoEm'] as String),
+        autor: json['autor'] as String,
+        autorTipo: LinhaDoTempoDeAuditoriaEventosItemAutorTipo.deJson(json['autorTipo'] as String),
+        acao: json['acao'] as String,
+        entidade: json['entidade'] as String,
+        entidadeId: json['entidadeId'] == null ? null : json['entidadeId'] as String,
+        resumo: json['resumo'] as String,
+        ip: json['ip'] == null ? null : json['ip'] as String,
+        requestId: json['requestId'] as String,
+        hash: json['hash'] as String,
+        hashAnterior: json['hashAnterior'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'ocorridoEm': ocorridoEm.toIso8601String(),
+        'autor': autor,
+        'autorTipo': autorTipo.paraJson(),
+        'acao': acao,
+        'entidade': entidade,
+        'entidadeId': entidadeId == null ? null : entidadeId!,
+        'resumo': resumo,
+        'ip': ip == null ? null : ip!,
+        'requestId': requestId,
+        'hash': hash,
+        'hashAnterior': hashAnterior,
+      };
+
+  LinhaDoTempoDeAuditoriaEventosItem copiarCom({
+    String? id,
+    DateTime? ocorridoEm,
+    String? autor,
+    LinhaDoTempoDeAuditoriaEventosItemAutorTipo? autorTipo,
+    String? acao,
+    String? entidade,
+    String? entidadeId,
+    String? resumo,
+    String? ip,
+    String? requestId,
+    String? hash,
+    String? hashAnterior,
+  }) =>
+      LinhaDoTempoDeAuditoriaEventosItem(
+        id: id ?? this.id,
+        ocorridoEm: ocorridoEm ?? this.ocorridoEm,
+        autor: autor ?? this.autor,
+        autorTipo: autorTipo ?? this.autorTipo,
+        acao: acao ?? this.acao,
+        entidade: entidade ?? this.entidade,
+        entidadeId: entidadeId ?? this.entidadeId,
+        resumo: resumo ?? this.resumo,
+        ip: ip ?? this.ip,
+        requestId: requestId ?? this.requestId,
+        hash: hash ?? this.hash,
+        hashAnterior: hashAnterior ?? this.hashAnterior,
+      );
+}
+
+class LinhaDoTempoDeAuditoriaQuebrasItem {
+  const LinhaDoTempoDeAuditoriaQuebrasItem({
+    required this.id,
+    required this.motivo,
+  });
+
+  final String id;
+  final String motivo;
+
+  factory LinhaDoTempoDeAuditoriaQuebrasItem.deJson(Map<String, dynamic> json) => LinhaDoTempoDeAuditoriaQuebrasItem(
+        id: json['id'] as String,
+        motivo: json['motivo'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'motivo': motivo,
+      };
+
+  LinhaDoTempoDeAuditoriaQuebrasItem copiarCom({
+    String? id,
+    String? motivo,
+  }) =>
+      LinhaDoTempoDeAuditoriaQuebrasItem(
+        id: id ?? this.id,
+        motivo: motivo ?? this.motivo,
+      );
+}
+
+class LinkExterno {
+  const LinkExterno({
+    required this.tipo,
+    required this.rotulo,
+    required this.url,
+    required this.abrirNoNavegadorDoSistema,
+  });
+
+  final LinkExternoTipo tipo;
+  final String rotulo;
+  final String url;
+  final bool abrirNoNavegadorDoSistema;
+
+  factory LinkExterno.deJson(Map<String, dynamic> json) => LinkExterno(
+        tipo: LinkExternoTipo.deJson(json['tipo'] as String),
+        rotulo: json['rotulo'] as String,
+        url: json['url'] as String,
+        abrirNoNavegadorDoSistema: json['abrirNoNavegadorDoSistema'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'tipo': tipo.paraJson(),
+        'rotulo': rotulo,
+        'url': url,
+        'abrirNoNavegadorDoSistema': abrirNoNavegadorDoSistema,
+      };
+
+  LinkExterno copiarCom({
+    LinkExternoTipo? tipo,
+    String? rotulo,
+    String? url,
+    bool? abrirNoNavegadorDoSistema,
+  }) =>
+      LinkExterno(
+        tipo: tipo ?? this.tipo,
+        rotulo: rotulo ?? this.rotulo,
+        url: url ?? this.url,
+        abrirNoNavegadorDoSistema: abrirNoNavegadorDoSistema ?? this.abrirNoNavegadorDoSistema,
+      );
+}
+
+class LinksDoApp {
+  const LinksDoApp({
+    required this.links,
+    required this.podePedirAvaliacao,
+    this.motivoSemAvaliacao,
+  });
+
+  final List<LinkExterno> links;
+  final bool podePedirAvaliacao;
+  final String? motivoSemAvaliacao;
+
+  factory LinksDoApp.deJson(Map<String, dynamic> json) => LinksDoApp(
+        links: (json['links'] as List<dynamic>).map((e) => LinkExterno.deJson(e as Map<String, dynamic>)).toList(),
+        podePedirAvaliacao: json['podePedirAvaliacao'] as bool,
+        motivoSemAvaliacao: json['motivoSemAvaliacao'] == null ? null : json['motivoSemAvaliacao'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'links': links.map((e) => e.paraJson()).toList(),
+        'podePedirAvaliacao': podePedirAvaliacao,
+        'motivoSemAvaliacao': motivoSemAvaliacao == null ? null : motivoSemAvaliacao!,
+      };
+
+  LinksDoApp copiarCom({
+    List<LinkExterno>? links,
+    bool? podePedirAvaliacao,
+    String? motivoSemAvaliacao,
+  }) =>
+      LinksDoApp(
+        links: links ?? this.links,
+        podePedirAvaliacao: podePedirAvaliacao ?? this.podePedirAvaliacao,
+        motivoSemAvaliacao: motivoSemAvaliacao ?? this.motivoSemAvaliacao,
+      );
+}
+
+class LoginAtendente {
+  const LoginAtendente({
+    required this.email,
+    required this.senha,
+    this.totp,
+  });
+
+  final String email;
+  final String senha;
+  final String? totp;
+
+  factory LoginAtendente.deJson(Map<String, dynamic> json) => LoginAtendente(
+        email: json['email'] as String,
+        senha: json['senha'] as String,
+        totp: json['totp'] == null ? null : json['totp'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'email': email,
+        'senha': senha,
+        'totp': totp == null ? null : totp!,
+      };
+
+  LoginAtendente copiarCom({
+    String? email,
+    String? senha,
+    String? totp,
+  }) =>
+      LoginAtendente(
+        email: email ?? this.email,
+        senha: senha ?? this.senha,
+        totp: totp ?? this.totp,
+      );
+}
+
+class LoginParceiro {
+  const LoginParceiro({
+    required this.email,
+    required this.senha,
+  });
+
+  final String email;
+  final String senha;
+
+  factory LoginParceiro.deJson(Map<String, dynamic> json) => LoginParceiro(
+        email: json['email'] as String,
+        senha: json['senha'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'email': email,
+        'senha': senha,
+      };
+
+  LoginParceiro copiarCom({
+    String? email,
+    String? senha,
+  }) =>
+      LoginParceiro(
+        email: email ?? this.email,
+        senha: senha ?? this.senha,
       );
 }
 
@@ -1651,6 +3179,396 @@ class MidiaDaMensagem {
       );
 }
 
+class OfertaDoClube {
+  const OfertaDoClube({
+    required this.id,
+    required this.parceiroId,
+    required this.parceiro,
+    required this.categoria,
+    this.logoUrl,
+    this.siteUrl,
+    required this.titulo,
+    required this.regrasMd,
+    required this.tipoDesconto,
+    required this.valorDesconto,
+    required this.selo,
+    required this.terminaEm,
+    this.restantes,
+    required this.podeResgatar,
+    this.impedimento,
+    this.cupomId,
+  });
+
+  final String id;
+  final String parceiroId;
+  final String parceiro;
+  final OfertaDoClubeCategoria categoria;
+  final String? logoUrl;
+  final String? siteUrl;
+  final String titulo;
+  final String regrasMd;
+  final OfertaDoClubeTipoDesconto tipoDesconto;
+  final int valorDesconto;
+  final String selo;
+  final DateTime terminaEm;
+  final int? restantes;
+  final bool podeResgatar;
+  final OfertaDoClubeImpedimento? impedimento;
+  final String? cupomId;
+
+  factory OfertaDoClube.deJson(Map<String, dynamic> json) => OfertaDoClube(
+        id: json['id'] as String,
+        parceiroId: json['parceiroId'] as String,
+        parceiro: json['parceiro'] as String,
+        categoria: OfertaDoClubeCategoria.deJson(json['categoria'] as String),
+        logoUrl: json['logoUrl'] == null ? null : json['logoUrl'] as String,
+        siteUrl: json['siteUrl'] == null ? null : json['siteUrl'] as String,
+        titulo: json['titulo'] as String,
+        regrasMd: json['regrasMd'] as String,
+        tipoDesconto: OfertaDoClubeTipoDesconto.deJson(json['tipoDesconto'] as String),
+        valorDesconto: (json['valorDesconto'] as num).toInt(),
+        selo: json['selo'] as String,
+        terminaEm: DateTime.parse(json['terminaEm'] as String),
+        restantes: json['restantes'] == null ? null : (json['restantes'] as num).toInt(),
+        podeResgatar: json['podeResgatar'] as bool,
+        impedimento: json['impedimento'] == null ? null : OfertaDoClubeImpedimento.deJson(json['impedimento'] as String),
+        cupomId: json['cupomId'] == null ? null : json['cupomId'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'parceiroId': parceiroId,
+        'parceiro': parceiro,
+        'categoria': categoria.paraJson(),
+        'logoUrl': logoUrl == null ? null : logoUrl!,
+        'siteUrl': siteUrl == null ? null : siteUrl!,
+        'titulo': titulo,
+        'regrasMd': regrasMd,
+        'tipoDesconto': tipoDesconto.paraJson(),
+        'valorDesconto': valorDesconto,
+        'selo': selo,
+        'terminaEm': terminaEm.toIso8601String(),
+        'restantes': restantes == null ? null : restantes!,
+        'podeResgatar': podeResgatar,
+        'impedimento': impedimento == null ? null : impedimento!.paraJson(),
+        'cupomId': cupomId == null ? null : cupomId!,
+      };
+
+  OfertaDoClube copiarCom({
+    String? id,
+    String? parceiroId,
+    String? parceiro,
+    OfertaDoClubeCategoria? categoria,
+    String? logoUrl,
+    String? siteUrl,
+    String? titulo,
+    String? regrasMd,
+    OfertaDoClubeTipoDesconto? tipoDesconto,
+    int? valorDesconto,
+    String? selo,
+    DateTime? terminaEm,
+    int? restantes,
+    bool? podeResgatar,
+    OfertaDoClubeImpedimento? impedimento,
+    String? cupomId,
+  }) =>
+      OfertaDoClube(
+        id: id ?? this.id,
+        parceiroId: parceiroId ?? this.parceiroId,
+        parceiro: parceiro ?? this.parceiro,
+        categoria: categoria ?? this.categoria,
+        logoUrl: logoUrl ?? this.logoUrl,
+        siteUrl: siteUrl ?? this.siteUrl,
+        titulo: titulo ?? this.titulo,
+        regrasMd: regrasMd ?? this.regrasMd,
+        tipoDesconto: tipoDesconto ?? this.tipoDesconto,
+        valorDesconto: valorDesconto ?? this.valorDesconto,
+        selo: selo ?? this.selo,
+        terminaEm: terminaEm ?? this.terminaEm,
+        restantes: restantes ?? this.restantes,
+        podeResgatar: podeResgatar ?? this.podeResgatar,
+        impedimento: impedimento ?? this.impedimento,
+        cupomId: cupomId ?? this.cupomId,
+      );
+}
+
+class OfertaDoParceiro {
+  const OfertaDoParceiro({
+    required this.id,
+    required this.titulo,
+    required this.selo,
+    required this.status,
+    required this.comecaEm,
+    required this.terminaEm,
+    this.cotaTotal,
+    required this.emitidos,
+    required this.resgatados,
+    required this.conversao,
+  });
+
+  final String id;
+  final String titulo;
+  final String selo;
+  final OfertaDoParceiroStatus status;
+  final DateTime comecaEm;
+  final DateTime terminaEm;
+  final int? cotaTotal;
+  final int emitidos;
+  final int resgatados;
+  final int conversao;
+
+  factory OfertaDoParceiro.deJson(Map<String, dynamic> json) => OfertaDoParceiro(
+        id: json['id'] as String,
+        titulo: json['titulo'] as String,
+        selo: json['selo'] as String,
+        status: OfertaDoParceiroStatus.deJson(json['status'] as String),
+        comecaEm: DateTime.parse(json['comecaEm'] as String),
+        terminaEm: DateTime.parse(json['terminaEm'] as String),
+        cotaTotal: json['cotaTotal'] == null ? null : (json['cotaTotal'] as num).toInt(),
+        emitidos: (json['emitidos'] as num).toInt(),
+        resgatados: (json['resgatados'] as num).toInt(),
+        conversao: (json['conversao'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'titulo': titulo,
+        'selo': selo,
+        'status': status.paraJson(),
+        'comecaEm': comecaEm.toIso8601String(),
+        'terminaEm': terminaEm.toIso8601String(),
+        'cotaTotal': cotaTotal == null ? null : cotaTotal!,
+        'emitidos': emitidos,
+        'resgatados': resgatados,
+        'conversao': conversao,
+      };
+
+  OfertaDoParceiro copiarCom({
+    String? id,
+    String? titulo,
+    String? selo,
+    OfertaDoParceiroStatus? status,
+    DateTime? comecaEm,
+    DateTime? terminaEm,
+    int? cotaTotal,
+    int? emitidos,
+    int? resgatados,
+    int? conversao,
+  }) =>
+      OfertaDoParceiro(
+        id: id ?? this.id,
+        titulo: titulo ?? this.titulo,
+        selo: selo ?? this.selo,
+        status: status ?? this.status,
+        comecaEm: comecaEm ?? this.comecaEm,
+        terminaEm: terminaEm ?? this.terminaEm,
+        cotaTotal: cotaTotal ?? this.cotaTotal,
+        emitidos: emitidos ?? this.emitidos,
+        resgatados: resgatados ?? this.resgatados,
+        conversao: conversao ?? this.conversao,
+      );
+}
+
+class PainelDeIndicacao {
+  const PainelDeIndicacao({
+    required this.codigo,
+    required this.link,
+    required this.mensagemParaCompartilhar,
+    required this.recompensaPorIndicacaoCentavos,
+    required this.enviadas,
+    required this.convertidas,
+    required this.creditoTotalCentavos,
+    required this.creditoPendenteCentavos,
+    required this.restantesNoPeriodo,
+    required this.limiteNoPeriodo,
+    required this.indicacoes,
+    required this.regrasMd,
+  });
+
+  final String codigo;
+  final String link;
+  final String mensagemParaCompartilhar;
+  final int recompensaPorIndicacaoCentavos;
+  final int enviadas;
+  final int convertidas;
+  final int creditoTotalCentavos;
+  final int creditoPendenteCentavos;
+  final int restantesNoPeriodo;
+  final int limiteNoPeriodo;
+  final List<Indicacao> indicacoes;
+  final String regrasMd;
+
+  factory PainelDeIndicacao.deJson(Map<String, dynamic> json) => PainelDeIndicacao(
+        codigo: json['codigo'] as String,
+        link: json['link'] as String,
+        mensagemParaCompartilhar: json['mensagemParaCompartilhar'] as String,
+        recompensaPorIndicacaoCentavos: (json['recompensaPorIndicacaoCentavos'] as num).toInt(),
+        enviadas: (json['enviadas'] as num).toInt(),
+        convertidas: (json['convertidas'] as num).toInt(),
+        creditoTotalCentavos: (json['creditoTotalCentavos'] as num).toInt(),
+        creditoPendenteCentavos: (json['creditoPendenteCentavos'] as num).toInt(),
+        restantesNoPeriodo: (json['restantesNoPeriodo'] as num).toInt(),
+        limiteNoPeriodo: (json['limiteNoPeriodo'] as num).toInt(),
+        indicacoes: (json['indicacoes'] as List<dynamic>).map((e) => Indicacao.deJson(e as Map<String, dynamic>)).toList(),
+        regrasMd: json['regrasMd'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'codigo': codigo,
+        'link': link,
+        'mensagemParaCompartilhar': mensagemParaCompartilhar,
+        'recompensaPorIndicacaoCentavos': recompensaPorIndicacaoCentavos,
+        'enviadas': enviadas,
+        'convertidas': convertidas,
+        'creditoTotalCentavos': creditoTotalCentavos,
+        'creditoPendenteCentavos': creditoPendenteCentavos,
+        'restantesNoPeriodo': restantesNoPeriodo,
+        'limiteNoPeriodo': limiteNoPeriodo,
+        'indicacoes': indicacoes.map((e) => e.paraJson()).toList(),
+        'regrasMd': regrasMd,
+      };
+
+  PainelDeIndicacao copiarCom({
+    String? codigo,
+    String? link,
+    String? mensagemParaCompartilhar,
+    int? recompensaPorIndicacaoCentavos,
+    int? enviadas,
+    int? convertidas,
+    int? creditoTotalCentavos,
+    int? creditoPendenteCentavos,
+    int? restantesNoPeriodo,
+    int? limiteNoPeriodo,
+    List<Indicacao>? indicacoes,
+    String? regrasMd,
+  }) =>
+      PainelDeIndicacao(
+        codigo: codigo ?? this.codigo,
+        link: link ?? this.link,
+        mensagemParaCompartilhar: mensagemParaCompartilhar ?? this.mensagemParaCompartilhar,
+        recompensaPorIndicacaoCentavos: recompensaPorIndicacaoCentavos ?? this.recompensaPorIndicacaoCentavos,
+        enviadas: enviadas ?? this.enviadas,
+        convertidas: convertidas ?? this.convertidas,
+        creditoTotalCentavos: creditoTotalCentavos ?? this.creditoTotalCentavos,
+        creditoPendenteCentavos: creditoPendenteCentavos ?? this.creditoPendenteCentavos,
+        restantesNoPeriodo: restantesNoPeriodo ?? this.restantesNoPeriodo,
+        limiteNoPeriodo: limiteNoPeriodo ?? this.limiteNoPeriodo,
+        indicacoes: indicacoes ?? this.indicacoes,
+        regrasMd: regrasMd ?? this.regrasMd,
+      );
+}
+
+class PainelDoParceiro {
+  const PainelDoParceiro({
+    required this.parceiro,
+    required this.categoria,
+    required this.ofertas,
+    required this.emitidos,
+    required this.resgatados,
+    required this.conversao,
+  });
+
+  final String parceiro;
+  final PainelDoParceiroCategoria categoria;
+  final List<OfertaDoParceiro> ofertas;
+  final int emitidos;
+  final int resgatados;
+  final int conversao;
+
+  factory PainelDoParceiro.deJson(Map<String, dynamic> json) => PainelDoParceiro(
+        parceiro: json['parceiro'] as String,
+        categoria: PainelDoParceiroCategoria.deJson(json['categoria'] as String),
+        ofertas: (json['ofertas'] as List<dynamic>).map((e) => OfertaDoParceiro.deJson(e as Map<String, dynamic>)).toList(),
+        emitidos: (json['emitidos'] as num).toInt(),
+        resgatados: (json['resgatados'] as num).toInt(),
+        conversao: (json['conversao'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'parceiro': parceiro,
+        'categoria': categoria.paraJson(),
+        'ofertas': ofertas.map((e) => e.paraJson()).toList(),
+        'emitidos': emitidos,
+        'resgatados': resgatados,
+        'conversao': conversao,
+      };
+
+  PainelDoParceiro copiarCom({
+    String? parceiro,
+    PainelDoParceiroCategoria? categoria,
+    List<OfertaDoParceiro>? ofertas,
+    int? emitidos,
+    int? resgatados,
+    int? conversao,
+  }) =>
+      PainelDoParceiro(
+        parceiro: parceiro ?? this.parceiro,
+        categoria: categoria ?? this.categoria,
+        ofertas: ofertas ?? this.ofertas,
+        emitidos: emitidos ?? this.emitidos,
+        resgatados: resgatados ?? this.resgatados,
+        conversao: conversao ?? this.conversao,
+      );
+}
+
+class PedirContatoDeVendas {
+  const PedirContatoDeVendas({
+    required this.planoId,
+    this.observacao,
+  });
+
+  final String planoId;
+  final String? observacao;
+
+  factory PedirContatoDeVendas.deJson(Map<String, dynamic> json) => PedirContatoDeVendas(
+        planoId: json['planoId'] as String,
+        observacao: json['observacao'] == null ? null : json['observacao'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'planoId': planoId,
+        'observacao': observacao == null ? null : observacao!,
+      };
+
+  PedirContatoDeVendas copiarCom({
+    String? planoId,
+    String? observacao,
+  }) =>
+      PedirContatoDeVendas(
+        planoId: planoId ?? this.planoId,
+        observacao: observacao ?? this.observacao,
+      );
+}
+
+class PedirLiberacao {
+  const PedirLiberacao({
+    required this.confirmado,
+    this.chamadoId,
+  });
+
+  final bool confirmado;
+  final String? chamadoId;
+
+  factory PedirLiberacao.deJson(Map<String, dynamic> json) => PedirLiberacao(
+        confirmado: json['confirmado'] as bool,
+        chamadoId: json['chamadoId'] == null ? null : json['chamadoId'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'confirmado': confirmado,
+        'chamadoId': chamadoId == null ? null : chamadoId!,
+      };
+
+  PedirLiberacao copiarCom({
+    bool? confirmado,
+    String? chamadoId,
+  }) =>
+      PedirLiberacao(
+        confirmado: confirmado ?? this.confirmado,
+        chamadoId: chamadoId ?? this.chamadoId,
+      );
+}
+
 class PedirOtp {
   const PedirOtp({
     required this.documento,
@@ -1677,6 +3595,35 @@ class PedirOtp {
       PedirOtp(
         documento: documento ?? this.documento,
         aparelho: aparelho ?? this.aparelho,
+      );
+}
+
+class PedirReboot {
+  const PedirReboot({
+    required this.confirmado,
+    this.chamadoId,
+  });
+
+  final bool confirmado;
+  final String? chamadoId;
+
+  factory PedirReboot.deJson(Map<String, dynamic> json) => PedirReboot(
+        confirmado: json['confirmado'] as bool,
+        chamadoId: json['chamadoId'] == null ? null : json['chamadoId'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'confirmado': confirmado,
+        'chamadoId': chamadoId == null ? null : chamadoId!,
+      };
+
+  PedirReboot copiarCom({
+    bool? confirmado,
+    String? chamadoId,
+  }) =>
+      PedirReboot(
+        confirmado: confirmado ?? this.confirmado,
+        chamadoId: chamadoId ?? this.chamadoId,
       );
 }
 
@@ -1715,6 +3662,213 @@ class PedirUpload {
       );
 }
 
+class PlanoDaVitrine {
+  const PlanoDaVitrine({
+    required this.id,
+    required this.nome,
+    required this.descidaMbps,
+    required this.subidaMbps,
+    required this.mensalidadeCentavos,
+    required this.destaques,
+    required this.ehOMeu,
+    required this.ehUpgrade,
+  });
+
+  final String id;
+  final String nome;
+  final int descidaMbps;
+  final int subidaMbps;
+  final int mensalidadeCentavos;
+  final List<String> destaques;
+  final bool ehOMeu;
+  final bool ehUpgrade;
+
+  factory PlanoDaVitrine.deJson(Map<String, dynamic> json) => PlanoDaVitrine(
+        id: json['id'] as String,
+        nome: json['nome'] as String,
+        descidaMbps: (json['descidaMbps'] as num).toInt(),
+        subidaMbps: (json['subidaMbps'] as num).toInt(),
+        mensalidadeCentavos: (json['mensalidadeCentavos'] as num).toInt(),
+        destaques: (json['destaques'] as List<dynamic>).map((e) => e as String).toList(),
+        ehOMeu: json['ehOMeu'] as bool,
+        ehUpgrade: json['ehUpgrade'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'nome': nome,
+        'descidaMbps': descidaMbps,
+        'subidaMbps': subidaMbps,
+        'mensalidadeCentavos': mensalidadeCentavos,
+        'destaques': destaques.map((e) => e).toList(),
+        'ehOMeu': ehOMeu,
+        'ehUpgrade': ehUpgrade,
+      };
+
+  PlanoDaVitrine copiarCom({
+    String? id,
+    String? nome,
+    int? descidaMbps,
+    int? subidaMbps,
+    int? mensalidadeCentavos,
+    List<String>? destaques,
+    bool? ehOMeu,
+    bool? ehUpgrade,
+  }) =>
+      PlanoDaVitrine(
+        id: id ?? this.id,
+        nome: nome ?? this.nome,
+        descidaMbps: descidaMbps ?? this.descidaMbps,
+        subidaMbps: subidaMbps ?? this.subidaMbps,
+        mensalidadeCentavos: mensalidadeCentavos ?? this.mensalidadeCentavos,
+        destaques: destaques ?? this.destaques,
+        ehOMeu: ehOMeu ?? this.ehOMeu,
+        ehUpgrade: ehUpgrade ?? this.ehUpgrade,
+      );
+}
+
+class ProvaDoSorteio {
+  const ProvaDoSorteio({
+    required this.algoritmo,
+    required this.commitHash,
+    required this.commitPublicadoEm,
+    required this.seed,
+    required this.seedReveladoEm,
+    required this.snapshotSha256,
+    required this.snapshotTiradoEm,
+    required this.entropia,
+    required this.entropiaFonte,
+    required this.entropiaPublicadaEm,
+    required this.mensagem,
+    required this.hmacHex,
+    required this.n,
+    required this.restoDecimal,
+    required this.bilheteVencedor,
+  });
+
+  final String algoritmo;
+  final String commitHash;
+  final DateTime commitPublicadoEm;
+  final String seed;
+  final DateTime seedReveladoEm;
+  final String snapshotSha256;
+  final DateTime snapshotTiradoEm;
+  final String entropia;
+  final String entropiaFonte;
+  final DateTime entropiaPublicadaEm;
+  final String mensagem;
+  final String hmacHex;
+  final int n;
+  final String restoDecimal;
+  final int bilheteVencedor;
+
+  factory ProvaDoSorteio.deJson(Map<String, dynamic> json) => ProvaDoSorteio(
+        algoritmo: json['algoritmo'] as String,
+        commitHash: json['commitHash'] as String,
+        commitPublicadoEm: DateTime.parse(json['commitPublicadoEm'] as String),
+        seed: json['seed'] as String,
+        seedReveladoEm: DateTime.parse(json['seedReveladoEm'] as String),
+        snapshotSha256: json['snapshotSha256'] as String,
+        snapshotTiradoEm: DateTime.parse(json['snapshotTiradoEm'] as String),
+        entropia: json['entropia'] as String,
+        entropiaFonte: json['entropiaFonte'] as String,
+        entropiaPublicadaEm: DateTime.parse(json['entropiaPublicadaEm'] as String),
+        mensagem: json['mensagem'] as String,
+        hmacHex: json['hmacHex'] as String,
+        n: (json['n'] as num).toInt(),
+        restoDecimal: json['restoDecimal'] as String,
+        bilheteVencedor: (json['bilheteVencedor'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'algoritmo': algoritmo,
+        'commitHash': commitHash,
+        'commitPublicadoEm': commitPublicadoEm.toIso8601String(),
+        'seed': seed,
+        'seedReveladoEm': seedReveladoEm.toIso8601String(),
+        'snapshotSha256': snapshotSha256,
+        'snapshotTiradoEm': snapshotTiradoEm.toIso8601String(),
+        'entropia': entropia,
+        'entropiaFonte': entropiaFonte,
+        'entropiaPublicadaEm': entropiaPublicadaEm.toIso8601String(),
+        'mensagem': mensagem,
+        'hmacHex': hmacHex,
+        'n': n,
+        'restoDecimal': restoDecimal,
+        'bilheteVencedor': bilheteVencedor,
+      };
+
+  ProvaDoSorteio copiarCom({
+    String? algoritmo,
+    String? commitHash,
+    DateTime? commitPublicadoEm,
+    String? seed,
+    DateTime? seedReveladoEm,
+    String? snapshotSha256,
+    DateTime? snapshotTiradoEm,
+    String? entropia,
+    String? entropiaFonte,
+    DateTime? entropiaPublicadaEm,
+    String? mensagem,
+    String? hmacHex,
+    int? n,
+    String? restoDecimal,
+    int? bilheteVencedor,
+  }) =>
+      ProvaDoSorteio(
+        algoritmo: algoritmo ?? this.algoritmo,
+        commitHash: commitHash ?? this.commitHash,
+        commitPublicadoEm: commitPublicadoEm ?? this.commitPublicadoEm,
+        seed: seed ?? this.seed,
+        seedReveladoEm: seedReveladoEm ?? this.seedReveladoEm,
+        snapshotSha256: snapshotSha256 ?? this.snapshotSha256,
+        snapshotTiradoEm: snapshotTiradoEm ?? this.snapshotTiradoEm,
+        entropia: entropia ?? this.entropia,
+        entropiaFonte: entropiaFonte ?? this.entropiaFonte,
+        entropiaPublicadaEm: entropiaPublicadaEm ?? this.entropiaPublicadaEm,
+        mensagem: mensagem ?? this.mensagem,
+        hmacHex: hmacHex ?? this.hmacHex,
+        n: n ?? this.n,
+        restoDecimal: restoDecimal ?? this.restoDecimal,
+        bilheteVencedor: bilheteVencedor ?? this.bilheteVencedor,
+      );
+}
+
+class RegistrarIndicacao {
+  const RegistrarIndicacao({
+    required this.documento,
+    this.endereco,
+    this.nome,
+  });
+
+  final String documento;
+  final String? endereco;
+  final String? nome;
+
+  factory RegistrarIndicacao.deJson(Map<String, dynamic> json) => RegistrarIndicacao(
+        documento: json['documento'] as String,
+        endereco: json['endereco'] == null ? null : json['endereco'] as String,
+        nome: json['nome'] == null ? null : json['nome'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'documento': documento,
+        'endereco': endereco == null ? null : endereco!,
+        'nome': nome == null ? null : nome!,
+      };
+
+  RegistrarIndicacao copiarCom({
+    String? documento,
+    String? endereco,
+    String? nome,
+  }) =>
+      RegistrarIndicacao(
+        documento: documento ?? this.documento,
+        endereco: endereco ?? this.endereco,
+        nome: nome ?? this.nome,
+      );
+}
+
 class RenovarSessao {
   const RenovarSessao({
     required this.refreshToken,
@@ -1735,6 +3889,29 @@ class RenovarSessao {
   }) =>
       RenovarSessao(
         refreshToken: refreshToken ?? this.refreshToken,
+      );
+}
+
+class ResgatarCupom {
+  const ResgatarCupom({
+    required this.aceitoRegras,
+  });
+
+  final bool aceitoRegras;
+
+  factory ResgatarCupom.deJson(Map<String, dynamic> json) => ResgatarCupom(
+        aceitoRegras: json['aceitoRegras'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'aceitoRegras': aceitoRegras,
+      };
+
+  ResgatarCupom copiarCom({
+    bool? aceitoRegras,
+  }) =>
+      ResgatarCupom(
+        aceitoRegras: aceitoRegras ?? this.aceitoRegras,
       );
 }
 
@@ -1855,6 +4032,82 @@ class RespostaSaudeDependencias {
       );
 }
 
+class RevelarDocumento {
+  const RevelarDocumento({
+    required this.justificativa,
+  });
+
+  final String justificativa;
+
+  factory RevelarDocumento.deJson(Map<String, dynamic> json) => RevelarDocumento(
+        justificativa: json['justificativa'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'justificativa': justificativa,
+      };
+
+  RevelarDocumento copiarCom({
+    String? justificativa,
+  }) =>
+      RevelarDocumento(
+        justificativa: justificativa ?? this.justificativa,
+      );
+}
+
+class SaldoDeLiberacao {
+  const SaldoDeLiberacao({
+    required this.podePedir,
+    required this.restantesNoAno,
+    required this.limiteAnual,
+    this.motivo,
+    this.proximaLiberacaoEm,
+    this.ativaAte,
+  });
+
+  final bool podePedir;
+  final int restantesNoAno;
+  final int limiteAnual;
+  final String? motivo;
+  final DateTime? proximaLiberacaoEm;
+  final DateTime? ativaAte;
+
+  factory SaldoDeLiberacao.deJson(Map<String, dynamic> json) => SaldoDeLiberacao(
+        podePedir: json['podePedir'] as bool,
+        restantesNoAno: (json['restantesNoAno'] as num).toInt(),
+        limiteAnual: (json['limiteAnual'] as num).toInt(),
+        motivo: json['motivo'] == null ? null : json['motivo'] as String,
+        proximaLiberacaoEm: json['proximaLiberacaoEm'] == null ? null : DateTime.parse(json['proximaLiberacaoEm'] as String),
+        ativaAte: json['ativaAte'] == null ? null : DateTime.parse(json['ativaAte'] as String),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'podePedir': podePedir,
+        'restantesNoAno': restantesNoAno,
+        'limiteAnual': limiteAnual,
+        'motivo': motivo == null ? null : motivo!,
+        'proximaLiberacaoEm': proximaLiberacaoEm == null ? null : proximaLiberacaoEm!.toIso8601String(),
+        'ativaAte': ativaAte == null ? null : ativaAte!.toIso8601String(),
+      };
+
+  SaldoDeLiberacao copiarCom({
+    bool? podePedir,
+    int? restantesNoAno,
+    int? limiteAnual,
+    String? motivo,
+    DateTime? proximaLiberacaoEm,
+    DateTime? ativaAte,
+  }) =>
+      SaldoDeLiberacao(
+        podePedir: podePedir ?? this.podePedir,
+        restantesNoAno: restantesNoAno ?? this.restantesNoAno,
+        limiteAnual: limiteAnual ?? this.limiteAnual,
+        motivo: motivo ?? this.motivo,
+        proximaLiberacaoEm: proximaLiberacaoEm ?? this.proximaLiberacaoEm,
+        ativaAte: ativaAte ?? this.ativaAte,
+      );
+}
+
 class Sessao {
   const Sessao({
     required this.accessToken,
@@ -1943,6 +4196,295 @@ class SessaoCliente {
       );
 }
 
+class SessaoDeAtendente {
+  const SessaoDeAtendente({
+    required this.accessToken,
+    required this.expiraEm,
+    required this.atendente,
+  });
+
+  final String accessToken;
+  final int expiraEm;
+  final SessaoDeAtendenteAtendente atendente;
+
+  factory SessaoDeAtendente.deJson(Map<String, dynamic> json) => SessaoDeAtendente(
+        accessToken: json['accessToken'] as String,
+        expiraEm: (json['expiraEm'] as num).toInt(),
+        atendente: SessaoDeAtendenteAtendente.deJson(json['atendente'] as Map<String, dynamic>),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'accessToken': accessToken,
+        'expiraEm': expiraEm,
+        'atendente': atendente.paraJson(),
+      };
+
+  SessaoDeAtendente copiarCom({
+    String? accessToken,
+    int? expiraEm,
+    SessaoDeAtendenteAtendente? atendente,
+  }) =>
+      SessaoDeAtendente(
+        accessToken: accessToken ?? this.accessToken,
+        expiraEm: expiraEm ?? this.expiraEm,
+        atendente: atendente ?? this.atendente,
+      );
+}
+
+class SessaoDeAtendenteAtendente {
+  const SessaoDeAtendenteAtendente({
+    required this.id,
+    required this.nome,
+    required this.email,
+    required this.papel,
+    required this.permissoes,
+  });
+
+  final String id;
+  final String nome;
+  final String email;
+  final String papel;
+  final List<String> permissoes;
+
+  factory SessaoDeAtendenteAtendente.deJson(Map<String, dynamic> json) => SessaoDeAtendenteAtendente(
+        id: json['id'] as String,
+        nome: json['nome'] as String,
+        email: json['email'] as String,
+        papel: json['papel'] as String,
+        permissoes: (json['permissoes'] as List<dynamic>).map((e) => e as String).toList(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'nome': nome,
+        'email': email,
+        'papel': papel,
+        'permissoes': permissoes.map((e) => e).toList(),
+      };
+
+  SessaoDeAtendenteAtendente copiarCom({
+    String? id,
+    String? nome,
+    String? email,
+    String? papel,
+    List<String>? permissoes,
+  }) =>
+      SessaoDeAtendenteAtendente(
+        id: id ?? this.id,
+        nome: nome ?? this.nome,
+        email: email ?? this.email,
+        papel: papel ?? this.papel,
+        permissoes: permissoes ?? this.permissoes,
+      );
+}
+
+class SessaoDeParceiro {
+  const SessaoDeParceiro({
+    required this.accessToken,
+    required this.expiraEm,
+    required this.usuario,
+  });
+
+  final String accessToken;
+  final int expiraEm;
+  final SessaoDeParceiroUsuario usuario;
+
+  factory SessaoDeParceiro.deJson(Map<String, dynamic> json) => SessaoDeParceiro(
+        accessToken: json['accessToken'] as String,
+        expiraEm: (json['expiraEm'] as num).toInt(),
+        usuario: SessaoDeParceiroUsuario.deJson(json['usuario'] as Map<String, dynamic>),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'accessToken': accessToken,
+        'expiraEm': expiraEm,
+        'usuario': usuario.paraJson(),
+      };
+
+  SessaoDeParceiro copiarCom({
+    String? accessToken,
+    int? expiraEm,
+    SessaoDeParceiroUsuario? usuario,
+  }) =>
+      SessaoDeParceiro(
+        accessToken: accessToken ?? this.accessToken,
+        expiraEm: expiraEm ?? this.expiraEm,
+        usuario: usuario ?? this.usuario,
+      );
+}
+
+class SessaoDeParceiroUsuario {
+  const SessaoDeParceiroUsuario({
+    required this.id,
+    required this.nome,
+    required this.email,
+    required this.parceiroId,
+    required this.parceiro,
+  });
+
+  final String id;
+  final String nome;
+  final String email;
+  final String parceiroId;
+  final String parceiro;
+
+  factory SessaoDeParceiroUsuario.deJson(Map<String, dynamic> json) => SessaoDeParceiroUsuario(
+        id: json['id'] as String,
+        nome: json['nome'] as String,
+        email: json['email'] as String,
+        parceiroId: json['parceiroId'] as String,
+        parceiro: json['parceiro'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'nome': nome,
+        'email': email,
+        'parceiroId': parceiroId,
+        'parceiro': parceiro,
+      };
+
+  SessaoDeParceiroUsuario copiarCom({
+    String? id,
+    String? nome,
+    String? email,
+    String? parceiroId,
+    String? parceiro,
+  }) =>
+      SessaoDeParceiroUsuario(
+        id: id ?? this.id,
+        nome: nome ?? this.nome,
+        email: email ?? this.email,
+        parceiroId: parceiroId ?? this.parceiroId,
+        parceiro: parceiro ?? this.parceiro,
+      );
+}
+
+class SorteioDetalhado {
+  const SorteioDetalhado({
+    required this.id,
+    required this.titulo,
+    required this.premio,
+    this.premioImagemUrl,
+    required this.regrasMd,
+    required this.status,
+    this.abreEm,
+    required this.sorteioEm,
+    required this.faltamSegundos,
+    required this.participantes,
+    required this.meusBilhetes,
+    required this.comoContinuar,
+    this.motivoSemBilhete,
+    required this.valendo,
+    this.commitHash,
+    this.commitPublicadoEm,
+    this.urlDeVerificacao,
+    required this.anteriores,
+  });
+
+  final String id;
+  final String titulo;
+  final String premio;
+  final String? premioImagemUrl;
+  final String regrasMd;
+  final SorteioDetalhadoStatus status;
+  final DateTime? abreEm;
+  final DateTime sorteioEm;
+  final int faltamSegundos;
+  final int participantes;
+  final List<Bilhete> meusBilhetes;
+  final String comoContinuar;
+  final String? motivoSemBilhete;
+  final bool valendo;
+  final String? commitHash;
+  final DateTime? commitPublicadoEm;
+  final String? urlDeVerificacao;
+  final List<GanhadorAnterior> anteriores;
+
+  factory SorteioDetalhado.deJson(Map<String, dynamic> json) => SorteioDetalhado(
+        id: json['id'] as String,
+        titulo: json['titulo'] as String,
+        premio: json['premio'] as String,
+        premioImagemUrl: json['premioImagemUrl'] == null ? null : json['premioImagemUrl'] as String,
+        regrasMd: json['regrasMd'] as String,
+        status: SorteioDetalhadoStatus.deJson(json['status'] as String),
+        abreEm: json['abreEm'] == null ? null : DateTime.parse(json['abreEm'] as String),
+        sorteioEm: DateTime.parse(json['sorteioEm'] as String),
+        faltamSegundos: (json['faltamSegundos'] as num).toInt(),
+        participantes: (json['participantes'] as num).toInt(),
+        meusBilhetes: (json['meusBilhetes'] as List<dynamic>).map((e) => Bilhete.deJson(e as Map<String, dynamic>)).toList(),
+        comoContinuar: json['comoContinuar'] as String,
+        motivoSemBilhete: json['motivoSemBilhete'] == null ? null : json['motivoSemBilhete'] as String,
+        valendo: json['valendo'] as bool,
+        commitHash: json['commitHash'] == null ? null : json['commitHash'] as String,
+        commitPublicadoEm: json['commitPublicadoEm'] == null ? null : DateTime.parse(json['commitPublicadoEm'] as String),
+        urlDeVerificacao: json['urlDeVerificacao'] == null ? null : json['urlDeVerificacao'] as String,
+        anteriores: (json['anteriores'] as List<dynamic>).map((e) => GanhadorAnterior.deJson(e as Map<String, dynamic>)).toList(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'titulo': titulo,
+        'premio': premio,
+        'premioImagemUrl': premioImagemUrl == null ? null : premioImagemUrl!,
+        'regrasMd': regrasMd,
+        'status': status.paraJson(),
+        'abreEm': abreEm == null ? null : abreEm!.toIso8601String(),
+        'sorteioEm': sorteioEm.toIso8601String(),
+        'faltamSegundos': faltamSegundos,
+        'participantes': participantes,
+        'meusBilhetes': meusBilhetes.map((e) => e.paraJson()).toList(),
+        'comoContinuar': comoContinuar,
+        'motivoSemBilhete': motivoSemBilhete == null ? null : motivoSemBilhete!,
+        'valendo': valendo,
+        'commitHash': commitHash == null ? null : commitHash!,
+        'commitPublicadoEm': commitPublicadoEm == null ? null : commitPublicadoEm!.toIso8601String(),
+        'urlDeVerificacao': urlDeVerificacao == null ? null : urlDeVerificacao!,
+        'anteriores': anteriores.map((e) => e.paraJson()).toList(),
+      };
+
+  SorteioDetalhado copiarCom({
+    String? id,
+    String? titulo,
+    String? premio,
+    String? premioImagemUrl,
+    String? regrasMd,
+    SorteioDetalhadoStatus? status,
+    DateTime? abreEm,
+    DateTime? sorteioEm,
+    int? faltamSegundos,
+    int? participantes,
+    List<Bilhete>? meusBilhetes,
+    String? comoContinuar,
+    String? motivoSemBilhete,
+    bool? valendo,
+    String? commitHash,
+    DateTime? commitPublicadoEm,
+    String? urlDeVerificacao,
+    List<GanhadorAnterior>? anteriores,
+  }) =>
+      SorteioDetalhado(
+        id: id ?? this.id,
+        titulo: titulo ?? this.titulo,
+        premio: premio ?? this.premio,
+        premioImagemUrl: premioImagemUrl ?? this.premioImagemUrl,
+        regrasMd: regrasMd ?? this.regrasMd,
+        status: status ?? this.status,
+        abreEm: abreEm ?? this.abreEm,
+        sorteioEm: sorteioEm ?? this.sorteioEm,
+        faltamSegundos: faltamSegundos ?? this.faltamSegundos,
+        participantes: participantes ?? this.participantes,
+        meusBilhetes: meusBilhetes ?? this.meusBilhetes,
+        comoContinuar: comoContinuar ?? this.comoContinuar,
+        motivoSemBilhete: motivoSemBilhete ?? this.motivoSemBilhete,
+        valendo: valendo ?? this.valendo,
+        commitHash: commitHash ?? this.commitHash,
+        commitPublicadoEm: commitPublicadoEm ?? this.commitPublicadoEm,
+        urlDeVerificacao: urlDeVerificacao ?? this.urlDeVerificacao,
+        anteriores: anteriores ?? this.anteriores,
+      );
+}
+
 class SorteioNaHome {
   const SorteioNaHome({
     required this.id,
@@ -2002,6 +4544,213 @@ class SorteioNaHome {
       );
 }
 
+class SorteioNoConsole {
+  const SorteioNoConsole({
+    required this.id,
+    required this.titulo,
+    required this.premio,
+    required this.status,
+    required this.simulado,
+    required this.valendo,
+    this.numeroDaAutorizacao,
+    required this.sorteioEm,
+    this.commitHash,
+    this.commitPublicadoEm,
+    this.snapshotSha256,
+    this.snapshotTiradoEm,
+    required this.participantes,
+    this.bilheteVencedor,
+    this.seedRevelado,
+    required this.proximoPasso,
+    this.impedimento,
+  });
+
+  final String id;
+  final String titulo;
+  final String premio;
+  final SorteioNoConsoleStatus status;
+  final bool simulado;
+  final bool valendo;
+  final String? numeroDaAutorizacao;
+  final DateTime sorteioEm;
+  final String? commitHash;
+  final DateTime? commitPublicadoEm;
+  final String? snapshotSha256;
+  final DateTime? snapshotTiradoEm;
+  final int participantes;
+  final int? bilheteVencedor;
+  final String? seedRevelado;
+  final SorteioNoConsoleProximoPasso proximoPasso;
+  final String? impedimento;
+
+  factory SorteioNoConsole.deJson(Map<String, dynamic> json) => SorteioNoConsole(
+        id: json['id'] as String,
+        titulo: json['titulo'] as String,
+        premio: json['premio'] as String,
+        status: SorteioNoConsoleStatus.deJson(json['status'] as String),
+        simulado: json['simulado'] as bool,
+        valendo: json['valendo'] as bool,
+        numeroDaAutorizacao: json['numeroDaAutorizacao'] == null ? null : json['numeroDaAutorizacao'] as String,
+        sorteioEm: DateTime.parse(json['sorteioEm'] as String),
+        commitHash: json['commitHash'] == null ? null : json['commitHash'] as String,
+        commitPublicadoEm: json['commitPublicadoEm'] == null ? null : DateTime.parse(json['commitPublicadoEm'] as String),
+        snapshotSha256: json['snapshotSha256'] == null ? null : json['snapshotSha256'] as String,
+        snapshotTiradoEm: json['snapshotTiradoEm'] == null ? null : DateTime.parse(json['snapshotTiradoEm'] as String),
+        participantes: (json['participantes'] as num).toInt(),
+        bilheteVencedor: json['bilheteVencedor'] == null ? null : (json['bilheteVencedor'] as num).toInt(),
+        seedRevelado: json['seedRevelado'] == null ? null : json['seedRevelado'] as String,
+        proximoPasso: SorteioNoConsoleProximoPasso.deJson(json['proximoPasso'] as String),
+        impedimento: json['impedimento'] == null ? null : json['impedimento'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'titulo': titulo,
+        'premio': premio,
+        'status': status.paraJson(),
+        'simulado': simulado,
+        'valendo': valendo,
+        'numeroDaAutorizacao': numeroDaAutorizacao == null ? null : numeroDaAutorizacao!,
+        'sorteioEm': sorteioEm.toIso8601String(),
+        'commitHash': commitHash == null ? null : commitHash!,
+        'commitPublicadoEm': commitPublicadoEm == null ? null : commitPublicadoEm!.toIso8601String(),
+        'snapshotSha256': snapshotSha256 == null ? null : snapshotSha256!,
+        'snapshotTiradoEm': snapshotTiradoEm == null ? null : snapshotTiradoEm!.toIso8601String(),
+        'participantes': participantes,
+        'bilheteVencedor': bilheteVencedor == null ? null : bilheteVencedor!,
+        'seedRevelado': seedRevelado == null ? null : seedRevelado!,
+        'proximoPasso': proximoPasso.paraJson(),
+        'impedimento': impedimento == null ? null : impedimento!,
+      };
+
+  SorteioNoConsole copiarCom({
+    String? id,
+    String? titulo,
+    String? premio,
+    SorteioNoConsoleStatus? status,
+    bool? simulado,
+    bool? valendo,
+    String? numeroDaAutorizacao,
+    DateTime? sorteioEm,
+    String? commitHash,
+    DateTime? commitPublicadoEm,
+    String? snapshotSha256,
+    DateTime? snapshotTiradoEm,
+    int? participantes,
+    int? bilheteVencedor,
+    String? seedRevelado,
+    SorteioNoConsoleProximoPasso? proximoPasso,
+    String? impedimento,
+  }) =>
+      SorteioNoConsole(
+        id: id ?? this.id,
+        titulo: titulo ?? this.titulo,
+        premio: premio ?? this.premio,
+        status: status ?? this.status,
+        simulado: simulado ?? this.simulado,
+        valendo: valendo ?? this.valendo,
+        numeroDaAutorizacao: numeroDaAutorizacao ?? this.numeroDaAutorizacao,
+        sorteioEm: sorteioEm ?? this.sorteioEm,
+        commitHash: commitHash ?? this.commitHash,
+        commitPublicadoEm: commitPublicadoEm ?? this.commitPublicadoEm,
+        snapshotSha256: snapshotSha256 ?? this.snapshotSha256,
+        snapshotTiradoEm: snapshotTiradoEm ?? this.snapshotTiradoEm,
+        participantes: participantes ?? this.participantes,
+        bilheteVencedor: bilheteVencedor ?? this.bilheteVencedor,
+        seedRevelado: seedRevelado ?? this.seedRevelado,
+        proximoPasso: proximoPasso ?? this.proximoPasso,
+        impedimento: impedimento ?? this.impedimento,
+      );
+}
+
+class StatusDoAparelho {
+  const StatusDoAparelho({
+    required this.online,
+    required this.modelo,
+    this.ssid,
+    this.sinalDbm,
+    required this.ultimaVezVistoEm,
+    required this.simulado,
+  });
+
+  final bool online;
+  final String modelo;
+  final String? ssid;
+  final int? sinalDbm;
+  final DateTime ultimaVezVistoEm;
+  final bool simulado;
+
+  factory StatusDoAparelho.deJson(Map<String, dynamic> json) => StatusDoAparelho(
+        online: json['online'] as bool,
+        modelo: json['modelo'] as String,
+        ssid: json['ssid'] == null ? null : json['ssid'] as String,
+        sinalDbm: json['sinalDbm'] == null ? null : (json['sinalDbm'] as num).toInt(),
+        ultimaVezVistoEm: DateTime.parse(json['ultimaVezVistoEm'] as String),
+        simulado: json['simulado'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'online': online,
+        'modelo': modelo,
+        'ssid': ssid == null ? null : ssid!,
+        'sinalDbm': sinalDbm == null ? null : sinalDbm!,
+        'ultimaVezVistoEm': ultimaVezVistoEm.toIso8601String(),
+        'simulado': simulado,
+      };
+
+  StatusDoAparelho copiarCom({
+    bool? online,
+    String? modelo,
+    String? ssid,
+    int? sinalDbm,
+    DateTime? ultimaVezVistoEm,
+    bool? simulado,
+  }) =>
+      StatusDoAparelho(
+        online: online ?? this.online,
+        modelo: modelo ?? this.modelo,
+        ssid: ssid ?? this.ssid,
+        sinalDbm: sinalDbm ?? this.sinalDbm,
+        ultimaVezVistoEm: ultimaVezVistoEm ?? this.ultimaVezVistoEm,
+        simulado: simulado ?? this.simulado,
+      );
+}
+
+class TrocarSenhaDoWifi {
+  const TrocarSenhaDoWifi({
+    required this.novaSenha,
+    required this.confirmado,
+    this.chamadoId,
+  });
+
+  final String novaSenha;
+  final bool confirmado;
+  final String? chamadoId;
+
+  factory TrocarSenhaDoWifi.deJson(Map<String, dynamic> json) => TrocarSenhaDoWifi(
+        novaSenha: json['novaSenha'] as String,
+        confirmado: json['confirmado'] as bool,
+        chamadoId: json['chamadoId'] == null ? null : json['chamadoId'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'novaSenha': novaSenha,
+        'confirmado': confirmado,
+        'chamadoId': chamadoId == null ? null : chamadoId!,
+      };
+
+  TrocarSenhaDoWifi copiarCom({
+    String? novaSenha,
+    bool? confirmado,
+    String? chamadoId,
+  }) =>
+      TrocarSenhaDoWifi(
+        novaSenha: novaSenha ?? this.novaSenha,
+        confirmado: confirmado ?? this.confirmado,
+        chamadoId: chamadoId ?? this.chamadoId,
+      );
+}
+
 class UploadAutorizado {
   const UploadAutorizado({
     required this.midiaId,
@@ -2040,6 +4789,243 @@ class UploadAutorizado {
         url: url ?? this.url,
         chave: chave ?? this.chave,
         expiraEmSegundos: expiraEmSegundos ?? this.expiraEmSegundos,
+      );
+}
+
+class VerificacaoDeSorteio {
+  const VerificacaoDeSorteio({
+    required this.sorteioId,
+    required this.titulo,
+    required this.premio,
+    required this.regrasMd,
+    required this.status,
+    this.sorteadoEm,
+    required this.simulado,
+    this.numeroDaAutorizacao,
+    required this.participantes,
+    this.prova,
+    this.ganhador,
+    this.urlDoSnapshot,
+    required this.amostraDoSnapshot,
+  });
+
+  final String sorteioId;
+  final String titulo;
+  final String premio;
+  final String regrasMd;
+  final VerificacaoDeSorteioStatus status;
+  final DateTime? sorteadoEm;
+  final bool simulado;
+  final String? numeroDaAutorizacao;
+  final int participantes;
+  final VerificacaoDeSorteioProva? prova;
+  final VerificacaoDeSorteioGanhador? ganhador;
+  final String? urlDoSnapshot;
+  final List<String> amostraDoSnapshot;
+
+  factory VerificacaoDeSorteio.deJson(Map<String, dynamic> json) => VerificacaoDeSorteio(
+        sorteioId: json['sorteioId'] as String,
+        titulo: json['titulo'] as String,
+        premio: json['premio'] as String,
+        regrasMd: json['regrasMd'] as String,
+        status: VerificacaoDeSorteioStatus.deJson(json['status'] as String),
+        sorteadoEm: json['sorteadoEm'] == null ? null : DateTime.parse(json['sorteadoEm'] as String),
+        simulado: json['simulado'] as bool,
+        numeroDaAutorizacao: json['numeroDaAutorizacao'] == null ? null : json['numeroDaAutorizacao'] as String,
+        participantes: (json['participantes'] as num).toInt(),
+        prova: json['prova'] == null ? null : VerificacaoDeSorteioProva.deJson(json['prova'] as Map<String, dynamic>),
+        ganhador: json['ganhador'] == null ? null : VerificacaoDeSorteioGanhador.deJson(json['ganhador'] as Map<String, dynamic>),
+        urlDoSnapshot: json['urlDoSnapshot'] == null ? null : json['urlDoSnapshot'] as String,
+        amostraDoSnapshot: (json['amostraDoSnapshot'] as List<dynamic>).map((e) => e as String).toList(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'sorteioId': sorteioId,
+        'titulo': titulo,
+        'premio': premio,
+        'regrasMd': regrasMd,
+        'status': status.paraJson(),
+        'sorteadoEm': sorteadoEm == null ? null : sorteadoEm!.toIso8601String(),
+        'simulado': simulado,
+        'numeroDaAutorizacao': numeroDaAutorizacao == null ? null : numeroDaAutorizacao!,
+        'participantes': participantes,
+        'prova': prova == null ? null : prova!.paraJson(),
+        'ganhador': ganhador == null ? null : ganhador!.paraJson(),
+        'urlDoSnapshot': urlDoSnapshot == null ? null : urlDoSnapshot!,
+        'amostraDoSnapshot': amostraDoSnapshot.map((e) => e).toList(),
+      };
+
+  VerificacaoDeSorteio copiarCom({
+    String? sorteioId,
+    String? titulo,
+    String? premio,
+    String? regrasMd,
+    VerificacaoDeSorteioStatus? status,
+    DateTime? sorteadoEm,
+    bool? simulado,
+    String? numeroDaAutorizacao,
+    int? participantes,
+    VerificacaoDeSorteioProva? prova,
+    VerificacaoDeSorteioGanhador? ganhador,
+    String? urlDoSnapshot,
+    List<String>? amostraDoSnapshot,
+  }) =>
+      VerificacaoDeSorteio(
+        sorteioId: sorteioId ?? this.sorteioId,
+        titulo: titulo ?? this.titulo,
+        premio: premio ?? this.premio,
+        regrasMd: regrasMd ?? this.regrasMd,
+        status: status ?? this.status,
+        sorteadoEm: sorteadoEm ?? this.sorteadoEm,
+        simulado: simulado ?? this.simulado,
+        numeroDaAutorizacao: numeroDaAutorizacao ?? this.numeroDaAutorizacao,
+        participantes: participantes ?? this.participantes,
+        prova: prova ?? this.prova,
+        ganhador: ganhador ?? this.ganhador,
+        urlDoSnapshot: urlDoSnapshot ?? this.urlDoSnapshot,
+        amostraDoSnapshot: amostraDoSnapshot ?? this.amostraDoSnapshot,
+      );
+}
+
+class VerificacaoDeSorteioGanhador {
+  const VerificacaoDeSorteioGanhador({
+    required this.bilhete,
+    required this.nome,
+    this.cidade,
+  });
+
+  final int bilhete;
+  final String nome;
+  final String? cidade;
+
+  factory VerificacaoDeSorteioGanhador.deJson(Map<String, dynamic> json) => VerificacaoDeSorteioGanhador(
+        bilhete: (json['bilhete'] as num).toInt(),
+        nome: json['nome'] as String,
+        cidade: json['cidade'] == null ? null : json['cidade'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'bilhete': bilhete,
+        'nome': nome,
+        'cidade': cidade == null ? null : cidade!,
+      };
+
+  VerificacaoDeSorteioGanhador copiarCom({
+    int? bilhete,
+    String? nome,
+    String? cidade,
+  }) =>
+      VerificacaoDeSorteioGanhador(
+        bilhete: bilhete ?? this.bilhete,
+        nome: nome ?? this.nome,
+        cidade: cidade ?? this.cidade,
+      );
+}
+
+class VerificacaoDeSorteioProva {
+  const VerificacaoDeSorteioProva({
+    required this.algoritmo,
+    required this.commitHash,
+    required this.commitPublicadoEm,
+    required this.seed,
+    required this.seedReveladoEm,
+    required this.snapshotSha256,
+    required this.snapshotTiradoEm,
+    required this.entropia,
+    required this.entropiaFonte,
+    required this.entropiaPublicadaEm,
+    required this.mensagem,
+    required this.hmacHex,
+    required this.n,
+    required this.restoDecimal,
+    required this.bilheteVencedor,
+  });
+
+  final String algoritmo;
+  final String commitHash;
+  final DateTime commitPublicadoEm;
+  final String seed;
+  final DateTime seedReveladoEm;
+  final String snapshotSha256;
+  final DateTime snapshotTiradoEm;
+  final String entropia;
+  final String entropiaFonte;
+  final DateTime entropiaPublicadaEm;
+  final String mensagem;
+  final String hmacHex;
+  final int n;
+  final String restoDecimal;
+  final int bilheteVencedor;
+
+  factory VerificacaoDeSorteioProva.deJson(Map<String, dynamic> json) => VerificacaoDeSorteioProva(
+        algoritmo: json['algoritmo'] as String,
+        commitHash: json['commitHash'] as String,
+        commitPublicadoEm: DateTime.parse(json['commitPublicadoEm'] as String),
+        seed: json['seed'] as String,
+        seedReveladoEm: DateTime.parse(json['seedReveladoEm'] as String),
+        snapshotSha256: json['snapshotSha256'] as String,
+        snapshotTiradoEm: DateTime.parse(json['snapshotTiradoEm'] as String),
+        entropia: json['entropia'] as String,
+        entropiaFonte: json['entropiaFonte'] as String,
+        entropiaPublicadaEm: DateTime.parse(json['entropiaPublicadaEm'] as String),
+        mensagem: json['mensagem'] as String,
+        hmacHex: json['hmacHex'] as String,
+        n: (json['n'] as num).toInt(),
+        restoDecimal: json['restoDecimal'] as String,
+        bilheteVencedor: (json['bilheteVencedor'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'algoritmo': algoritmo,
+        'commitHash': commitHash,
+        'commitPublicadoEm': commitPublicadoEm.toIso8601String(),
+        'seed': seed,
+        'seedReveladoEm': seedReveladoEm.toIso8601String(),
+        'snapshotSha256': snapshotSha256,
+        'snapshotTiradoEm': snapshotTiradoEm.toIso8601String(),
+        'entropia': entropia,
+        'entropiaFonte': entropiaFonte,
+        'entropiaPublicadaEm': entropiaPublicadaEm.toIso8601String(),
+        'mensagem': mensagem,
+        'hmacHex': hmacHex,
+        'n': n,
+        'restoDecimal': restoDecimal,
+        'bilheteVencedor': bilheteVencedor,
+      };
+
+  VerificacaoDeSorteioProva copiarCom({
+    String? algoritmo,
+    String? commitHash,
+    DateTime? commitPublicadoEm,
+    String? seed,
+    DateTime? seedReveladoEm,
+    String? snapshotSha256,
+    DateTime? snapshotTiradoEm,
+    String? entropia,
+    String? entropiaFonte,
+    DateTime? entropiaPublicadaEm,
+    String? mensagem,
+    String? hmacHex,
+    int? n,
+    String? restoDecimal,
+    int? bilheteVencedor,
+  }) =>
+      VerificacaoDeSorteioProva(
+        algoritmo: algoritmo ?? this.algoritmo,
+        commitHash: commitHash ?? this.commitHash,
+        commitPublicadoEm: commitPublicadoEm ?? this.commitPublicadoEm,
+        seed: seed ?? this.seed,
+        seedReveladoEm: seedReveladoEm ?? this.seedReveladoEm,
+        snapshotSha256: snapshotSha256 ?? this.snapshotSha256,
+        snapshotTiradoEm: snapshotTiradoEm ?? this.snapshotTiradoEm,
+        entropia: entropia ?? this.entropia,
+        entropiaFonte: entropiaFonte ?? this.entropiaFonte,
+        entropiaPublicadaEm: entropiaPublicadaEm ?? this.entropiaPublicadaEm,
+        mensagem: mensagem ?? this.mensagem,
+        hmacHex: hmacHex ?? this.hmacHex,
+        n: n ?? this.n,
+        restoDecimal: restoDecimal ?? this.restoDecimal,
+        bilheteVencedor: bilheteVencedor ?? this.bilheteVencedor,
       );
 }
 
@@ -2093,5 +5079,134 @@ class VerificarOtp {
         plataforma: plataforma ?? this.plataforma,
         versaoApp: versaoApp ?? this.versaoApp,
         tokenPush: tokenPush ?? this.tokenPush,
+      );
+}
+
+class VideoDoApp {
+  const VideoDoApp({
+    required this.id,
+    required this.titulo,
+    this.descricao,
+    required this.categoria,
+    required this.duracaoSegundos,
+    this.capaUrl,
+    required this.liberado,
+    this.motivoDoBloqueio,
+  });
+
+  final String id;
+  final String titulo;
+  final String? descricao;
+  final VideoDoAppCategoria categoria;
+  final int duracaoSegundos;
+  final String? capaUrl;
+  final bool liberado;
+  final String? motivoDoBloqueio;
+
+  factory VideoDoApp.deJson(Map<String, dynamic> json) => VideoDoApp(
+        id: json['id'] as String,
+        titulo: json['titulo'] as String,
+        descricao: json['descricao'] == null ? null : json['descricao'] as String,
+        categoria: VideoDoAppCategoria.deJson(json['categoria'] as String),
+        duracaoSegundos: (json['duracaoSegundos'] as num).toInt(),
+        capaUrl: json['capaUrl'] == null ? null : json['capaUrl'] as String,
+        liberado: json['liberado'] as bool,
+        motivoDoBloqueio: json['motivoDoBloqueio'] == null ? null : json['motivoDoBloqueio'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'titulo': titulo,
+        'descricao': descricao == null ? null : descricao!,
+        'categoria': categoria.paraJson(),
+        'duracaoSegundos': duracaoSegundos,
+        'capaUrl': capaUrl == null ? null : capaUrl!,
+        'liberado': liberado,
+        'motivoDoBloqueio': motivoDoBloqueio == null ? null : motivoDoBloqueio!,
+      };
+
+  VideoDoApp copiarCom({
+    String? id,
+    String? titulo,
+    String? descricao,
+    VideoDoAppCategoria? categoria,
+    int? duracaoSegundos,
+    String? capaUrl,
+    bool? liberado,
+    String? motivoDoBloqueio,
+  }) =>
+      VideoDoApp(
+        id: id ?? this.id,
+        titulo: titulo ?? this.titulo,
+        descricao: descricao ?? this.descricao,
+        categoria: categoria ?? this.categoria,
+        duracaoSegundos: duracaoSegundos ?? this.duracaoSegundos,
+        capaUrl: capaUrl ?? this.capaUrl,
+        liberado: liberado ?? this.liberado,
+        motivoDoBloqueio: motivoDoBloqueio ?? this.motivoDoBloqueio,
+      );
+}
+
+class VitrineDePlanos {
+  const VitrineDePlanos({
+    required this.planos,
+    this.meuPlano,
+    required this.canalDoBotao,
+  });
+
+  final List<PlanoDaVitrine> planos;
+  final String? meuPlano;
+  final Canal canalDoBotao;
+
+  factory VitrineDePlanos.deJson(Map<String, dynamic> json) => VitrineDePlanos(
+        planos: (json['planos'] as List<dynamic>).map((e) => PlanoDaVitrine.deJson(e as Map<String, dynamic>)).toList(),
+        meuPlano: json['meuPlano'] == null ? null : json['meuPlano'] as String,
+        canalDoBotao: Canal.deJson(json['canalDoBotao'] as String),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'planos': planos.map((e) => e.paraJson()).toList(),
+        'meuPlano': meuPlano == null ? null : meuPlano!,
+        'canalDoBotao': canalDoBotao.paraJson(),
+      };
+
+  VitrineDePlanos copiarCom({
+    List<PlanoDaVitrine>? planos,
+    String? meuPlano,
+    Canal? canalDoBotao,
+  }) =>
+      VitrineDePlanos(
+        planos: planos ?? this.planos,
+        meuPlano: meuPlano ?? this.meuPlano,
+        canalDoBotao: canalDoBotao ?? this.canalDoBotao,
+      );
+}
+
+class VotarNoArtigo {
+  const VotarNoArtigo({
+    required this.util,
+    this.comentario,
+  });
+
+  final bool util;
+  final String? comentario;
+
+  factory VotarNoArtigo.deJson(Map<String, dynamic> json) => VotarNoArtigo(
+        util: json['util'] as bool,
+        comentario: json['comentario'] == null ? null : json['comentario'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'util': util,
+        'comentario': comentario == null ? null : comentario!,
+      };
+
+  VotarNoArtigo copiarCom({
+    bool? util,
+    String? comentario,
+  }) =>
+      VotarNoArtigo(
+        util: util ?? this.util,
+        comentario: comentario ?? this.comentario,
       );
 }

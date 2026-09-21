@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../estado/chamados_estado.dart';
 import 'abas/aba_perfil.dart';
-import 'abas/abas_vazias.dart';
+import 'clube/aba_clube.dart';
+import 'conteudo/aba_videos.dart';
 import 'inicio/tela_inicio.dart';
 
 /// Barra inferior: Início · Clube · Vídeos · Perfil (§13.2).

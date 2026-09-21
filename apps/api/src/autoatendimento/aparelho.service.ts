@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { AcaoNoAparelho } from '@updown/contracts';
 import { paraBytes } from '@updown/db';
@@ -13,7 +14,7 @@ import { RedisService } from '../comum/redis.service';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { GENIE_ACS } from '../integracoes/integracoes.module';
-import type { GenieAcsPort } from '../integracoes/portas';
+import { FalhaDeIntegracao, type GenieAcsPort } from '../integracoes/portas';
 
 const DESCRICAO: Record<string, string> = {
   reboot: 'Reiniciar o aparelho',
@@ -40,7 +41,15 @@ export class AparelhoService {
 
   async status(ator: Ator, contratoId: string) {
     await this.exigirContratoDoAtor(ator, contratoId);
-    const s = await this.genieacs.status(contratoId);
+    // O adaptador falha de propósito em 10% das consultas, e o disjuntor abre depois
+    // de 5 falhas. Sem este catch a tela do cliente levaria um 500 genérico — o
+    // aparelho estar fora de alcance não é defeito nosso, é informação.
+    const s = await this.genieacs.status(contratoId).catch((erro: unknown) => {
+      if (erro instanceof FalhaDeIntegracao) {
+        throw new ServiceUnavailableException({ mensagem: erro.mensagemParaOCliente });
+      }
+      throw erro;
+    });
     return {
       online: s.online,
       modelo: s.modelo,

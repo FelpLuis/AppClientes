@@ -30,6 +30,9 @@ const ENUMS_CONHECIDOS: { valores: string[]; nome: string }[] = [
   { valores: ['android', 'ios', 'web'], nome: 'Plataforma' },
   { valores: ['CPF', 'CNPJ'], nome: 'TipoDocumento' },
   { valores: ['ok', 'degradado'], nome: 'StatusSaude' },
+  { valores: ['ativo', 'bloqueado', 'suspenso', 'cancelado'], nome: 'StatusContrato' },
+  { valores: ['reboot', 'wifi_password', 'wifi_ssid', 'diagnostico'], nome: 'AcaoDeAparelho' },
+  { valores: ['queued', 'running', 'done', 'failed', 'timeout'], nome: 'StatusDaAcao' },
 ];
 
 const classes = new Map<string, string>();
@@ -293,7 +296,29 @@ class ${nome}Desconhecido extends ${nome} {
 
 }
 
+/**
+ * Nomes que o proprio enum gerado ja ocupa.
+ *
+ * Um valor de enum chamado `valor` gera `valor('valor')` ao lado de
+ * `final String valor` — Dart recusa, e o erro aparece como dez linhas
+ * incompreensiveis no arquivo GERADO, longe da causa. Melhor recusar aqui, dizendo
+ * qual contrato mudar.
+ */
+const NOMES_OCUPADOS = new Set(['valor', 'values', 'index', 'deJson', 'paraJson', 'hashCode', 'runtimeType', 'toString', 'name']);
+
 function gerarEnum(nome: string, valores: string[]): string {
+  for (const v of valores) {
+    const identificador = comoIdentificador(v);
+    if (NOMES_OCUPADOS.has(identificador)) {
+      throw new Error(
+        `O enum ${nome} tem o valor '${v}', que vira o identificador Dart '${identificador}' — ` +
+          `ja usado pelo proprio enum gerado.\n` +
+          `  Renomeie o valor no contrato (packages/contracts) e no CHECK do banco.\n` +
+          `  Nomes ocupados: ${[...NOMES_OCUPADOS].join(', ')}.`,
+      );
+    }
+  }
+
   const membros = valores
     .map((v) => `  ${comoIdentificador(v)}('${v}')`)
     .join(',\n');

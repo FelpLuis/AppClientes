@@ -45,6 +45,14 @@ export class UnidadeDeTrabalho {
           'app.customer_id',
           ator.customerId ?? '',
         );
+        // Sempre definido, inclusive vazio: sem isto a variavel sobreviveria da
+        // requisicao anterior que pegou a mesma conexao, e um cliente veria os
+        // cupons do parceiro que passou por aqui antes dele.
+        await tx.$executeRawUnsafe(
+          'SELECT set_config($1, $2, true)',
+          'app.partner_id',
+          ator.partnerId ?? '',
+        );
 
         const auditar: Auditar = async (evento) => {
           await appendAudit(tx, {

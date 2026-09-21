@@ -55,3 +55,42 @@ export function ExigePermissao(permissao: string) {
 
 /** Só exige que seja atendente, sem permissão específica além de ler chamado. */
 export const SoAtendente = () => ExigePermissao('ticket.read');
+
+/**
+ * Rota do painel do parceiro (§10).
+ *
+ * Existe separada da permissão de atendente porque parceiro **não é** atendente: ele
+ * não tem papel no RBAC, não aparece em `staff_users` e a RLS o reconhece por
+ * `app.partner_id`. Deixar as duas portas na mesma fechadura seria a pizzaria
+ * entrando na fila de chamados.
+ */
+@Injectable()
+export class ParceiroGuard implements CanActivate {
+  canActivate(contexto: ExecutionContext): boolean {
+    const ator = contexto.switchToHttp().getRequest<Request>().ator;
+    if (!ator || ator.kind !== 'partner' || !ator.partnerId) {
+      throw new ForbiddenException({ mensagem: 'Esta área é do parceiro do clube.' });
+    }
+    return true;
+  }
+}
+
+export const SoParceiro = () => UseGuards(ParceiroGuard);
+
+/**
+ * Rota do assinante. Sem ela, um token de parceiro ou de atendente alcançaria as
+ * rotas do clube e do sorteio com `customerId` nulo — e o erro apareceria como
+ * "não encontrado", escondendo que a porta estava destrancada.
+ */
+@Injectable()
+export class ClienteGuard implements CanActivate {
+  canActivate(contexto: ExecutionContext): boolean {
+    const ator = contexto.switchToHttp().getRequest<Request>().ator;
+    if (!ator || ator.kind !== 'customer' || !ator.customerId) {
+      throw new ForbiddenException({ mensagem: 'Entre com a sua conta de assinante.' });
+    }
+    return true;
+  }
+}
+
+export const SoCliente = () => UseGuards(ClienteGuard);

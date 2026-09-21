@@ -38,6 +38,13 @@ export function Cabecalho() {
         >
           Fila
         </Link>
+        <Link
+          href="/sorteios"
+          className="rounded px-3 py-1.5"
+          style={{ background: caminho === '/sorteios' ? 'rgba(255,255,255,.16)' : 'transparent' }}
+        >
+          Sorteios
+        </Link>
       </nav>
 
       <div className="ml-auto flex items-center gap-3 text-sm">

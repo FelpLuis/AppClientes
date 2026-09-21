@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:updown_assinante/dados/contratos.g.dart';
@@ -13,6 +14,15 @@ class ApiDeMentira extends http.BaseClient {
 
   final List<http.BaseRequest> chamadas = [];
   final Map<String, Object> respostas = {};
+
+  /// Status por rota, quando não for o padrão. É o que permite testar a recusa do
+  /// servidor — 409 de "você já está liberado" não é o mesmo caso que rede caída, e
+  /// o app trata os dois de formas diferentes de propósito.
+  final Map<String, int> status = {};
+
+  /// Rotas em que o envio estoura antes de chegar ao servidor. Aqui o app não sabe
+  /// se a ação executou, e é justamente isso que muda o comportamento dele.
+  final Set<String> semRede = {};
 
   /// Segura a próxima resposta até `liberar()` — para observar o estado "enviando".
   bool segurar = false;
@@ -31,6 +41,9 @@ class ApiDeMentira extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     chamadas.add(request);
     final chave = '${request.method} ${request.url.path}';
+
+    if (semRede.contains(chave)) throw const SocketException('sem rede (de teste)');
+
     final corpo = respostas[chave];
 
     if (corpo == null) {
@@ -46,7 +59,7 @@ class ApiDeMentira extends http.BaseClient {
 
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(corpo))),
-      request.method == 'POST' && chave.endsWith('/tickets') ? 201 : 200,
+      status[chave] ?? (request.method == 'POST' && chave.endsWith('/tickets') ? 201 : 200),
       headers: {'content-type': 'application/json'},
     );
   }

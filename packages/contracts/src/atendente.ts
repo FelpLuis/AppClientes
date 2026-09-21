@@ -59,7 +59,7 @@ export const eventoDeAuditoria = z.object({
   id: z.string(),
   ocorridoEm: z.string().datetime(),
   autor: z.string(),
-  autorTipo: z.enum(['customer', 'staff', 'ai', 'system']),
+  autorTipo: z.enum(['customer', 'staff', 'partner', 'ai', 'system']),
   acao: z.string(),
   entidade: z.string(),
   entidadeId: z.string().nullable(),

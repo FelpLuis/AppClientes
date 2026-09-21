@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 
 export const HASH_GENESIS = Buffer.alloc(32, 0);
 
-export type AtorKind = 'customer' | 'staff' | 'ai' | 'system';
+export type AtorKind = 'customer' | 'staff' | 'partner' | 'ai' | 'system';
 
 export interface EventoAuditoria {
   actorKind: AtorKind;

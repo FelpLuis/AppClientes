@@ -1,12 +1,18 @@
 import type {
+  CupomNoParceiro,
+  Indicacao,
   ItemDaFila,
   LinhaDoTempoDeAuditoria,
   Mensagem,
+  PainelDoParceiro,
   SessaoDeAtendente,
+  SessaoDeParceiro,
+  SorteioNoConsole,
 } from '@updown/contracts';
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 const CHAVE_DA_SESSAO = 'updown.console.sessao';
+const CHAVE_DO_PARCEIRO = 'updown.parceiro.sessao';
 
 export class ErroDaApi extends Error {
   constructor(
@@ -41,20 +47,55 @@ export function esquecerSessao(): void {
   window.sessionStorage.removeItem(CHAVE_DA_SESSAO);
 }
 
-async function chamar<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
-  const sessao = sessaoGuardada();
+/**
+ * Sessão do parceiro do clube.
+ *
+ * Chave separada da do atendente, e não um campo a mais no mesmo objeto: as duas
+ * podem coexistir na mesma máquina (o operador testando o painel), e um logout de um
+ * lado não pode derrubar o outro. Também em `sessionStorage`, pelo mesmo motivo.
+ */
+export function sessaoDoParceiro(): SessaoDeParceiro | null {
+  if (typeof window === 'undefined') return null;
+  const bruto = window.sessionStorage.getItem(CHAVE_DO_PARCEIRO);
+  if (!bruto) return null;
+  try {
+    return JSON.parse(bruto) as SessaoDeParceiro;
+  } catch {
+    return null;
+  }
+}
+
+export function guardarSessaoDoParceiro(s: SessaoDeParceiro): void {
+  window.sessionStorage.setItem(CHAVE_DO_PARCEIRO, JSON.stringify(s));
+}
+
+export function esquecerSessaoDoParceiro(): void {
+  window.sessionStorage.removeItem(CHAVE_DO_PARCEIRO);
+}
+
+async function chamar<T>(
+  caminho: string,
+  opcoes: RequestInit & { comoParceiro?: boolean } = {},
+): Promise<T> {
+  const { comoParceiro, ...resto } = opcoes;
+  const token = comoParceiro ? sessaoDoParceiro()?.accessToken : sessaoGuardada()?.accessToken;
   const resposta = await fetch(`${BASE}${caminho}`, {
-    ...opcoes,
+    ...resto,
     headers: {
       'content-type': 'application/json',
-      ...(sessao ? { authorization: `Bearer ${sessao.accessToken}` } : {}),
-      ...opcoes.headers,
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...resto.headers,
     },
   });
 
   if (resposta.status === 401) {
-    esquecerSessao();
-    if (typeof window !== 'undefined') window.location.href = '/entrar';
+    if (comoParceiro) {
+      esquecerSessaoDoParceiro();
+      if (typeof window !== 'undefined') window.location.href = '/parceiro/entrar';
+    } else {
+      esquecerSessao();
+      if (typeof window !== 'undefined') window.location.href = '/entrar';
+    }
     throw new ErroDaApi('nao_autenticado', 'Sua sessão expirou. Entre novamente.');
   }
 
@@ -97,4 +138,53 @@ export const api = {
       `/staff/customers/${clienteId}/reveal-document`,
       { method: 'POST', body: JSON.stringify({ justificativa }) },
     ),
+
+  // ------------------------------------------------------------- sorteio (§9)
+  sorteios: () => chamar<SorteioNoConsole[]>('/staff/raffles'),
+
+  comprometerSorteio: (id: string) =>
+    chamar<SorteioNoConsole>(`/staff/raffles/${id}/commit`, {
+      method: 'POST',
+      body: JSON.stringify({ confirmado: true }),
+    }),
+
+  fecharSorteio: (id: string) =>
+    chamar<SorteioNoConsole>(`/staff/raffles/${id}/close`, { method: 'POST' }),
+
+  apurarSorteio: (id: string, entropia: string) =>
+    chamar<SorteioNoConsole>(`/staff/raffles/${id}/draw`, {
+      method: 'POST',
+      body: JSON.stringify({ entropia, confirmado: true }),
+    }),
+
+  revelarSorteio: (id: string) =>
+    chamar<SorteioNoConsole>(`/staff/raffles/${id}/reveal`, { method: 'POST' }),
+
+  // --------------------------------------------------------- indicação (§12)
+  converterIndicacao: (documento: string, contratoId: string, primeiraFaturaPaga: boolean) =>
+    chamar<Indicacao>('/staff/referrals/convert', {
+      method: 'POST',
+      body: JSON.stringify({ documento, contratoId, primeiraFaturaPaga }),
+    }),
+
+  // ---------------------------------------------------------- parceiro (§10)
+  entrarComoParceiro: (email: string, senha: string) =>
+    chamar<SessaoDeParceiro>('/partner/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, senha }),
+    }),
+
+  painelDoParceiro: () => chamar<PainelDoParceiro>('/partner/panel', { comoParceiro: true }),
+
+  cuponsDoParceiro: (oferta?: string) =>
+    chamar<CupomNoParceiro[]>(`/partner/coupons${oferta ? `?oferta=${oferta}` : ''}`, {
+      comoParceiro: true,
+    }),
+
+  darBaixaNoCupom: (codigo: string) =>
+    chamar<CupomNoParceiro>('/partner/coupons/redeem', {
+      method: 'POST',
+      body: JSON.stringify({ codigo }),
+      comoParceiro: true,
+    }),
 };
