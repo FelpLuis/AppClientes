@@ -14,6 +14,7 @@ import { RedisService } from '../comum/redis.service';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { GENIE_ACS } from '../integracoes/integracoes.module';
+import { IxcFibra } from '../integracoes/ixc.fibra';
 import { FalhaDeIntegracao, type GenieAcsPort, type MudancaDeWifi } from '../integracoes/portas';
 
 const DESCRICAO: Record<string, string> = {
@@ -37,10 +38,11 @@ export class AparelhoService {
     private readonly uow: UnidadeDeTrabalho,
     private readonly redis: RedisService,
     @Inject(GENIE_ACS) private readonly genieacs: GenieAcsPort,
+    private readonly fibra: IxcFibra,
   ) {}
 
   async status(ator: Ator, contratoId: string) {
-    await this.exigirContratoDoAtor(ator, contratoId);
+    const ixcContractId = await this.exigirContratoDoAtor(ator, contratoId);
     // O disjuntor abre depois de 5 falhas. Sem este catch a tela do cliente levaria
     // um 500 genérico — o aparelho estar fora de alcance não é defeito nosso, é
     // informação.
@@ -50,8 +52,17 @@ export class AparelhoService {
       }
       throw erro;
     });
+    // Só vale perguntar o motivo a quem está fora do ar — e só o IXC sabe dele (a
+    // OLT distingue LOS de falta de energia; o ACS não).
+    const motivo =
+      s.online || ixcContractId === null ? null : await this.fibra.motivoForaDoAr(ixcContractId);
     return {
       online: s.online,
+      situacao: s.online
+        ? ('online' as const)
+        : motivo === 'sem_sinal' || motivo === 'sem_energia'
+          ? motivo
+          : ('offline' as const),
       modelo: s.modelo,
       ssid: s.ssid,
       sinalDbm: s.sinalDbm,
@@ -239,20 +250,22 @@ export class AparelhoService {
    * A RLS já filtra por contrato do cliente; esta checagem é a barreira da aplicação.
    * São duas para o mesmo erro, de propósito.
    */
-  private async exigirContratoDoAtor(ator: Ator, contratoId: string): Promise<void> {
-    await this.uow.executar(ator, (tx) => this.exigirContratoNaTransacao(tx, contratoId));
+  /** Devolve o id do contrato no IXC (`null` se nunca foi amarrado ao ERP). */
+  private async exigirContratoDoAtor(ator: Ator, contratoId: string): Promise<string | null> {
+    return this.uow.executar(ator, (tx) => this.exigirContratoNaTransacao(tx, contratoId));
   }
 
-  private async exigirContratoNaTransacao(tx: Tx, contratoId: string): Promise<void> {
+  private async exigirContratoNaTransacao(tx: Tx, contratoId: string): Promise<string | null> {
     const contrato = await tx.contract.findFirst({
       where: { id: contratoId, deletedAt: null },
-      select: { id: true, status: true },
+      select: { id: true, status: true, ixcContractId: true },
     });
     // Contrato de outro cliente devolve 404, não 403: 403 confirmaria que existe.
     if (!contrato) throw new NotFoundException({ mensagem: 'Contrato não encontrado.' });
     if (contrato.status === 'cancelado') {
       throw new ForbiddenException({ mensagem: 'Este contrato está cancelado.' });
     }
+    return contrato.ixcContractId === null ? null : String(contrato.ixcContractId);
   }
 
   private async exigirIntervalo(contratoId: string, acao: string, minutos: number): Promise<void> {

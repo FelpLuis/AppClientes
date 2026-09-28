@@ -130,6 +130,11 @@ class AutoatendimentoEstado extends ChangeNotifier {
       // defeito. A tela diz isso e oferece tentar de novo.
       aparelho = null;
       erroDoAparelho = e.mensagem;
+    } catch (_) {
+      // Resposta que não bate com o contrato (API de outra versão). Sem este
+      // catch a tela ficava em "verificando" para sempre.
+      aparelho = null;
+      erroDoAparelho = 'Não deu para consultar o aparelho agora.';
     }
     notifyListeners();
   }

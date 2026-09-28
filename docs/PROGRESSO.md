@@ -1386,3 +1386,51 @@ unitários, e2e novo `planos.e2e-spec.ts` **4 de 4** (console → vitrine, preç
 e depois no `audit_log`, tirar da vitrine/excluir, 400 e 403). **Não verificado no
 navegador:** a senha do admin no banco local não é mais a do seed, e o login não foi
 adivinhado.
+
+## Entrada: áudio gravava e não enviava (28/09/2026)
+
+**Causa.** Ao começar a gravar, o compositor trocava a barra inteira pela barra de
+gravação, e o botão do microfone saía da árvore no meio do gesto. O `GestureDetector`
+era descartado, o `onLongPressEnd` nunca chegava e `_soltar()` não rodava: gravava até
+os 10 min e não enviava nada.
+**Correção.** O botão do microfone (com chave) fica fixo à direita; só a parte da
+esquerda alterna entre campos de texto e barra de gravação. O botão fica vermelho ao
+arrastar para cancelar.
+Verificado: `flutter analyze` limpo e `audio_test.dart` 4 de 4. **Falta testar no
+aparelho** (segurar, soltar, conferir a bolha de voz no console).
+
+## Entrada: cabeçalho da home com a conexão e o plano (28/09/2026)
+
+O documento mascarado saiu do cabeçalho ("Bom dia, Fulano"). No lugar, a situação da
+conexão e o plano do contrato:
+
+- **Conexão online** (verde), **Sem sinal na fibra (LOS)** (vermelho), **Aparelho sem
+  energia** (âmbar) ou **Aparelho sem conexão** (vermelho, motivo desconhecido).
+- **Plano UpDown 300 Mega**, de `GET /contracts`.
+
+`GET /devices/:id/status` ganhou `situacao` (`online | sem_sinal | sem_energia |
+offline`). O ACS só sabe "falou comigo há pouco ou não": LOS e falta de energia derrubam
+a ONU igual para ele. Quem distingue é a OLT (fase `LOS`/`DyingGasp` na ZTE), e o motivo
+é lido do módulo fibra do IXC (`apps/api/src/integracoes/ixc.fibra.ts`), só quando a ONU
+está fora do ar, com tempo limite de 4 s e caindo para `offline` em qualquer falha.
+
+`TODO(negócio)`: **desligado até alguém confirmar no IXC** qual campo do cadastro de
+fibra traz o status da ONU e com quais valores. Preencher `IXC_FIBRA_CAMPO_STATUS` (e
+`IXC_FIBRA_TABELA`, padrão `radpop_radio_cliente_fibra`) no `.env` do servidor. Conferir
+com uma ONU tirada da tomada (esperado: sem energia) e outra com a fibra solta (LOS).
+Enquanto vazio, a home mostra só online / sem conexão.
+
+**Correção (mesmo dia):** o plano aparecia como "Plano UpDown" porque o `ixc:sincronizar`
+nunca preenchia plano no contrato. Migration 020 cria `contracts.ixc_plan_name`, a
+sincronização grava `cliente_contrato.contrato` (sem os `*` do fim, como o portal do NOC)
+e `GET /contracts` devolve esse nome. **No servidor:** `pnpm db:migrate` e depois
+`pnpm ixc:sincronizar --aplicar`. O status travava em "Verificando" quando o app falava
+com uma API sem `situacao`: o campo virou opcional (o app cai no `online`) e qualquer
+falha de leitura agora vira "Não deu para consultar a conexão agora".
+
+**Deploy (28/09/2026, 15:30):** o pacote das 14:54 saiu com `api.env` vazio (falha no
+passo do node do `empacotar.sh`) e o instalador gravou esse vazio em `/etc/updown/api.env`;
+os serviços seguiram de pé porque o instalador parou antes de reiniciar. Reposto o
+`api.env` do pacote das 13:33, instalador rodado de novo: migration 020 aplicada, `/health`
+ok. `ixc:sincronizar --aplicar`: 9.777 de 9.798 contratos com `ixc_plan_name`. Os dois
+scripts agora recusam `api.env` sem as chaves obrigatórias.

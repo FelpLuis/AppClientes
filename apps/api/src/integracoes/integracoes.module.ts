@@ -4,6 +4,7 @@ import { GenieAcsHttp } from './genieacs.http';
 import { GenieAcsRealNoTr069 } from './genieacs.real';
 import { IxcAcoes } from './ixc.acoes';
 import { IxcCobranca } from './ixc.cobranca';
+import { IxcFibra } from './ixc.fibra';
 import { IxcHttp } from './ixc.http';
 import { IxcRealNoErp } from './ixc.real';
 
@@ -25,12 +26,13 @@ export const CENTRAL = 'CentralPort';
     IxcHttp,
     IxcAcoes,
     IxcCobranca,
+    IxcFibra,
     IxcRealNoErp,
     CentralRealNoIxc,
     { provide: GENIE_ACS, useExisting: GenieAcsRealNoTr069 },
     { provide: IXC, useExisting: IxcRealNoErp },
     { provide: CENTRAL, useExisting: CentralRealNoIxc },
   ],
-  exports: [GENIE_ACS, IXC, CENTRAL],
+  exports: [GENIE_ACS, IXC, CENTRAL, IxcFibra],
 })
 export class IntegracoesModule {}

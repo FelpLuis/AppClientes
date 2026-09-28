@@ -141,8 +141,22 @@ export type LiberacaoConcedida = z.infer<typeof liberacaoConcedida>;
  * `simulado` não é detalhe de implementação: é o que decide o selo DEMO na tela. Um
  * diretor não pode confundir um roteador de mentira com o roteador da casa dele.
  */
+/**
+ * Por que o aparelho está (ou não) no ar, na linguagem do cliente.
+ *
+ * - `online`: falou com o ACS dentro da janela configurada.
+ * - `sem_sinal`: a OLT vê a fibra sem luz (LOS) — rompimento ou conector solto.
+ * - `sem_energia`: a ONU avisou a OLT que perdeu energia (dying gasp).
+ * - `offline`: fora do ar, sem motivo conhecido. É o que sobra quando o IXC não diz
+ *   nada; chutar LOS ou energia mandaria o cliente procurar o defeito errado.
+ */
+export const situacaoDaConexao = z.enum(['online', 'sem_sinal', 'sem_energia', 'offline']);
+export type SituacaoDaConexao = z.infer<typeof situacaoDaConexao>;
+
 export const statusDoAparelho = z.object({
   online: z.boolean(),
+  /** Opcional: APK novo falando com API antiga precisa continuar lendo `online`. */
+  situacao: situacaoDaConexao.optional(),
   modelo: z.string(),
   ssid: z.string().nullable(),
   sinalDbm: z.number().int().nullable(),

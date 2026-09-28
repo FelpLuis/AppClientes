@@ -23,6 +23,11 @@ log() { printf '\n==> %s\n' "$*"; }
 
 [[ $EUID -eq 0 ]] || { echo "rode como root"; exit 1; }
 for f in codigo.tgz api.env; do [[ -f "$AQUI/$f" ]] || { echo "falta $AQUI/$f"; exit 1; }; done
+# api.env vazio ou truncado derruba a produção: o install abaixo grava por cima do
+# que está funcionando. Aconteceu em 28/09/2026 com um empacotamento que falhou.
+for k in DATABASE_URL DATABASE_URL_APP JWT_SECRET FIELD_ENCRYPTION_KEY DOC_HASH_PEPPER; do
+  grep -q "^$k=." "$AQUI/api.env" || { echo "api.env sem $k — pacote incompleto, nada foi alterado"; exit 1; }
+done
 
 log "usuário, pastas e ambiente"
 id -u updown >/dev/null 2>&1 || useradd --system --home /opt/updown --shell /usr/sbin/nologin updown

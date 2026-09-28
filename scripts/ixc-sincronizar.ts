@@ -38,6 +38,16 @@ const digitos = (v: unknown): string => texto(v).replace(/\D/g, '');
  * cancelado. Sem esta normalizacao, a base inteira entrava como cancelada e o
  * `new Date()` de uma data zerada quebrava a gravacao.
  */
+/**
+ * O plano como o cliente contratou, de `cliente_contrato.contrato`. Os asteriscos do
+ * fim são marcação interna do IXC (o portal do NOC tira do mesmo jeito) e não fazem
+ * parte do nome.
+ */
+function nomeDoPlanoNoIxc(contrato: ContratoIxc): string | null {
+  const nome = texto(contrato.contrato).replace(/\*+$/, '').trim();
+  return nome ? nome.slice(0, 200) : null;
+}
+
 function data(v: unknown): Date | null {
   const s = texto(v);
   if (!s || s.startsWith('0000-00-00')) return null;
@@ -72,6 +82,8 @@ interface ContratoIxc {
   data_ativacao?: string;
   data_cancelamento?: string;
   id_produto?: string;
+  /** Nome do plano como cadastrado no contrato. */
+  contrato?: string;
   valor?: string;
   endereco?: string;
   numero?: string;
@@ -241,6 +253,7 @@ async function main(): Promise<void> {
         const endContrato = endereco(contrato) || end;
         const idContrato = texto(contrato.id);
         if (!idContrato) continue;
+        const nomeDoPlano = nomeDoPlanoNoIxc(contrato);
 
         await db.contract.upsert({
           where: { ixcContractId: BigInt(idContrato) },
@@ -249,12 +262,14 @@ async function main(): Promise<void> {
             ixcContractId: BigInt(idContrato),
             status,
             isDelinquent: inadimplente,
+            ixcPlanName: nomeDoPlano,
             addressEnc: endContrato ? paraBytes(encryptField(endContrato)) : null,
             activatedAt: data(contrato.data_ativacao),
           },
           update: {
             status,
             isDelinquent: inadimplente,
+            ixcPlanName: nomeDoPlano,
             addressEnc: endContrato ? paraBytes(encryptField(endContrato)) : null,
             syncedAt: new Date(),
           },

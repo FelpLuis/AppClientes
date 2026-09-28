@@ -38,6 +38,7 @@ void prepararLeituras(
   ]);
   rede.responder('GET /devices/$contratoId/status', {
     'online': true,
+    'situacao': 'online',
     'modelo': 'Huawei EG8145V5',
     'ssid': 'UpDown-6666',
     'sinalDbm': -58,

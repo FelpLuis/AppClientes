@@ -6,6 +6,7 @@ import 'package:updown_assinante/dados/api.dart';
 import 'package:updown_assinante/dados/armazenamento.dart';
 import 'package:updown_assinante/dados/fila_local.dart';
 import 'package:updown_assinante/dados/ws.dart';
+import 'package:updown_assinante/estado/autoatendimento_estado.dart';
 import 'package:updown_assinante/estado/chamados_estado.dart';
 import 'package:updown_assinante/estado/conexao_estado.dart';
 import 'package:updown_assinante/estado/velocidade_estado.dart';
@@ -21,6 +22,8 @@ Future<ApiDeMentira> montarHome(
   WidgetTester tester, {
   bool empresa = false,
   List<Object>? campanhas,
+  String? situacao = 'online',
+  bool online = true,
 }) async {
   // Alta o bastante para a home inteira ser construída: numa lista, o que está fora
   // da tela não existe para o `find`.
@@ -41,6 +44,15 @@ Future<ApiDeMentira> montarHome(
   rede.responder('GET /tickets', <Object>[]);
   if (campanhas != null) rede.responder('GET /content/campaigns', campanhas);
   rede.responder('GET /contracts', [contratoDeTeste()]);
+  rede.responder('GET /devices/$contratoDeTesteId/status', {
+    'online': situacao == null ? online : situacao == 'online',
+    'situacao': ?situacao,
+    'modelo': 'ZTE F670L',
+    'ssid': 'UpDown-6666',
+    'sinalDbm': null,
+    'ultimaVezVistoEm': DateTime(2026, 9, 21, 9, 40).toIso8601String(),
+    'simulado': false,
+  });
   rede.responder('GET /raffles/current', {
     'id': '55555555-5555-4555-8555-555555555555',
     'titulo': 'Sorteio de setembro',
@@ -61,6 +73,7 @@ Future<ApiDeMentira> montarHome(
         ChangeNotifierProvider(create: (_) => ChamadosEstado(api: api, canal: canal)),
         ChangeNotifierProvider(create: (_) => VelocidadeEstado()),
         ChangeNotifierProvider<ConexaoEstado>(create: (_) => conexaoDeTeste(api)),
+        ChangeNotifierProvider(create: (_) => AutoatendimentoEstado(api: api)),
       ],
       child: MaterialApp(
         theme: nocTema(escuro: false),
@@ -89,10 +102,33 @@ void main() {
     expect(find.byType(SeloEmpresarial), findsNothing);
   });
 
-  testWidgets('o documento nunca aparece inteiro na home', (tester) async {
+  testWidgets('o cabeçalho mostra a conexão e o plano, e não o documento', (tester) async {
     await montarHome(tester);
-    expect(find.textContaining('***.995.778-**'), findsOneWidget);
+    expect(find.text('Conexão online'), findsOneWidget);
+    expect(find.text('Plano UpDown 300 Mega'), findsOneWidget);
+    expect(find.textContaining('***.995.778-**'), findsNothing);
     expect(find.textContaining('92999577893'), findsNothing);
+  });
+
+  testWidgets('API sem o campo situacao não trava em "verificando"', (tester) async {
+    await montarHome(tester, situacao: null, online: true);
+    expect(find.text('Conexão online'), findsOneWidget);
+    expect(find.text('Verificando sua conexão...'), findsNothing);
+  });
+
+  testWidgets('diz LOS quando a fibra está sem sinal', (tester) async {
+    await montarHome(tester, situacao: 'sem_sinal');
+    expect(find.text('Sem sinal na fibra (LOS)'), findsOneWidget);
+  });
+
+  testWidgets('diz sem energia quando a ONU avisou que apagou', (tester) async {
+    await montarHome(tester, situacao: 'sem_energia');
+    expect(find.text('Aparelho sem energia'), findsOneWidget);
+  });
+
+  testWidgets('fora do ar sem motivo conhecido não chuta LOS nem energia', (tester) async {
+    await montarHome(tester, situacao: 'offline');
+    expect(find.text('Aparelho sem conexão'), findsOneWidget);
   });
 
   testWidgets('o cartão do sorteio mostra os bilhetes do banco', (tester) async {

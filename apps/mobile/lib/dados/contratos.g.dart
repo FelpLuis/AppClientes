@@ -562,6 +562,25 @@ enum StatusDaAcao {
   String paraJson() => valor;
 }
 
+enum StatusDoAparelhoSituacao {
+  online('online'),
+  semSinal('sem_sinal'),
+  semEnergia('sem_energia'),
+  offline('offline');
+
+  const StatusDoAparelhoSituacao(this.valor);
+  final String valor;
+
+  static StatusDoAparelhoSituacao deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
 enum StatusSaude {
   ok('ok'),
   degradado('degradado');
@@ -5102,6 +5121,7 @@ class SorteioNoConsole {
 class StatusDoAparelho {
   const StatusDoAparelho({
     required this.online,
+    this.situacao,
     required this.modelo,
     this.ssid,
     this.sinalDbm,
@@ -5110,6 +5130,7 @@ class StatusDoAparelho {
   });
 
   final bool online;
+  final StatusDoAparelhoSituacao? situacao;
   final String modelo;
   final String? ssid;
   final int? sinalDbm;
@@ -5118,6 +5139,7 @@ class StatusDoAparelho {
 
   factory StatusDoAparelho.deJson(Map<String, dynamic> json) => StatusDoAparelho(
         online: json['online'] as bool,
+        situacao: json['situacao'] == null ? null : StatusDoAparelhoSituacao.deJson(json['situacao'] as String),
         modelo: json['modelo'] as String,
         ssid: json['ssid'] == null ? null : json['ssid'] as String,
         sinalDbm: json['sinalDbm'] == null ? null : (json['sinalDbm'] as num).toInt(),
@@ -5127,6 +5149,7 @@ class StatusDoAparelho {
 
   Map<String, dynamic> paraJson() => <String, dynamic>{
         'online': online,
+        'situacao': situacao == null ? null : situacao!.paraJson(),
         'modelo': modelo,
         'ssid': ssid == null ? null : ssid!,
         'sinalDbm': sinalDbm == null ? null : sinalDbm!,
@@ -5136,6 +5159,7 @@ class StatusDoAparelho {
 
   StatusDoAparelho copiarCom({
     bool? online,
+    StatusDoAparelhoSituacao? situacao,
     String? modelo,
     String? ssid,
     int? sinalDbm,
@@ -5144,6 +5168,7 @@ class StatusDoAparelho {
   }) =>
       StatusDoAparelho(
         online: online ?? this.online,
+        situacao: situacao ?? this.situacao,
         modelo: modelo ?? this.modelo,
         ssid: ssid ?? this.ssid,
         sinalDbm: sinalDbm ?? this.sinalDbm,

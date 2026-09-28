@@ -16,6 +16,12 @@ export interface StatusDoAparelho {
   ssid: string | null;
 }
 
+/**
+ * O motivo de a ONU estar fora do ar, como a OLT viu. Quem sabe disso é a OLT, não
+ * o ACS: sem luz na fibra ou sem energia, a ONU simplesmente para de falar com ele.
+ */
+export type MotivoForaDoAr = 'sem_sinal' | 'sem_energia' | 'desconhecido';
+
 export interface ResultadoDeTarefa {
   tarefaId: string;
   aceita: boolean;

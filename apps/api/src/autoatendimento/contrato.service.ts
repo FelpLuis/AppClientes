@@ -29,7 +29,9 @@ export class ContratoService {
 
       return contratos.map((c) => ({
         id: c.id,
-        plano: c.plan?.name ?? 'Plano UpDown',
+        // O nome do contrato no IXC é o que o cliente reconhece; o da vitrine só
+        // serve para contrato sem esse espelho (base antiga, seed).
+        plano: c.ixcPlanName || c.plan?.name || 'Plano UpDown',
         velocidadeDownMbps: c.plan?.speedDownMbps ?? 0,
         velocidadeUpMbps: c.plan?.speedUpMbps ?? 0,
         status: c.status as ContratoDoCliente['status'],

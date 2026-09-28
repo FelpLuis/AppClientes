@@ -68,6 +68,10 @@ for (const [k, v] of Object.entries(troca)) if (!vistos.has(k)) saida.push(`${k}
 if (!vistos.has('CORS_ORIGENS')) saida.push('CORS_ORIGENS=' + ORIGEM_DO_PAINEL);
 process.stdout.write(saida.join('\n') + '\n');
 EOF
+# Sem isto, falha do node acima deixava um api.env vazio pronto para ser enviado.
+for k in DATABASE_URL DATABASE_URL_APP JWT_SECRET FIELD_ENCRYPTION_KEY DOC_HASH_PEPPER; do
+  grep -q "^$k=." "$SAIDA/api.env" || { rm -f "$SAIDA/api.env"; echo "api.env saiu sem $k — confira o .env"; exit 1; }
+done
 
 if [[ "$COM_DADOS" == "--com-dados" ]]; then
   echo "==> banco (pg_dump da base updown: esquema, dados, RLS; os papéis o instalador cria)"

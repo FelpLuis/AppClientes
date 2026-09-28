@@ -119,10 +119,21 @@ export const esquemaConfig = z.object({
   VIDEO_TOKEN_TTL_SEGUNDOS: z.coerce.number().int().positive().default(300),
 
   // Avaliacao no Google, so depois de atendimento resolvido com CSAT positivo (§11).
+  // Tem de ser o link gerado pelo Perfil da Empresa ("Pedir avaliacoes"), no formato
+  // https://g.page/r/<codigo>/review, ou
+  // https://search.google.com/local/writereview?placeid=<place_id>. Um codigo
+  // inventado cai na pesquisa do Google em vez da tela de avaliacao. Vazio = o
+  // convite nao aparece no app.
   URL_AVALIACAO_GOOGLE: z
     .string()
-    .url()
-    .default('https://g.page/r/updown-internet/review'),
+    .default('')
+    .refine(
+      (v) =>
+        v === '' ||
+        /^https:\/\/g\.page\/r\/[A-Za-z0-9_-]+\/review\/?$/.test(v) ||
+        /^https:\/\/search\.google\.com\/local\/writereview\?placeid=[A-Za-z0-9_-]+$/.test(v),
+      'URL_AVALIACAO_GOOGLE precisa ser o link de avaliacao do Perfil da Empresa no Google',
+    ),
   URL_SITE: z.string().url().default('https://www.updowntelecom.com.br'),
 
   // --- Integracoes (§3.3) ---
@@ -185,6 +196,12 @@ export const esquemaConfig = z.object({
   GENIEACS_CAMINHO_SINAL: z.string().default(''),
   // Para base que guarda decimos (10) ou centesimos (100) de dBm.
   GENIEACS_SINAL_DIVISOR: z.coerce.number().positive().default(1),
+
+  // Motivo de a ONU estar fora do ar (LOS ou falta de energia), do modulo fibra do
+  // IXC. Campo vazio desliga: a home diz so "sem conexao". Veja `ixc.fibra.ts`.
+  // TODO(negocio): confirmar tabela, campo e valores no IXC.
+  IXC_FIBRA_TABELA: z.string().default('radpop_radio_cliente_fibra'),
+  IXC_FIBRA_CAMPO_STATUS: z.string().default(''),
 
   // --- Regras da liberacao de 48 h (§4.3) ---
   // TODO(negocio): numeros sugeridos, pendentes de confirmacao do Financeiro.

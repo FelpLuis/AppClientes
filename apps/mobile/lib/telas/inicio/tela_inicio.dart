@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
+import '../../estado/autoatendimento_estado.dart';
 import '../../estado/chamados_estado.dart';
 import '../../estado/conexao_estado.dart';
 import '../../estado/velocidade_estado.dart';
@@ -43,6 +44,8 @@ class _TelaInicioState extends State<TelaInicio> {
       context.read<ChamadosEstado>().carregar();
       context.read<VelocidadeEstado>().carregar();
       context.read<ConexaoEstado>().iniciar();
+      // Contrato (plano) e estado do aparelho, para o cabeçalho.
+      context.read<AutoatendimentoEstado>().carregar();
     });
   }
 
@@ -55,7 +58,11 @@ class _TelaInicioState extends State<TelaInicio> {
 
     return RefreshIndicator(
       onRefresh: () async {
-        await Future.wait([chamados.carregar(), context.read<ConexaoEstado>().atualizar()]);
+        await Future.wait([
+          chamados.carregar(),
+          context.read<ConexaoEstado>().atualizar(),
+          context.read<AutoatendimentoEstado>().carregar(),
+        ]);
       },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -113,7 +120,8 @@ class _Cabecalho extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
+    final autoatendimento = context.watch<AutoatendimentoEstado>();
+    final contrato = autoatendimento.contrato;
     final hora = DateTime.now().hour;
     final saudacao = hora < 12
         ? 'Bom dia'
@@ -150,36 +158,82 @@ class _Cabecalho extends StatelessWidget {
               if (sessao.ehEmpresa) const SeloEmpresarial(),
             ],
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 10,
-            runSpacing: 6,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: NocTokens.sucesso,
-                      shape: BoxShape.circle,
-                    ),
+          const SizedBox(height: 8),
+          _SituacaoDaConexao(estado: autoatendimento),
+          if (contrato != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Icons.speed_rounded, size: 15, color: Colors.white.withValues(alpha: 0.75)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Plano ${contrato.plano}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Contrato ativo',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13),
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A situação da conexão no cabeçalho, no lugar do documento: é a primeira coisa que
+/// quem abre o app de um provedor quer saber.
+///
+/// LOS e "sem energia" só aparecem quando o IXC diz o motivo (a OLT distingue; o ACS
+/// não). Sem isso, fica "sem conexão" — melhor que mandar o cliente para a tomada
+/// quando o problema é a fibra.
+class _SituacaoDaConexao extends StatelessWidget {
+  const _SituacaoDaConexao({required this.estado});
+
+  final AutoatendimentoEstado estado;
+
+  @override
+  Widget build(BuildContext context) {
+    final aparelho = estado.aparelho;
+    // API sem `situacao` (versão anterior) ainda diz se está no ar.
+    final situacao = aparelho == null
+        ? null
+        : aparelho.situacao ??
+            (aparelho.online
+                ? StatusDoAparelhoSituacao.online
+                : StatusDoAparelhoSituacao.offline);
+    final (Color cor, String texto) = switch (situacao) {
+      StatusDoAparelhoSituacao.online => (NocTokens.sucesso, 'Conexão online'),
+      StatusDoAparelhoSituacao.semSinal => (NocTokens.danger500, 'Sem sinal na fibra (LOS)'),
+      StatusDoAparelhoSituacao.semEnergia => (const Color(0xFFF59E0B), 'Aparelho sem energia'),
+      StatusDoAparelhoSituacao.offline => (NocTokens.danger500, 'Aparelho sem conexão'),
+      null when estado.erroDoAparelho != null || estado.erro != null =>
+        (Colors.white54, 'Não deu para consultar a conexão agora'),
+      null => (Colors.white54, 'Verificando sua conexão...'),
+    };
+
+    return Semantics(
+      label: 'Situação da conexão: $texto',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(color: cor, shape: BoxShape.circle),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Documento ${sessao.sessao?.cliente.documentoMascarado ?? ''}',
-            style: TextStyle(color: cores.onPrimary.withValues(alpha: 0.7), fontSize: 12),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              texto,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.95),
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),

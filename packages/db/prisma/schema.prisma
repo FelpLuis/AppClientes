@@ -77,6 +77,7 @@ model Contract {
   customerId    String    @map("customer_id") @db.Uuid
   ixcContractId BigInt?   @unique @map("ixc_contract_id")
   planId        String?   @map("plan_id") @db.Uuid
+  ixcPlanName   String?   @map("ixc_plan_name")
   status        String    @default("ativo")
   isDelinquent  Boolean   @default(false) @map("is_delinquent")
   daysOverdue   Int       @default(0) @map("days_overdue")
