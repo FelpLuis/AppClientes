@@ -1434,3 +1434,12 @@ os serviços seguiram de pé porque o instalador parou antes de reiniciar. Repos
 `api.env` do pacote das 13:33, instalador rodado de novo: migration 020 aplicada, `/health`
 ok. `ixc:sincronizar --aplicar`: 9.777 de 9.798 contratos com `ixc_plan_name`. Os dois
 scripts agora recusam `api.env` sem as chaves obrigatórias.
+
+## Entrada: favicon da marca (28/09/2026)
+
+Favicon novo, redesenhado do símbolo da UpDown (o "u/n" ciano com as quatro setas roxas),
+em forma cheia para continuar legível a 16 px. Console: `apps/admin/public/favicon.svg` e
+`favicon.ico` no `metadata.icons` (antes, um recorte torto de `marca/updown-symbol.png`).
+App web: `web/favicon.png` refeito e `favicon.svg`. Swagger (`/docs`): o mesmo SVG
+embutido em `main.ts` como data URI, porque a API não serve estático. O mesmo arquivo foi
+aplicado no NOC (Topologia), `chat`, `chatbot`, IANOC e no ACS (GenieACS e noc-portal).

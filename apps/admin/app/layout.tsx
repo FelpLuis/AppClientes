@@ -7,7 +7,12 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' });
 export const metadata: Metadata = {
   title: 'Console UpDown',
   description: 'Fila priorizada, campanhas do app, clube, sorteios e auditoria.',
-  icons: { icon: '/marca/updown-symbol.png' },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+  },
 };
 
 /**

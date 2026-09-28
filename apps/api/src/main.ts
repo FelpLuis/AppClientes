@@ -8,6 +8,10 @@ import { AppModule } from './app.module';
 import { carregarConfig } from './config/config';
 import { completarOpenApi } from './openapi';
 
+/** Símbolo da UpDown embutido: a API não serve arquivos estáticos. Fonte: apps/admin/public/favicon.svg. */
+const FAVICON_SWAGGER =
+  'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjU5MCAyOTAgODMwIDgzMCI+CiAgPHRpdGxlPlVwRG93biBJbnRlcm5ldDwvdGl0bGU+CiAgPGcgZmlsbD0iIzBEQkJFRiI+CiAgICA8cGF0aCBkPSJNNjEyIDY4Mkw2ODAgNzI3TDc0OCA2ODJWODAwQzc0OCA4OTIgODE0IDk2NyA4OTggOTY3Qzk3OCA5NjcgMTA0NCA5MDYgMTA0NCA4MzBWNzI3TDExMTMgNjc1TDExODMgNzI3VjgyMEMxMTgzIDk3MiAxMDU1IDEwOTcgODk4IDEwOTdDNzQwIDEwOTcgNjEyIDk2OCA2MTIgODEwWiIvPgogICAgPHBhdGggZD0iTTEzOTggNzMwTDEzMjkgNjg1TDEyNjEgNzMwVjYwMEMxMjYxIDUxNSAxMTk4IDQ0NSAxMTEzIDQ0NUMxMDMyIDQ0NSA5NjYgNTA4IDk2NiA1ODVWNjg1TDg5NyA3MzdMODI3IDY4NVY1ODVDODI3IDQzNiA5NTYgMzE1IDExMTMgMzE1QzEyNzAgMzE1IDEzOTggNDQzIDEzOTggNjAwWiIvPgogIDwvZz4KICA8ZyBmaWxsPSIjOUIwMEZGIj4KICAgIDxwYXRoIGQ9Ik02MTAgNTAwTDY4MCA1NTBMNzUwIDUwMFY2MjBMNjgwIDY3M0w2MTAgNjIwWiIvPgogICAgPHBhdGggZD0iTTgyNyA3MzhMODk3IDc4OEw5NjcgNzM4Vjg1OEw4OTcgOTEwTDgyNyA4NThaIi8+CiAgICA8cGF0aCBkPSJNMTA0MiA1NTNMMTExMiA1MDBMMTE4MiA1NTNWNjcyTDExMTIgNjIzTDEwNDIgNjcyWiIvPgogICAgPHBhdGggZD0iTTEyNTkgNzkwTDEzMjkgNzM4TDEzOTkgNzkwVjkxMEwxMzI5IDg2MEwxMjU5IDkxMFoiLz4KICA8L2c+Cjwvc3ZnPgo=';
+
 async function iniciar(): Promise<void> {
   // Antes de tudo: se falta env, a API nao sobe. Falhar na partida e melhor do
   // que subir pela metade e quebrar no primeiro cliente.
@@ -48,6 +52,7 @@ async function iniciar(): Promise<void> {
     const documento = completarOpenApi(SwaggerModule.createDocument(app, doc));
     SwaggerModule.setup('docs', app, documento, {
       customSiteTitle: 'API do App do Assinante',
+      customfavIcon: FAVICON_SWAGGER,
     });
   }
 
