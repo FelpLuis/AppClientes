@@ -5,6 +5,7 @@ import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
 import '../../dados/erros.dart';
 import '../comum/widgets.dart';
+import 'tela_video.dart';
 import 'tela_artigo.dart';
 
 /// Vídeos e manual (§11).
@@ -179,10 +180,24 @@ class _CartaoDeVideo extends StatelessWidget {
                 height: 90,
                 width: double.infinity,
                 color: cores.primaryContainer,
-                child: Icon(
-                  video.liberado ? Icons.play_circle_fill : Icons.lock_outline,
-                  size: 40,
-                  color: cores.onPrimaryContainer,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Capa enviada pelo painel. Sem ela (ou se não carregar), fica o fundo.
+                    if (video.capaUrl != null)
+                      Image.network(
+                        video.capaUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    Center(
+                      child: Icon(
+                        video.liberado ? Icons.play_circle_fill : Icons.lock_outline,
+                        size: 40,
+                        color: video.capaUrl != null ? Colors.white : cores.onPrimaryContainer,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Padding(
@@ -224,35 +239,9 @@ class _CartaoDeVideo extends StatelessWidget {
     try {
       final acesso = await api.acessoAoVideo(video.id);
       if (!context.mounted) return;
-      // TODO(sessão 6): o player de HLS entra aqui. Hoje a tela mostra que o acesso
-      // foi concedido, com a marca d'água e o prazo — o que é demonstrável e honesto.
-      // Fingir um player que toca um arquivo que ainda não existe seria mock sem selo.
-      showDialog<void>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: Text(video.titulo),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Acesso liberado para este aparelho.'),
-              const SizedBox(height: 12),
-              Text('Marca d\'água: ${acesso.marcaDagua}'),
-              Text('O link vale ${acesso.expiraEmSegundos ~/ 60} minutos.'),
-              const SizedBox(height: 12),
-              const Text(
-                'O player entra na próxima sessão. O vídeo é privado: o link identifica '
-                'esta instalação do app e expira em minutos.',
-                style: TextStyle(fontSize: 12),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Entendi'),
-            ),
-          ],
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TelaDoVideo(titulo: video.titulo, acesso: acesso),
         ),
       );
     } on ErroDaApi catch (e) {

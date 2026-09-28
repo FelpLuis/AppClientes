@@ -41,6 +41,23 @@ export const verificarOtp = z.object({
 });
 export type VerificarOtp = z.infer<typeof verificarOtp>;
 
+/**
+ * Entrada pela Central do Assinante (§4.5).
+ *
+ * O assinante usa o MESMO login e a MESMA senha da Central do IXC — no IXC o login
+ * e o documento so com digitos, entao e o documento que chega aqui. A senha nao vai
+ * para log nem para auditoria em hipotese nenhuma: so o resultado da conferencia.
+ */
+export const entrarComSenha = z.object({
+  documento,
+  senha: z.string().min(1, 'Informe a senha da Central do Assinante.').max(200),
+  aparelho: impressaoDoAparelho,
+  plataforma,
+  versaoApp: z.string().min(1).max(20),
+  tokenPush: z.string().max(500).optional(),
+});
+export type EntrarComSenha = z.infer<typeof entrarComSenha>;
+
 export const renovarSessao = z.object({
   refreshToken: z.string().min(20),
 });
@@ -60,6 +77,47 @@ export const sessao = z.object({
   appInstallId: z.string().uuid(),
 });
 export type Sessao = z.infer<typeof sessao>;
+
+/**
+ * Senhas óbvias que a troca recusa. Não é lista exaustiva — é o que aparece primeiro
+ * em qualquer vazamento, e o que o assinante digita quando a tela só pede "8 caracteres".
+ */
+const SENHAS_OBVIAS = /^(12345678|123456789|1234567890|87654321|senha|password|qwerty|abcd1234|updown)/i;
+
+/**
+ * Troca da senha de acesso ao app — que é a senha da Central do Assinante no IXC
+ * (uma senha só para os dois). A senha atual é exigida mesmo com sessão aberta:
+ * aparelho desbloqueado na mão de outra pessoa não pode trocar a senha do dono.
+ *
+ * TODO(negócio): política de senha. Sugestão aplicada: 8 a 32 caracteres, sem
+ * espaço, com letra e número, fora da lista de óbvias.
+ */
+export const trocarSenhaDoApp = z
+  .object({
+    senhaAtual: z.string().min(1, 'Informe a senha atual.').max(200),
+    senhaNova: z
+      .string()
+      .min(8, 'A senha nova precisa de pelo menos 8 caracteres.')
+      .max(32, 'A senha nova tem no máximo 32 caracteres.')
+      .refine((v) => !/\s/.test(v), 'A senha nova não pode ter espaços.')
+      .refine((v) => /\p{L}/u.test(v) && /\d/.test(v), 'Use letras e números na senha nova.')
+      .refine(
+        (v) => !SENHAS_OBVIAS.test(v) && !/^(.)\1+$/.test(v),
+        'Escolha uma senha menos óbvia — esta é fácil de adivinhar.',
+      ),
+  })
+  .refine((d) => d.senhaNova !== d.senhaAtual, {
+    message: 'A senha nova precisa ser diferente da atual.',
+    path: ['senhaNova'],
+  });
+export type TrocarSenhaDoApp = z.infer<typeof trocarSenhaDoApp>;
+
+export const senhaDoAppTrocada = z.object({
+  trocadaEm: z.string().datetime(),
+  /** Sessões de outros aparelhos encerradas junto com a troca. A deste continua. */
+  outrasSessoesEncerradas: z.number().int().nonnegative(),
+});
+export type SenhaDoAppTrocada = z.infer<typeof senhaDoAppTrocada>;
 
 /** Conteudo do JWT de acesso. `sub` e o cliente; `sid` e a sessao que o emitiu. */
 export const conteudoToken = z.object({

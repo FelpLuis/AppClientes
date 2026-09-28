@@ -11,4 +11,8 @@ export * from './indicacao';
 export * from './conteudo';
 export * from './atendente';
 export * from './autoatendimento';
+export * from './financeiro';
+export * from './velocidade';
+export * from './administracao';
 export * from './registro';
+export * from './permissoes';

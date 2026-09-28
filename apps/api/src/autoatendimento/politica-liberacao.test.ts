@@ -11,11 +11,20 @@ const base: SituacaoDoContrato = {
   ativaAte: null,
   vencidaSemPagamento: false,
   contratoCancelado: false,
+  bloqueado: true,
 };
 
 describe('liberação de 48 h', () => {
   it('cliente sem histórico pode pedir', () => {
     expect(avaliarLiberacao(base, limites)).toEqual({ pode: true, restantesNoAno: 3 });
+  });
+
+  it('contrato que não está bloqueado não recebe desbloqueio', () => {
+    // O IXC desbloqueia contrato ativo sem reclamar e gasta o desbloqueio de
+    // confiança do cliente. Quem segura é esta regra.
+    const r = avaliarLiberacao({ ...base, bloqueado: false }, limites);
+    expect(r.pode).toBe(false);
+    expect(r).toMatchObject({ motivo: expect.stringContaining('não está bloqueado') });
   });
 
   it('mostra quantas restam no ano', () => {

@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../dados/contratos.g.dart';
 import '../../estado/conversa_estado.dart';
@@ -259,52 +264,199 @@ class _Anexo extends StatelessWidget {
       );
     }
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.attach_file_rounded, size: 16, color: cores.onSurfaceVariant),
-        const SizedBox(width: 6),
-        Text('Anexo', style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant)),
-      ],
+    return _Arquivo(midia: midia);
+  }
+}
+
+/// PDF e vídeo (o atendente manda boleto, manual, vídeo de como ligar o cabo).
+/// Abrem no aplicativo do sistema — nunca em WebView (§11).
+class _Arquivo extends StatelessWidget {
+  const _Arquivo({required this.midia});
+
+  final MidiaDaMensagem midia;
+
+  Future<void> _abrir(BuildContext context) async {
+    final url = midia.url;
+    final aberto = url != null &&
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)
+            .catchError((_) => false);
+    if (aberto || !context.mounted) return;
+    // A URL assinada vale 60 s: passado isso, recarregar a conversa traz uma nova.
+    unawaited(context.read<ConversaEstado>().carregar());
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Não deu para abrir agora. Toque de novo em instantes.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final pdf = midia.mime == 'application/pdf';
+    final video = midia.mime.startsWith('video/');
+    return Material(
+      color: cores.surfaceContainerHighest.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _abrir(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                pdf
+                    ? Icons.picture_as_pdf_rounded
+                    : video
+                        ? Icons.play_circle_outline_rounded
+                        : Icons.attach_file_rounded,
+                color: cores.primary,
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    pdf ? 'Documento PDF' : video ? 'Vídeo' : 'Arquivo',
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  Text(
+                    '${Formatos.tamanho(midia.tamanhoBytes)} · toque para abrir',
+                    style: TextStyle(fontSize: 11, color: cores.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// Áudio com play e duração. A transcrição (§13.5) chega na sessão 6, junto com a IA.
-class _Audio extends StatelessWidget {
+/// Mensagem de voz que toca de verdade. A versão anterior só desenhava o botão.
+///
+/// O arquivo só é baixado no primeiro toque (§13.5: em 4G nada pesado desce sozinho).
+/// A URL assinada vale 60 s; se venceu, a conversa é recarregada e o próximo toque
+/// já usa a nova.
+class _Audio extends StatefulWidget {
   const _Audio({required this.url});
 
   final String? url;
 
   @override
+  State<_Audio> createState() => _AudioState();
+}
+
+class _AudioState extends State<_Audio> {
+  AudioPlayer? _player;
+  String? _carregada;
+  bool _falhou = false;
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _alternar() async {
+    final url = widget.url;
+    if (url == null) return;
+    final player = _player ??= AudioPlayer();
+    setState(() => _falhou = false);
+    try {
+      if (player.playing) {
+        await player.pause();
+        return;
+      }
+      if (_carregada != url) {
+        await player.setUrl(url);
+        _carregada = url;
+      }
+      if (player.processingState == ProcessingState.completed) {
+        await player.seek(Duration.zero);
+      }
+      unawaited(player.play());
+    } catch (_) {
+      _carregada = null;
+      if (!mounted) return;
+      setState(() => _falhou = true);
+      unawaited(context.read<ConversaEstado>().carregar());
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cores = Theme.of(context).colorScheme;
+    final player = _player;
+
     return Container(
-      constraints: const BoxConstraints(minWidth: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      width: 220,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
         color: cores.surfaceContainerHighest.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.play_circle_fill_rounded, size: 30, color: cores.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(height: 3, color: cores.outline),
-                const SizedBox(height: 6),
-                Text(
-                  'Mensagem de voz',
-                  style: TextStyle(fontSize: 11, color: cores.onSurfaceVariant),
+      child: StreamBuilder<PlayerState>(
+        stream: player?.playerStateStream,
+        builder: (context, estado) {
+          final tocando = estado.data?.playing ?? false;
+          final carregando = estado.data?.processingState == ProcessingState.loading ||
+              estado.data?.processingState == ProcessingState.buffering;
+          return Row(
+            children: [
+              IconButton(
+                onPressed: _alternar,
+                tooltip: tocando ? 'Pausar' : 'Ouvir mensagem de voz',
+                icon: carregando
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        tocando ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                        size: 32,
+                        color: cores.primary,
+                      ),
+              ),
+              Expanded(
+                child: StreamBuilder<Duration>(
+                  stream: player?.positionStream,
+                  builder: (context, posicao) {
+                    final total = player?.duration ?? Duration.zero;
+                    final agora = posicao.data ?? Duration.zero;
+                    final fracao = total.inMilliseconds == 0
+                        ? 0.0
+                        : (agora.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        LinearProgressIndicator(
+                          value: fracao,
+                          minHeight: 3,
+                          backgroundColor: cores.outline,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _falhou
+                              ? 'Não deu para tocar. Toque de novo.'
+                              : total == Duration.zero
+                                  ? 'Mensagem de voz'
+                                  : '${Formatos.duracao(agora.inSeconds)} / '
+                                      '${Formatos.duracao(total.inSeconds)}',
+                          style: TextStyle(fontSize: 11, color: cores.onSurfaceVariant),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }

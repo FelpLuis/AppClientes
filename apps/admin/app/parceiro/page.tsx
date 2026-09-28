@@ -262,7 +262,7 @@ function Baixa({ aoDarBaixa }: { aoDarBaixa: () => Promise<void> }) {
           className="mt-3 rounded p-3 text-sm font-semibold"
           style={
             resultado.ok
-              ? { background: '#e7f7ee', color: 'var(--sucesso)' }
+              ? { background: 'var(--sucesso-fundo)', color: 'var(--sucesso)' }
               : { background: 'var(--perigo-fundo)', color: 'var(--perigo)' }
           }
         >

@@ -19,23 +19,55 @@ export const pedirReboot = z.object({
 export type PedirReboot = z.infer<typeof pedirReboot>;
 
 /**
- * Trocar a senha do Wi-Fi.
+ * Nome de rede (SSID): 1 a 32 caracteres, sem espaço nas pontas — o aparelho aceita,
+ * mas o celular do cliente mostra a rede com o espaço e ninguém acha o erro.
+ */
+const ssid = z
+  .string()
+  .min(1, 'Informe o nome da rede.')
+  .max(32, 'O nome da rede tem no máximo 32 caracteres.')
+  .refine((v) => v === v.trim(), 'O nome da rede não pode começar nem terminar com espaço.')
+  // eslint-disable-next-line no-control-regex
+  .refine((v) => !/[\u0000-\u001f\u007f]/.test(v), 'O nome da rede tem um caractere inválido.');
+
+/**
+ * Trocar o Wi-Fi: senha, nome das redes, ou os dois.
+ *
+ * Tudo vai numa tarefa só no aparelho — trocar o nome num passo e a senha no outro
+ * poderia deixar o cliente com rede nova e senha velha, ou o contrário.
  *
  * A senha vai até o adaptador e **nunca** é persistida nem logada (invariante 2):
  * o que fica no banco é o hash do payload, que prova "houve troca", não "qual foi".
+ * O nome da rede não é segredo: ele aparece para qualquer vizinho.
+ *
+ * `novaSenha` sozinha continua valendo: é o que o APK anterior manda.
  */
 export const trocarSenhaDoWifi = z
   .object({
     novaSenha: z
       .string()
       .min(8, 'A senha do Wi-Fi precisa de pelo menos 8 caracteres.')
-      .max(63, 'A senha do Wi-Fi tem no máximo 63 caracteres.'),
+      .max(63, 'A senha do Wi-Fi tem no máximo 63 caracteres.')
+      .optional(),
+    /** Nome da rede de 2,4 GHz. */
+    novoSsid24: ssid.optional(),
+    /** Nome da rede de 5 GHz. */
+    novoSsid5: ssid.optional(),
     confirmado: z.literal(true, {
       errorMap: () => ({ message: 'Confirme que os aparelhos conectados vão cair.' }),
     }),
     chamadoId: z.string().uuid().optional(),
   })
   .superRefine((v, ctx) => {
+    if (v.novaSenha === undefined && v.novoSsid24 === undefined && v.novoSsid5 === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['novaSenha'],
+        message: 'Informe a senha nova ou o nome novo da rede.',
+      });
+      return;
+    }
+    if (v.novaSenha === undefined) return;
     // Força mínima conferida aqui e de novo no serviço: validação de cliente é
     // conveniência, nunca garantia.
     const fraca =
@@ -77,6 +109,13 @@ export const saldoDeLiberacao = z.object({
   motivo: z.string().nullable(),
   proximaLiberacaoEm: z.string().datetime().nullable(),
   ativaAte: z.string().datetime().nullable(),
+  /**
+   * O contrato está bloqueado agora? Com o IXC ligado, vem dele na hora — é o que
+   * decide se o botão de desbloqueio aparece.
+   */
+  bloqueado: z.boolean(),
+  /** Veio de adaptador falso: a tela marca com o selo DEMO. */
+  simulado: z.boolean(),
 });
 export type SaldoDeLiberacao = z.infer<typeof saldoDeLiberacao>;
 
@@ -111,6 +150,27 @@ export const statusDoAparelho = z.object({
   simulado: z.boolean(),
 });
 export type StatusDoAparelho = z.infer<typeof statusDoAparelho>;
+
+/**
+ * Uma rede Wi-Fi do aparelho, como ela está agora.
+ *
+ * A senha vem do aparelho na hora e **não é guardada** em lugar nenhum do nosso lado
+ * (invariante 2): passa pela API e chega ao app. Quem leu fica na auditoria.
+ */
+export const redeWifi = z.object({
+  /** "2,4 GHz" ou "5 GHz", pronto para a tela. */
+  faixa: z.string(),
+  ssid: z.string().nullable(),
+  /** `null` quando o aparelho não devolve a senha na leitura. */
+  senha: z.string().nullable(),
+});
+export type RedeWifi = z.infer<typeof redeWifi>;
+
+export const wifiAtual = z.object({
+  redes: z.array(redeWifi),
+  simulado: z.boolean(),
+});
+export type WifiAtual = z.infer<typeof wifiAtual>;
 
 /**
  * O contrato do assinante, do ponto de vista do app.

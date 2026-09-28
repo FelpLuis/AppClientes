@@ -19,6 +19,8 @@
     "db:studio": "pnpm --filter @updown/db exec prisma studio",
     "auditoria:verificar": "tsx scripts/verificar-auditoria.ts",
     "totp": "dotenv -e .env -- tsx scripts/codigo-totp.ts",
+    "ixc:explorar": "dotenv -e .env -- tsx scripts/ixc-explorar.ts",
+    "ixc:sincronizar": "dotenv -e .env -- tsx scripts/ixc-sincronizar.ts",
     "format": "prettier --write \"**/*.{ts,tsx,json,md,yml}\"",
     "test:e2e": "pnpm --filter @updown/api run test:e2e",
     "dev:ws": "bash scripts/ws-dev.sh",

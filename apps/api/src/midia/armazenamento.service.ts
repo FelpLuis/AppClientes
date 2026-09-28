@@ -39,6 +39,19 @@ export class ArmazenamentoService {
     return { url, expiraEmSegundos: SEGUNDOS_PARA_ENVIAR };
   }
 
+  /**
+   * Envio com validade escolhida. Os 5 minutos do chat servem para foto; um vídeo de
+   * 1 GB numa conexão doméstica leva mais que isso só para começar o PUT.
+   */
+  async urlParaEnviarPor(chave: string, segundos: number): Promise<string> {
+    return this.cliente.presignedPutObject(this.bucket, chave, segundos);
+  }
+
+  /** Leitura com validade escolhida: o player de vídeo pede pedaços durante o filme todo. */
+  async urlParaLerPor(chave: string, segundos: number): Promise<string> {
+    return this.cliente.presignedGetObject(this.bucket, chave, segundos);
+  }
+
   async urlParaLer(chave: string): Promise<string> {
     return this.cliente.presignedGetObject(this.bucket, chave, SEGUNDOS_PARA_LER);
   }

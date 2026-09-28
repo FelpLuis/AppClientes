@@ -11,6 +11,7 @@ import '../conteudo/cartao_links.dart';
 import '../conteudo/tela_planos.dart';
 import '../ferramentas/tela_autoatendimento.dart';
 import '../indicacao/tela_indicacao.dart';
+import '../perfil/tela_trocar_senha.dart';
 
 /// Perfil e privacidade.
 ///
@@ -184,6 +185,32 @@ class AbaPerfil extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            leading: CircleAvatar(
+              backgroundColor: cores.primaryContainer,
+              child: Icon(Icons.lock_reset_rounded, color: cores.onPrimaryContainer),
+            ),
+            title: const Text(
+              'Trocar senha',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              'A senha de entrada no app, a mesma da Central do Assinante.',
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: cores.onSurfaceVariant),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TelaTrocarSenha(api: context.read<Api>()),
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
 
         CartaoDeLinks(api: context.read<Api>()),
@@ -212,7 +239,7 @@ class AbaPerfil extends StatelessWidget {
               builder: (c) => AlertDialog(
                 title: const Text('Sair da conta?'),
                 content: const Text(
-                  'Você vai precisar do código por e-mail para entrar de novo.',
+                  'Para entrar de novo, use o seu CPF ou CNPJ e a sua senha.',
                 ),
                 actions: [
                   TextButton(

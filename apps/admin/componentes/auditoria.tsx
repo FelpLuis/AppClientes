@@ -17,13 +17,13 @@ export function LinhaDoTempo({ dados }: { dados: LinhaDoTempoDeAuditoria }) {
       <div
         className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-4"
         style={{
-          background: dados.cadeiaIntegra ? '#e7f7ee' : 'var(--perigo-fundo)',
-          borderColor: dados.cadeiaIntegra ? '#9fdcbc' : '#f3b8c2',
+          background: dados.cadeiaIntegra ? 'var(--sucesso-fundo)' : 'var(--perigo-fundo)',
+          borderColor: dados.cadeiaIntegra ? 'var(--ok-line)' : 'var(--danger-line)',
         }}
       >
         <span
           className="flex h-9 w-9 items-center justify-center rounded-full text-lg text-white"
-          style={{ background: dados.cadeiaIntegra ? 'var(--sucesso)' : 'var(--perigo)' }}
+          style={{ background: dados.cadeiaIntegra ? 'var(--ok-500)' : 'var(--danger-500)' }}
           aria-hidden
         >
           {dados.cadeiaIntegra ? '✓' : '!'}

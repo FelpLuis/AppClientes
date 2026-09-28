@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- Mensagem de voz no chat. Sem esta linha o Android nem mostra o pedido de
+         permissão, e o gravador falha ao abrir o microfone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!--
          `usesCleartextTraffic`: na demonstração a API sobe em http na máquina de
          quem apresenta, sem certificado. Android 9+ bloqueia texto claro por

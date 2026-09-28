@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 import { RedisService } from './redis.service';
+import { SessoesDeAtendente } from './sessoes-de-atendente';
 import { UnidadeDeTrabalho } from './unidade-de-trabalho';
 
 /**
@@ -9,7 +10,7 @@ import { UnidadeDeTrabalho } from './unidade-de-trabalho';
  */
 @Global()
 @Module({
-  providers: [PrismaService, RedisService, UnidadeDeTrabalho],
-  exports: [PrismaService, RedisService, UnidadeDeTrabalho],
+  providers: [PrismaService, RedisService, SessoesDeAtendente, UnidadeDeTrabalho],
+  exports: [PrismaService, RedisService, SessoesDeAtendente, UnidadeDeTrabalho],
 })
 export class ComumModule {}

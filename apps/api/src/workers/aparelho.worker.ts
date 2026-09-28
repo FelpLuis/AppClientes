@@ -4,12 +4,12 @@ import { RedisService } from '../comum/redis.service';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { EventosService } from '../eventos/eventos.service';
 import { GENIE_ACS } from '../integracoes/integracoes.module';
-import { FalhaDeIntegracao, type GenieAcsPort } from '../integracoes/portas';
+import { FalhaDeIntegracao, type GenieAcsPort, type MudancaDeWifi } from '../integracoes/portas';
 
 export interface TarefaDeAparelho {
   acaoId: string;
   contratoId: string;
-  acao: 'reboot' | 'wifi_password';
+  acao: 'reboot' | 'wifi_password' | 'wifi_ssid';
   chamadoId: string | null;
   chaveNoRedis: string | null;
 }
@@ -17,7 +17,8 @@ export interface TarefaDeAparelho {
 const AVISO: Record<string, string> = {
   reboot:
     'Seu aparelho está reiniciando. A internet cai por cerca de dois minutos e volta sozinha.',
-  wifi_password: 'A senha do Wi-Fi foi trocada. Reconecte seus aparelhos com a senha nova.',
+  wifi_password: 'O Wi-Fi foi alterado. Reconecte seus aparelhos com a senha nova.',
+  wifi_ssid: 'O nome da rede foi trocado. Procure a rede nova na lista do celular e conecte.',
 };
 
 /**
@@ -49,7 +50,7 @@ export class AparelhoWorker {
           const resultado =
             tarefa.acao === 'reboot'
               ? await this.genieacs.reiniciar(tarefa.contratoId)
-              : await this.trocarSenha(tarefa);
+              : await this.configurarWifi(tarefa);
 
           await this.concluir(tarefa, dono, resultado.detalhe);
         } catch (erro) {
@@ -72,19 +73,19 @@ export class AparelhoWorker {
     );
   }
 
-  private async trocarSenha(tarefa: TarefaDeAparelho) {
-    const senha = tarefa.chaveNoRedis ? await this.redis.cliente.get(tarefa.chaveNoRedis) : null;
+  private async configurarWifi(tarefa: TarefaDeAparelho) {
+    const guardado = tarefa.chaveNoRedis ? await this.redis.cliente.get(tarefa.chaveNoRedis) : null;
 
-    if (!senha) {
-      // A senha venceu no Redis antes de o worker pegar. Melhor falhar e pedir de novo
-      // do que gravar uma senha antiga no aparelho.
+    if (!guardado) {
+      // A mudança venceu no Redis antes de o worker pegar. Melhor falhar e pedir de
+      // novo do que gravar uma senha antiga no aparelho.
       throw new FalhaDeIntegracao(
         'genieacs',
         'recusado',
-        'a senha expirou antes de chegar ao aparelho',
+        'a mudanca expirou antes de chegar ao aparelho',
       );
     }
-    return this.genieacs.trocarSenhaDoWifi(tarefa.contratoId, senha);
+    return this.genieacs.configurarWifi(tarefa.contratoId, lerMudanca(guardado));
   }
 
   private async marcarComo(acaoId: string, status: string): Promise<string | null> {
@@ -180,4 +181,21 @@ export class AparelhoWorker {
       lidaEm: null,
     });
   }
+}
+
+/**
+ * A mudança como o serviço guardou: JSON. Pedido feito antes desta versão guardava a
+ * senha crua — ele só vive 5 minutos no Redis, mas um deploy no meio não pode
+ * transformar a senha de alguém em erro.
+ */
+function lerMudanca(guardado: string): MudancaDeWifi {
+  try {
+    const valor: unknown = JSON.parse(guardado);
+    if (typeof valor === 'object' && valor !== null && !Array.isArray(valor)) {
+      return valor as MudancaDeWifi;
+    }
+  } catch {
+    // Não é JSON: é a senha crua do formato anterior.
+  }
+  return { senha: guardado };
 }

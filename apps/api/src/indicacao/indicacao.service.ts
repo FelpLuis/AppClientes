@@ -43,7 +43,7 @@ export class IndicacaoService {
     return this.uow.executar(ator, async (tx) => {
       const codigo = codigoDeIndicacao(ator.customerId!);
       const indicacoes = await tx.referral.findMany({
-        where: { referrerCustomerId: ator.customerId! },
+        where: { referrerCustomerId: ator.customerId!, deletedAt: null },
         include: { reward: true },
         orderBy: { createdAt: 'desc' },
         take: 50,
@@ -196,6 +196,9 @@ export class IndicacaoService {
           referredDocHash: paraBytes(docHash),
           status: { in: ['enviado', 'cadastrado', 'convertido'] },
           reward: null,
+          // Excluída pelo painel não converte nem gera recompensa. A antifraude, ao
+          // contrário, continua contando com ela: excluir não zera limite de ninguém.
+          deletedAt: null,
         },
         include: { reward: true },
         orderBy: { createdAt: 'asc' },

@@ -61,6 +61,43 @@ enum BilheteOrigem {
   String paraJson() => valor;
 }
 
+enum CampanhaDoAppAcao {
+  nenhuma('nenhuma'),
+  sorteio('sorteio'),
+  clube('clube'),
+  link('link');
+
+  const CampanhaDoAppAcao(this.valor);
+  final String valor;
+
+  static CampanhaDoAppAcao deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum CampanhaDoAppTipo {
+  sorteio('sorteio'),
+  marketing('marketing'),
+  manutencao('manutencao');
+
+  const CampanhaDoAppTipo(this.valor);
+  final String valor;
+
+  static CampanhaDoAppTipo deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
 enum Canal {
   vendas('vendas'),
   indicacoes('indicacoes'),
@@ -138,6 +175,24 @@ enum CupomCategoria {
   final String valor;
 
   static CupomCategoria deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum FaturaSituacao {
+  aberta('aberta'),
+  vencida('vencida'),
+  paga('paga');
+
+  const FaturaSituacao(this.valor);
+  final String valor;
+
+  static FaturaSituacao deJson(String valor) => values.firstWhere(
         (e) => e.valor == valor,
         // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
         // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
@@ -884,6 +939,71 @@ class Bilhete {
         numero: numero ?? this.numero,
         origem: origem ?? this.origem,
         porQue: porQue ?? this.porQue,
+      );
+}
+
+class CampanhaDoApp {
+  const CampanhaDoApp({
+    required this.id,
+    required this.tipo,
+    required this.titulo,
+    this.subtitulo,
+    required this.imagemUrl,
+    required this.acao,
+    this.link,
+    this.terminaEm,
+  });
+
+  final String id;
+  final CampanhaDoAppTipo tipo;
+  final String titulo;
+  final String? subtitulo;
+  final String imagemUrl;
+  final CampanhaDoAppAcao acao;
+  final String? link;
+  final DateTime? terminaEm;
+
+  factory CampanhaDoApp.deJson(Map<String, dynamic> json) => CampanhaDoApp(
+        id: json['id'] as String,
+        tipo: CampanhaDoAppTipo.deJson(json['tipo'] as String),
+        titulo: json['titulo'] as String,
+        subtitulo: json['subtitulo'] == null ? null : json['subtitulo'] as String,
+        imagemUrl: json['imagemUrl'] as String,
+        acao: CampanhaDoAppAcao.deJson(json['acao'] as String),
+        link: json['link'] == null ? null : json['link'] as String,
+        terminaEm: json['terminaEm'] == null ? null : DateTime.parse(json['terminaEm'] as String),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'tipo': tipo.paraJson(),
+        'titulo': titulo,
+        'subtitulo': subtitulo == null ? null : subtitulo!,
+        'imagemUrl': imagemUrl,
+        'acao': acao.paraJson(),
+        'link': link == null ? null : link!,
+        'terminaEm': terminaEm == null ? null : terminaEm!.toIso8601String(),
+      };
+
+  CampanhaDoApp copiarCom({
+    String? id,
+    CampanhaDoAppTipo? tipo,
+    String? titulo,
+    String? subtitulo,
+    String? imagemUrl,
+    CampanhaDoAppAcao? acao,
+    String? link,
+    DateTime? terminaEm,
+  }) =>
+      CampanhaDoApp(
+        id: id ?? this.id,
+        tipo: tipo ?? this.tipo,
+        titulo: titulo ?? this.titulo,
+        subtitulo: subtitulo ?? this.subtitulo,
+        imagemUrl: imagemUrl ?? this.imagemUrl,
+        acao: acao ?? this.acao,
+        link: link ?? this.link,
+        terminaEm: terminaEm ?? this.terminaEm,
       );
 }
 
@@ -1929,28 +2049,34 @@ class EnvelopeDeEventoPara {
   const EnvelopeDeEventoPara({
     this.customerId,
     required this.atendentes,
+    this.canal,
   });
 
   final String? customerId;
   final bool atendentes;
+  final String? canal;
 
   factory EnvelopeDeEventoPara.deJson(Map<String, dynamic> json) => EnvelopeDeEventoPara(
         customerId: json['customerId'] == null ? null : json['customerId'] as String,
         atendentes: json['atendentes'] as bool,
+        canal: json['canal'] == null ? null : json['canal'] as String,
       );
 
   Map<String, dynamic> paraJson() => <String, dynamic>{
         'customerId': customerId == null ? null : customerId!,
         'atendentes': atendentes,
+        'canal': canal == null ? null : canal!,
       };
 
   EnvelopeDeEventoPara copiarCom({
     String? customerId,
     bool? atendentes,
+    String? canal,
   }) =>
       EnvelopeDeEventoPara(
         customerId: customerId ?? this.customerId,
         atendentes: atendentes ?? this.atendentes,
+        canal: canal ?? this.canal,
       );
 }
 
@@ -2323,6 +2449,65 @@ class EventoWsPresenca extends EventoWs {
         chamadoId: chamadoId ?? this.chamadoId,
         quem: quem ?? this.quem,
         online: online ?? this.online,
+      );
+}
+
+class Fatura {
+  const Fatura({
+    required this.id,
+    required this.vencimento,
+    required this.valorCentavos,
+    required this.valorEmAbertoCentavos,
+    required this.situacao,
+    this.pagaEm,
+    this.linhaDigitavel,
+  });
+
+  final String id;
+  final String vencimento;
+  final int valorCentavos;
+  final int valorEmAbertoCentavos;
+  final FaturaSituacao situacao;
+  final String? pagaEm;
+  final String? linhaDigitavel;
+
+  factory Fatura.deJson(Map<String, dynamic> json) => Fatura(
+        id: json['id'] as String,
+        vencimento: json['vencimento'] as String,
+        valorCentavos: (json['valorCentavos'] as num).toInt(),
+        valorEmAbertoCentavos: (json['valorEmAbertoCentavos'] as num).toInt(),
+        situacao: FaturaSituacao.deJson(json['situacao'] as String),
+        pagaEm: json['pagaEm'] == null ? null : json['pagaEm'] as String,
+        linhaDigitavel: json['linhaDigitavel'] == null ? null : json['linhaDigitavel'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'vencimento': vencimento,
+        'valorCentavos': valorCentavos,
+        'valorEmAbertoCentavos': valorEmAbertoCentavos,
+        'situacao': situacao.paraJson(),
+        'pagaEm': pagaEm == null ? null : pagaEm!,
+        'linhaDigitavel': linhaDigitavel == null ? null : linhaDigitavel!,
+      };
+
+  Fatura copiarCom({
+    String? id,
+    String? vencimento,
+    int? valorCentavos,
+    int? valorEmAbertoCentavos,
+    FaturaSituacao? situacao,
+    String? pagaEm,
+    String? linhaDigitavel,
+  }) =>
+      Fatura(
+        id: id ?? this.id,
+        vencimento: vencimento ?? this.vencimento,
+        valorCentavos: valorCentavos ?? this.valorCentavos,
+        valorEmAbertoCentavos: valorEmAbertoCentavos ?? this.valorEmAbertoCentavos,
+        situacao: situacao ?? this.situacao,
+        pagaEm: pagaEm ?? this.pagaEm,
+        linhaDigitavel: linhaDigitavel ?? this.linhaDigitavel,
       );
 }
 
@@ -2833,6 +3018,35 @@ class LinhaDoTempoDeAuditoriaQuebrasItem {
       );
 }
 
+class LinkDoBoleto {
+  const LinkDoBoleto({
+    required this.url,
+    required this.expiraEmSegundos,
+  });
+
+  final String url;
+  final int expiraEmSegundos;
+
+  factory LinkDoBoleto.deJson(Map<String, dynamic> json) => LinkDoBoleto(
+        url: json['url'] as String,
+        expiraEmSegundos: (json['expiraEmSegundos'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'url': url,
+        'expiraEmSegundos': expiraEmSegundos,
+      };
+
+  LinkDoBoleto copiarCom({
+    String? url,
+    int? expiraEmSegundos,
+  }) =>
+      LinkDoBoleto(
+        url: url ?? this.url,
+        expiraEmSegundos: expiraEmSegundos ?? this.expiraEmSegundos,
+      );
+}
+
 class LinkExterno {
   const LinkExterno({
     required this.tipo,
@@ -2906,6 +3120,35 @@ class LinksDoApp {
         links: links ?? this.links,
         podePedirAvaliacao: podePedirAvaliacao ?? this.podePedirAvaliacao,
         motivoSemAvaliacao: motivoSemAvaliacao ?? this.motivoSemAvaliacao,
+      );
+}
+
+class ListaDeFaturas {
+  const ListaDeFaturas({
+    required this.faturas,
+    required this.simulado,
+  });
+
+  final List<Fatura> faturas;
+  final bool simulado;
+
+  factory ListaDeFaturas.deJson(Map<String, dynamic> json) => ListaDeFaturas(
+        faturas: (json['faturas'] as List<dynamic>).map((e) => Fatura.deJson(e as Map<String, dynamic>)).toList(),
+        simulado: json['simulado'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'faturas': faturas.map((e) => e.paraJson()).toList(),
+        'simulado': simulado,
+      };
+
+  ListaDeFaturas copiarCom({
+    List<Fatura>? faturas,
+    bool? simulado,
+  }) =>
+      ListaDeFaturas(
+        faturas: faturas ?? this.faturas,
+        simulado: simulado ?? this.simulado,
       );
 }
 
@@ -3369,6 +3612,29 @@ class OfertaDoParceiro {
       );
 }
 
+class OrigemDaConexao {
+  const OrigemDaConexao({
+    this.naRedeDaUpdown,
+  });
+
+  final bool? naRedeDaUpdown;
+
+  factory OrigemDaConexao.deJson(Map<String, dynamic> json) => OrigemDaConexao(
+        naRedeDaUpdown: json['naRedeDaUpdown'] == null ? null : json['naRedeDaUpdown'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'naRedeDaUpdown': naRedeDaUpdown == null ? null : naRedeDaUpdown!,
+      };
+
+  OrigemDaConexao copiarCom({
+    bool? naRedeDaUpdown,
+  }) =>
+      OrigemDaConexao(
+        naRedeDaUpdown: naRedeDaUpdown ?? this.naRedeDaUpdown,
+      );
+}
+
 class PainelDeIndicacao {
   const PainelDeIndicacao({
     required this.codigo,
@@ -3632,33 +3898,115 @@ class PedirUpload {
     required this.mime,
     required this.tamanhoBytes,
     this.nomeOriginal,
+    this.chamadoId,
   });
 
   final PedirUploadMime mime;
   final int tamanhoBytes;
   final String? nomeOriginal;
+  final String? chamadoId;
 
   factory PedirUpload.deJson(Map<String, dynamic> json) => PedirUpload(
         mime: PedirUploadMime.deJson(json['mime'] as String),
         tamanhoBytes: (json['tamanhoBytes'] as num).toInt(),
         nomeOriginal: json['nomeOriginal'] == null ? null : json['nomeOriginal'] as String,
+        chamadoId: json['chamadoId'] == null ? null : json['chamadoId'] as String,
       );
 
   Map<String, dynamic> paraJson() => <String, dynamic>{
         'mime': mime.paraJson(),
         'tamanhoBytes': tamanhoBytes,
         'nomeOriginal': nomeOriginal == null ? null : nomeOriginal!,
+        'chamadoId': chamadoId == null ? null : chamadoId!,
       };
 
   PedirUpload copiarCom({
     PedirUploadMime? mime,
     int? tamanhoBytes,
     String? nomeOriginal,
+    String? chamadoId,
   }) =>
       PedirUpload(
         mime: mime ?? this.mime,
         tamanhoBytes: tamanhoBytes ?? this.tamanhoBytes,
         nomeOriginal: nomeOriginal ?? this.nomeOriginal,
+        chamadoId: chamadoId ?? this.chamadoId,
+      );
+}
+
+class PingDeVelocidade {
+  const PingDeVelocidade({
+    required this.servidor,
+    required this.maximoDownloadBytes,
+    required this.maximoUploadBytes,
+  });
+
+  final String servidor;
+  final int maximoDownloadBytes;
+  final int maximoUploadBytes;
+
+  factory PingDeVelocidade.deJson(Map<String, dynamic> json) => PingDeVelocidade(
+        servidor: json['servidor'] as String,
+        maximoDownloadBytes: (json['maximoDownloadBytes'] as num).toInt(),
+        maximoUploadBytes: (json['maximoUploadBytes'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'servidor': servidor,
+        'maximoDownloadBytes': maximoDownloadBytes,
+        'maximoUploadBytes': maximoUploadBytes,
+      };
+
+  PingDeVelocidade copiarCom({
+    String? servidor,
+    int? maximoDownloadBytes,
+    int? maximoUploadBytes,
+  }) =>
+      PingDeVelocidade(
+        servidor: servidor ?? this.servidor,
+        maximoDownloadBytes: maximoDownloadBytes ?? this.maximoDownloadBytes,
+        maximoUploadBytes: maximoUploadBytes ?? this.maximoUploadBytes,
+      );
+}
+
+class PixDaFatura {
+  const PixDaFatura({
+    required this.copiaECola,
+    this.qrCodePngBase64,
+    required this.valorCentavos,
+    required this.simulado,
+  });
+
+  final String copiaECola;
+  final String? qrCodePngBase64;
+  final int valorCentavos;
+  final bool simulado;
+
+  factory PixDaFatura.deJson(Map<String, dynamic> json) => PixDaFatura(
+        copiaECola: json['copiaECola'] as String,
+        qrCodePngBase64: json['qrCodePngBase64'] == null ? null : json['qrCodePngBase64'] as String,
+        valorCentavos: (json['valorCentavos'] as num).toInt(),
+        simulado: json['simulado'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'copiaECola': copiaECola,
+        'qrCodePngBase64': qrCodePngBase64 == null ? null : qrCodePngBase64!,
+        'valorCentavos': valorCentavos,
+        'simulado': simulado,
+      };
+
+  PixDaFatura copiarCom({
+    String? copiaECola,
+    String? qrCodePngBase64,
+    int? valorCentavos,
+    bool? simulado,
+  }) =>
+      PixDaFatura(
+        copiaECola: copiaECola ?? this.copiaECola,
+        qrCodePngBase64: qrCodePngBase64 ?? this.qrCodePngBase64,
+        valorCentavos: valorCentavos ?? this.valorCentavos,
+        simulado: simulado ?? this.simulado,
       );
 }
 
@@ -3666,6 +4014,7 @@ class PlanoDaVitrine {
   const PlanoDaVitrine({
     required this.id,
     required this.nome,
+    this.subtitulo,
     required this.descidaMbps,
     required this.subidaMbps,
     required this.mensalidadeCentavos,
@@ -3676,6 +4025,7 @@ class PlanoDaVitrine {
 
   final String id;
   final String nome;
+  final String? subtitulo;
   final int descidaMbps;
   final int subidaMbps;
   final int mensalidadeCentavos;
@@ -3686,6 +4036,7 @@ class PlanoDaVitrine {
   factory PlanoDaVitrine.deJson(Map<String, dynamic> json) => PlanoDaVitrine(
         id: json['id'] as String,
         nome: json['nome'] as String,
+        subtitulo: json['subtitulo'] == null ? null : json['subtitulo'] as String,
         descidaMbps: (json['descidaMbps'] as num).toInt(),
         subidaMbps: (json['subidaMbps'] as num).toInt(),
         mensalidadeCentavos: (json['mensalidadeCentavos'] as num).toInt(),
@@ -3697,6 +4048,7 @@ class PlanoDaVitrine {
   Map<String, dynamic> paraJson() => <String, dynamic>{
         'id': id,
         'nome': nome,
+        'subtitulo': subtitulo == null ? null : subtitulo!,
         'descidaMbps': descidaMbps,
         'subidaMbps': subidaMbps,
         'mensalidadeCentavos': mensalidadeCentavos,
@@ -3708,6 +4060,7 @@ class PlanoDaVitrine {
   PlanoDaVitrine copiarCom({
     String? id,
     String? nome,
+    String? subtitulo,
     int? descidaMbps,
     int? subidaMbps,
     int? mensalidadeCentavos,
@@ -3718,6 +4071,7 @@ class PlanoDaVitrine {
       PlanoDaVitrine(
         id: id ?? this.id,
         nome: nome ?? this.nome,
+        subtitulo: subtitulo ?? this.subtitulo,
         descidaMbps: descidaMbps ?? this.descidaMbps,
         subidaMbps: subidaMbps ?? this.subidaMbps,
         mensalidadeCentavos: mensalidadeCentavos ?? this.mensalidadeCentavos,
@@ -3831,6 +4185,41 @@ class ProvaDoSorteio {
         n: n ?? this.n,
         restoDecimal: restoDecimal ?? this.restoDecimal,
         bilheteVencedor: bilheteVencedor ?? this.bilheteVencedor,
+      );
+}
+
+class RedeWifi {
+  const RedeWifi({
+    required this.faixa,
+    this.ssid,
+    this.senha,
+  });
+
+  final String faixa;
+  final String? ssid;
+  final String? senha;
+
+  factory RedeWifi.deJson(Map<String, dynamic> json) => RedeWifi(
+        faixa: json['faixa'] as String,
+        ssid: json['ssid'] == null ? null : json['ssid'] as String,
+        senha: json['senha'] == null ? null : json['senha'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'faixa': faixa,
+        'ssid': ssid == null ? null : ssid!,
+        'senha': senha == null ? null : senha!,
+      };
+
+  RedeWifi copiarCom({
+    String? faixa,
+    String? ssid,
+    String? senha,
+  }) =>
+      RedeWifi(
+        faixa: faixa ?? this.faixa,
+        ssid: ssid ?? this.ssid,
+        senha: senha ?? this.senha,
       );
 }
 
@@ -4063,6 +4452,8 @@ class SaldoDeLiberacao {
     this.motivo,
     this.proximaLiberacaoEm,
     this.ativaAte,
+    required this.bloqueado,
+    required this.simulado,
   });
 
   final bool podePedir;
@@ -4071,6 +4462,8 @@ class SaldoDeLiberacao {
   final String? motivo;
   final DateTime? proximaLiberacaoEm;
   final DateTime? ativaAte;
+  final bool bloqueado;
+  final bool simulado;
 
   factory SaldoDeLiberacao.deJson(Map<String, dynamic> json) => SaldoDeLiberacao(
         podePedir: json['podePedir'] as bool,
@@ -4079,6 +4472,8 @@ class SaldoDeLiberacao {
         motivo: json['motivo'] == null ? null : json['motivo'] as String,
         proximaLiberacaoEm: json['proximaLiberacaoEm'] == null ? null : DateTime.parse(json['proximaLiberacaoEm'] as String),
         ativaAte: json['ativaAte'] == null ? null : DateTime.parse(json['ativaAte'] as String),
+        bloqueado: json['bloqueado'] as bool,
+        simulado: json['simulado'] as bool,
       );
 
   Map<String, dynamic> paraJson() => <String, dynamic>{
@@ -4088,6 +4483,8 @@ class SaldoDeLiberacao {
         'motivo': motivo == null ? null : motivo!,
         'proximaLiberacaoEm': proximaLiberacaoEm == null ? null : proximaLiberacaoEm!.toIso8601String(),
         'ativaAte': ativaAte == null ? null : ativaAte!.toIso8601String(),
+        'bloqueado': bloqueado,
+        'simulado': simulado,
       };
 
   SaldoDeLiberacao copiarCom({
@@ -4097,6 +4494,8 @@ class SaldoDeLiberacao {
     String? motivo,
     DateTime? proximaLiberacaoEm,
     DateTime? ativaAte,
+    bool? bloqueado,
+    bool? simulado,
   }) =>
       SaldoDeLiberacao(
         podePedir: podePedir ?? this.podePedir,
@@ -4105,6 +4504,37 @@ class SaldoDeLiberacao {
         motivo: motivo ?? this.motivo,
         proximaLiberacaoEm: proximaLiberacaoEm ?? this.proximaLiberacaoEm,
         ativaAte: ativaAte ?? this.ativaAte,
+        bloqueado: bloqueado ?? this.bloqueado,
+        simulado: simulado ?? this.simulado,
+      );
+}
+
+class SenhaDoAppTrocada {
+  const SenhaDoAppTrocada({
+    required this.trocadaEm,
+    required this.outrasSessoesEncerradas,
+  });
+
+  final DateTime trocadaEm;
+  final int outrasSessoesEncerradas;
+
+  factory SenhaDoAppTrocada.deJson(Map<String, dynamic> json) => SenhaDoAppTrocada(
+        trocadaEm: DateTime.parse(json['trocadaEm'] as String),
+        outrasSessoesEncerradas: (json['outrasSessoesEncerradas'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'trocadaEm': trocadaEm.toIso8601String(),
+        'outrasSessoesEncerradas': outrasSessoesEncerradas,
+      };
+
+  SenhaDoAppTrocada copiarCom({
+    DateTime? trocadaEm,
+    int? outrasSessoesEncerradas,
+  }) =>
+      SenhaDoAppTrocada(
+        trocadaEm: trocadaEm ?? this.trocadaEm,
+        outrasSessoesEncerradas: outrasSessoesEncerradas ?? this.outrasSessoesEncerradas,
       );
 }
 
@@ -4238,6 +4668,7 @@ class SessaoDeAtendenteAtendente {
     required this.email,
     required this.papel,
     required this.permissoes,
+    required this.canais,
   });
 
   final String id;
@@ -4245,6 +4676,7 @@ class SessaoDeAtendenteAtendente {
   final String email;
   final String papel;
   final List<String> permissoes;
+  final List<String> canais;
 
   factory SessaoDeAtendenteAtendente.deJson(Map<String, dynamic> json) => SessaoDeAtendenteAtendente(
         id: json['id'] as String,
@@ -4252,6 +4684,7 @@ class SessaoDeAtendenteAtendente {
         email: json['email'] as String,
         papel: json['papel'] as String,
         permissoes: (json['permissoes'] as List<dynamic>).map((e) => e as String).toList(),
+        canais: (json['canais'] as List<dynamic>).map((e) => e as String).toList(),
       );
 
   Map<String, dynamic> paraJson() => <String, dynamic>{
@@ -4260,6 +4693,7 @@ class SessaoDeAtendenteAtendente {
         'email': email,
         'papel': papel,
         'permissoes': permissoes.map((e) => e).toList(),
+        'canais': canais.map((e) => e).toList(),
       };
 
   SessaoDeAtendenteAtendente copiarCom({
@@ -4268,6 +4702,7 @@ class SessaoDeAtendenteAtendente {
     String? email,
     String? papel,
     List<String>? permissoes,
+    List<String>? canais,
   }) =>
       SessaoDeAtendenteAtendente(
         id: id ?? this.id,
@@ -4275,6 +4710,7 @@ class SessaoDeAtendenteAtendente {
         email: email ?? this.email,
         papel: papel ?? this.papel,
         permissoes: permissoes ?? this.permissoes,
+        canais: canais ?? this.canais,
       );
 }
 
@@ -4716,36 +5152,77 @@ class StatusDoAparelho {
       );
 }
 
+class TrocarSenhaDoApp {
+  const TrocarSenhaDoApp({
+    required this.senhaAtual,
+    required this.senhaNova,
+  });
+
+  final String senhaAtual;
+  final String senhaNova;
+
+  factory TrocarSenhaDoApp.deJson(Map<String, dynamic> json) => TrocarSenhaDoApp(
+        senhaAtual: json['senhaAtual'] as String,
+        senhaNova: json['senhaNova'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'senhaAtual': senhaAtual,
+        'senhaNova': senhaNova,
+      };
+
+  TrocarSenhaDoApp copiarCom({
+    String? senhaAtual,
+    String? senhaNova,
+  }) =>
+      TrocarSenhaDoApp(
+        senhaAtual: senhaAtual ?? this.senhaAtual,
+        senhaNova: senhaNova ?? this.senhaNova,
+      );
+}
+
 class TrocarSenhaDoWifi {
   const TrocarSenhaDoWifi({
-    required this.novaSenha,
+    this.novaSenha,
+    this.novoSsid24,
+    this.novoSsid5,
     required this.confirmado,
     this.chamadoId,
   });
 
-  final String novaSenha;
+  final String? novaSenha;
+  final String? novoSsid24;
+  final String? novoSsid5;
   final bool confirmado;
   final String? chamadoId;
 
   factory TrocarSenhaDoWifi.deJson(Map<String, dynamic> json) => TrocarSenhaDoWifi(
-        novaSenha: json['novaSenha'] as String,
+        novaSenha: json['novaSenha'] == null ? null : json['novaSenha'] as String,
+        novoSsid24: json['novoSsid24'] == null ? null : json['novoSsid24'] as String,
+        novoSsid5: json['novoSsid5'] == null ? null : json['novoSsid5'] as String,
         confirmado: json['confirmado'] as bool,
         chamadoId: json['chamadoId'] == null ? null : json['chamadoId'] as String,
       );
 
   Map<String, dynamic> paraJson() => <String, dynamic>{
-        'novaSenha': novaSenha,
+        'novaSenha': novaSenha == null ? null : novaSenha!,
+        'novoSsid24': novoSsid24 == null ? null : novoSsid24!,
+        'novoSsid5': novoSsid5 == null ? null : novoSsid5!,
         'confirmado': confirmado,
         'chamadoId': chamadoId == null ? null : chamadoId!,
       };
 
   TrocarSenhaDoWifi copiarCom({
     String? novaSenha,
+    String? novoSsid24,
+    String? novoSsid5,
     bool? confirmado,
     String? chamadoId,
   }) =>
       TrocarSenhaDoWifi(
         novaSenha: novaSenha ?? this.novaSenha,
+        novoSsid24: novoSsid24 ?? this.novoSsid24,
+        novoSsid5: novoSsid5 ?? this.novoSsid5,
         confirmado: confirmado ?? this.confirmado,
         chamadoId: chamadoId ?? this.chamadoId,
       );
@@ -4789,6 +5266,29 @@ class UploadAutorizado {
         url: url ?? this.url,
         chave: chave ?? this.chave,
         expiraEmSegundos: expiraEmSegundos ?? this.expiraEmSegundos,
+      );
+}
+
+class UploadDeVelocidade {
+  const UploadDeVelocidade({
+    required this.bytes,
+  });
+
+  final int bytes;
+
+  factory UploadDeVelocidade.deJson(Map<String, dynamic> json) => UploadDeVelocidade(
+        bytes: (json['bytes'] as num).toInt(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'bytes': bytes,
+      };
+
+  UploadDeVelocidade copiarCom({
+    int? bytes,
+  }) =>
+      UploadDeVelocidade(
+        bytes: bytes ?? this.bytes,
       );
 }
 
@@ -5152,33 +5652,39 @@ class VitrineDePlanos {
     required this.planos,
     this.meuPlano,
     required this.canalDoBotao,
+    required this.urlDoSite,
   });
 
   final List<PlanoDaVitrine> planos;
   final String? meuPlano;
   final Canal canalDoBotao;
+  final String urlDoSite;
 
   factory VitrineDePlanos.deJson(Map<String, dynamic> json) => VitrineDePlanos(
         planos: (json['planos'] as List<dynamic>).map((e) => PlanoDaVitrine.deJson(e as Map<String, dynamic>)).toList(),
         meuPlano: json['meuPlano'] == null ? null : json['meuPlano'] as String,
         canalDoBotao: Canal.deJson(json['canalDoBotao'] as String),
+        urlDoSite: json['urlDoSite'] as String,
       );
 
   Map<String, dynamic> paraJson() => <String, dynamic>{
         'planos': planos.map((e) => e.paraJson()).toList(),
         'meuPlano': meuPlano == null ? null : meuPlano!,
         'canalDoBotao': canalDoBotao.paraJson(),
+        'urlDoSite': urlDoSite,
       };
 
   VitrineDePlanos copiarCom({
     List<PlanoDaVitrine>? planos,
     String? meuPlano,
     Canal? canalDoBotao,
+    String? urlDoSite,
   }) =>
       VitrineDePlanos(
         planos: planos ?? this.planos,
         meuPlano: meuPlano ?? this.meuPlano,
         canalDoBotao: canalDoBotao ?? this.canalDoBotao,
+        urlDoSite: urlDoSite ?? this.urlDoSite,
       );
 }
 
@@ -5208,5 +5714,34 @@ class VotarNoArtigo {
       VotarNoArtigo(
         util: util ?? this.util,
         comentario: comentario ?? this.comentario,
+      );
+}
+
+class WifiAtual {
+  const WifiAtual({
+    required this.redes,
+    required this.simulado,
+  });
+
+  final List<RedeWifi> redes;
+  final bool simulado;
+
+  factory WifiAtual.deJson(Map<String, dynamic> json) => WifiAtual(
+        redes: (json['redes'] as List<dynamic>).map((e) => RedeWifi.deJson(e as Map<String, dynamic>)).toList(),
+        simulado: json['simulado'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'redes': redes.map((e) => e.paraJson()).toList(),
+        'simulado': simulado,
+      };
+
+  WifiAtual copiarCom({
+    List<RedeWifi>? redes,
+    bool? simulado,
+  }) =>
+      WifiAtual(
+        redes: redes ?? this.redes,
+        simulado: simulado ?? this.simulado,
       );
 }

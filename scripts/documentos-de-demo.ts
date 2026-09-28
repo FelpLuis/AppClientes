@@ -55,6 +55,7 @@ async function main(): Promise<void> {
       if (s.nota) console.log(`  ${''.padEnd(16)} ${''.padEnd(5)} ${s.nota}`);
     }
     console.log('');
+    console.log('  Senha da Central do Assinante (todos, na demonstracao): central123');
     console.log(`  Codigo do OTP em desenvolvimento: ${process.env.OTP_DEV_FIXED_CODE ?? '000000'}`);
     console.log('');
   }

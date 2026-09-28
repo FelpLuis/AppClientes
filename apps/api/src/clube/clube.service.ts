@@ -51,6 +51,7 @@ export class ClubeService {
       const ofertas = await tx.offer.findMany({
         where: {
           status: 'publicada',
+          deletedAt: null,
           startsAt: { lte: agora },
           endsAt: { gt: agora },
           partner: {
@@ -173,7 +174,7 @@ export class ClubeService {
     const resultado = await this.uow.executar(ator, async (tx, auditar) => {
       const agora = new Date();
       const oferta = await tx.offer.findFirst({
-        where: { id: ofertaId },
+        where: { id: ofertaId, deletedAt: null, partner: { deletedAt: null } },
         include: { partner: true },
       });
       if (!oferta || oferta.status !== 'publicada') {

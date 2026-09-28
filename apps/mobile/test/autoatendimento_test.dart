@@ -18,7 +18,11 @@ const acaoId = '77777777-7777-4777-8777-777777777777';
 
 /// Respostas de leitura da tela, com o cliente inadimplente — é ele que tem a
 /// liberação de 48 h disponível, e é o caso que o negócio quer ver.
-void prepararLeituras(ApiDeMentira rede, {bool podePedirLiberacao = true}) {
+void prepararLeituras(
+  ApiDeMentira rede, {
+  bool podePedirLiberacao = true,
+  bool bloqueado = true,
+}) {
   rede.responder('GET /contracts', <Object>[
     {
       'id': contratoId,
@@ -53,8 +57,17 @@ void prepararLeituras(ApiDeMentira rede, {bool podePedirLiberacao = true}) {
     'proximaLiberacaoEm':
         podePedirLiberacao ? null : DateTime(2026, 9, 30, 10).toIso8601String(),
     'ativaAte': null,
+    'bloqueado': bloqueado,
+    'simulado': true,
   });
   rede.responder('GET /devices/$contratoId/actions', <Object>[]);
+  rede.responder('GET /devices/$contratoId/wifi', {
+    'redes': [
+      {'faixa': '2,4 GHz', 'ssid': 'Star Labs', 'senha': 'Girassol#26'},
+      {'faixa': '5 GHz', 'ssid': 'Star Labs 5G', 'senha': 'Girassol#26'},
+    ],
+    'simulado': false,
+  });
 }
 
 Map<String, Object?> acaoEnfileirada({String status = 'queued'}) => {
@@ -75,6 +88,7 @@ Map<String, Object?> acaoEnfileirada({String status = 'queued'}) => {
 Future<(ApiDeMentira, AutoatendimentoEstado)> montarTela(
   WidgetTester tester, {
   bool podePedirLiberacao = true,
+  bool bloqueado = true,
 }) async {
   tester.view.physicalSize = const Size(1000, 2600);
   tester.view.devicePixelRatio = 1;
@@ -83,7 +97,7 @@ Future<(ApiDeMentira, AutoatendimentoEstado)> montarTela(
   final rede = ApiDeMentira();
   final api = Api(armazenamento: ArmazenamentoEmMemoria(), cliente: rede);
   await api.definirSessao(sessaoDeTeste());
-  prepararLeituras(rede, podePedirLiberacao: podePedirLiberacao);
+  prepararLeituras(rede, podePedirLiberacao: podePedirLiberacao, bloqueado: bloqueado);
 
   final canal = CanalDeEventos();
   final estado = AutoatendimentoEstado(api: api);
@@ -114,21 +128,37 @@ void main() {
     expect(find.text('Aparelho conectado'), findsOneWidget);
     expect(find.textContaining('UpDown 500 Mega'), findsOneWidget);
 
-    // §4.3: o contador aparece ANTES do pedido. Pedir e ouvir não vira chamado no
-    // SAC, não economia.
-    expect(find.textContaining('2 liberações restantes de 3'), findsOneWidget);
-    expect(find.text('Liberar meu sinal agora'), findsOneWidget);
+    // Sem contador de liberações: o limite é o do IXC, e um número do app que o IXC
+    // não respeita só confunde.
+    expect(find.textContaining('liberações restantes'), findsNothing);
+    expect(find.text('Desbloquear meu sinal agora'), findsOneWidget);
+  });
+
+  testWidgets('contrato bloqueado aparece como bloqueado, com o botão', (tester) async {
+    await montarTela(tester);
+
+    expect(find.text('Contrato bloqueado'), findsOneWidget);
+    expect(find.text('Desbloquear meu sinal agora'), findsOneWidget);
+  });
+
+  testWidgets('contrato ativo mostra internet liberada e não oferece desbloqueio', (tester) async {
+    // Desbloquear contrato ativo gasta o desbloqueio de confiança do cliente no IXC
+    // (visto no contrato 14277). A tela não pode nem oferecer.
+    await montarTela(tester, podePedirLiberacao: false, bloqueado: false);
+
+    expect(find.text('Internet liberada'), findsOneWidget);
+    expect(find.text('Contrato bloqueado'), findsNothing);
+    expect(find.text('Desbloquear meu sinal agora'), findsNothing);
   });
 
   testWidgets('o motivo da recusa aparece escrito, sem botão para pedir', (tester) async {
     await montarTela(tester, podePedirLiberacao: false);
 
-    // O saldo continua visível — o cliente precisa saber que ainda tem direito —
-    // e o motivo de não ser agora vem escrito, não como botão cinza sem explicação.
-    expect(find.textContaining('2 liberações restantes de 3'), findsOneWidget);
+    // O motivo de não ser agora vem escrito, não como botão cinza sem explicação.
+    expect(find.textContaining('liberações restantes'), findsNothing);
     expect(find.textContaining('fica disponível em 30/09/2026'), findsOneWidget);
     expect(find.textContaining('pode pedir de novo a partir de'), findsNothing);
-    expect(find.text('Liberar meu sinal agora'), findsNothing);
+    expect(find.text('Desbloquear meu sinal agora'), findsNothing);
   });
 
   testWidgets('reiniciar exige as duas etapas de confirmação', (tester) async {
@@ -172,21 +202,66 @@ void main() {
     estado.limparAcao();
   });
 
+  const entendi = 'Entendi que os aparelhos conectados vão cair e precisar entrar de novo';
+
   testWidgets('senha óbvia não chega a sair do aparelho', (tester) async {
     final (rede, _) = await montarTela(tester);
 
-    await tester.tap(find.text('Trocar a senha do Wi-Fi').first);
+    await tester.tap(find.text('Nome e senha do Wi-Fi').first);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextField, 'Senha nova'), '12345678');
     await tester.enterText(find.widgetWithText(TextField, 'Repita a senha nova'), '12345678');
-    await tester.tap(find.text('Entendi que os aparelhos conectados vão precisar da senha nova'));
+    await tester.tap(find.text(entendi));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trocar a senha'));
+    await tester.tap(find.text('Salvar alterações'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('menos óbvia'), findsOneWidget);
     expect(rede.chamadas.where((c) => c.method == 'POST'), isEmpty);
+  });
+
+  testWidgets('mostra nome e senha atuais, com a senha escondida até pedir', (tester) async {
+    await montarTela(tester);
+
+    await tester.tap(find.text('Nome e senha do Wi-Fi').first);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, 'Star Labs'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Star Labs 5G'), findsOneWidget);
+    // Escondida por padrão: a tela pode estar à vista de quem não deveria.
+    expect(find.text('Girassol#26'), findsNothing);
+    expect(find.text('•' * 'Girassol#26'.length), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Mostrar a senha').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Girassol#26'), findsOneWidget);
+  });
+
+  testWidgets('trocar só o nome manda só o nome, sem mexer na senha', (tester) async {
+    final (rede, estado) = await montarTela(tester);
+    rede.responder('POST /devices/$contratoId/wifi-password', acaoEnfileirada());
+
+    await tester.tap(find.text('Nome e senha do Wi-Fi').first);
+    await tester.pumpAndSettle();
+
+    // Sem mudança nenhuma, não há o que salvar: mandar o mesmo nome derrubaria o
+    // Wi-Fi da casa à toa.
+    expect(find.text('Nada foi alterado'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Star Labs'), 'Casa do Luis');
+    await tester.tap(find.text(entendi));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar alterações'));
+    // `pump`, como no reinício: com o acompanhamento ligado a tela nunca assenta.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final pedido = rede.chamadas.singleWhere((c) => c.method == 'POST') as http.Request;
+    expect(pedido.body, contains('"novoSsid24":"Casa do Luis"'));
+    expect(pedido.body, isNot(contains('novoSsid5')));
+    expect(pedido.body, isNot(contains('novaSenha')));
+    estado.limparAcao();
   });
 
   group('chave de idempotência', () {

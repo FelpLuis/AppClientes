@@ -15,13 +15,16 @@ datasource db {
 }
 
 model Plan {
-  id                String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   ixcPlanId         BigInt?   @unique @map("ixc_plan_id")
   name              String
   speedDownMbps     Int       @map("speed_down_mbps")
   speedUpMbps       Int       @map("speed_up_mbps")
   monthlyPriceCents Int       @map("monthly_price_cents")
   status            String    @default("ativo")
+  subtitle          String?
+  highlights        String[]  @default([])
+  ordem             Int       @default(1) @db.SmallInt
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
   deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -32,7 +35,7 @@ model Plan {
 }
 
 model Customer {
-  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   ixcId      BigInt?   @unique @map("ixc_id")
   docType    String    @map("doc_type")
   docHash    Bytes     @unique @map("doc_hash")
@@ -42,31 +45,38 @@ model Customer {
   phoneEnc   Bytes?    @map("phone_enc")
   addressEnc Bytes?    @map("address_enc")
   syncedAt   DateTime? @map("synced_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
-  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  contracts    Contract[]
-  appInstalls  AppInstall[]
-  tickets      Ticket[]
-  consents     Consent[]
-  coupons      Coupon[]
-  referrals    Referral[]
+  /// Credencial da Central do Assinante, espelhada do IXC (migration 015). A senha
+  /// vira Argon2id na sincronizacao; em claro ela nunca toca disco nosso.
+  centralLogin        String?   @map("central_login")
+  centralPasswordHash String?   @map("central_password_hash")
+  centralSyncedAt     DateTime? @map("central_synced_at") @db.Timestamptz(6)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  contracts       Contract[]
+  appInstalls     AppInstall[]
+  tickets         Ticket[]
+  consents        Consent[]
+  coupons         Coupon[]
+  referrals       Referral[]
   referralRewards ReferralReward[]
   manualFeedback  ManualFeedback[]
-  videoViews   VideoView[]
-  mediaObjects MediaObject[]
-  aiInteractions AiInteraction[]
-  authSessions   AuthSession[]
+  videoViews      VideoView[]
+  mediaObjects    MediaObject[]
+  aiInteractions  AiInteraction[]
+  authSessions    AuthSession[]
 
   @@map("customers")
 }
 
 model Contract {
-  id            String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  customerId    String      @map("customer_id") @db.Uuid
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  customerId    String    @map("customer_id") @db.Uuid
   ixcContractId BigInt?   @unique @map("ixc_contract_id")
-  planId        String?     @map("plan_id") @db.Uuid
+  planId        String?   @map("plan_id") @db.Uuid
   status        String    @default("ativo")
   isDelinquent  Boolean   @default(false) @map("is_delinquent")
   daysOverdue   Int       @default(0) @map("days_overdue")
@@ -91,8 +101,8 @@ model Contract {
 }
 
 model AppInstall {
-  id          String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  customerId  String      @map("customer_id") @db.Uuid
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  customerId  String    @map("customer_id") @db.Uuid
   platform    String
   pushToken   String?   @map("push_token")
   appVersion  String    @map("app_version")
@@ -111,12 +121,15 @@ model AppInstall {
 }
 
 model Role {
-  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  key         String   @unique
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  key         String    @unique
   name        String
   permissions String[]
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// Departamentos (tickets.channel) que o papel atende. `{*}` atende a todos, `{}` a nenhum.
+  channels    String[]  @default(dbgenerated("'{*}'::text[]"))
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   staffUsers StaffUser[]
 
@@ -190,15 +203,15 @@ model Ticket {
 // Tabela PARTICIONADA por mes. A PK composta existe porque a chave de particao
 // precisa fazer parte da chave primaria — nao e escolha de modelagem.
 model Message {
-  id          String   @default(dbgenerated("uuidv7()")) @db.Uuid
-  ticketId    String   @map("ticket_id") @db.Uuid
-  senderKind  String   @map("sender_kind")
-  senderId    String?  @map("sender_id") @db.Uuid
-  kind        String   @default("texto")
+  id          String    @default(dbgenerated("uuidv7()")) @db.Uuid
+  ticketId    String    @map("ticket_id") @db.Uuid
+  senderKind  String    @map("sender_kind")
+  senderId    String?   @map("sender_id") @db.Uuid
+  kind        String    @default("texto")
   body        String?
-  metadata    Json     @default("{}")
-  clientMsgId String?  @map("client_msg_id")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  metadata    Json      @default("{}")
+  clientMsgId String?   @map("client_msg_id")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   readAt      DateTime? @map("read_at") @db.Timestamptz(6)
 
   ticket Ticket @relation(fields: [ticketId], references: [id])
@@ -209,19 +222,19 @@ model Message {
 }
 
 model MediaObject {
-  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  messageId      String?   @map("message_id") @db.Uuid
-  customerId     String?   @map("customer_id") @db.Uuid
-  bucketKey      String    @map("bucket_key")
-  thumbKey       String?   @map("thumb_key")
-  mime           String
-  sizeBytes      BigInt    @map("size_bytes")
-  sha256         Bytes
-  scanStatus     String    @default("pending") @map("scan_status")
-  exifStrippedAt DateTime? @map("exif_stripped_at") @db.Timestamptz(6)
-  rejectionReason String?  @map("rejection_reason")
-  retentionUntil DateTime  @map("retention_until") @db.Date
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  messageId       String?   @map("message_id") @db.Uuid
+  customerId      String?   @map("customer_id") @db.Uuid
+  bucketKey       String    @map("bucket_key")
+  thumbKey        String?   @map("thumb_key")
+  mime            String
+  sizeBytes       BigInt    @map("size_bytes")
+  sha256          Bytes
+  scanStatus      String    @default("pending") @map("scan_status")
+  exifStrippedAt  DateTime? @map("exif_stripped_at") @db.Timestamptz(6)
+  rejectionReason String?   @map("rejection_reason")
+  retentionUntil  DateTime  @map("retention_until") @db.Date
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   customer Customer? @relation(fields: [customerId], references: [id])
 
@@ -287,20 +300,21 @@ model Partner {
 }
 
 model Offer {
-  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  partnerId        String   @map("partner_id") @db.Uuid
+  id               String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  partnerId        String    @map("partner_id") @db.Uuid
   title            String
-  rulesMd          String   @map("rules_md")
-  discountType     String   @map("discount_type")
-  discountValue    Int      @default(0) @map("discount_value")
-  totalQuota       Int?     @map("total_quota")
-  perCustomerQuota Int      @default(1) @map("per_customer_quota")
-  emittedCount     Int      @default(0) @map("emitted_count")
-  startsAt         DateTime @map("starts_at") @db.Timestamptz(6)
-  endsAt           DateTime @map("ends_at") @db.Timestamptz(6)
-  status           String   @default("rascunho")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  rulesMd          String    @map("rules_md")
+  discountType     String    @map("discount_type")
+  discountValue    Int       @default(0) @map("discount_value")
+  totalQuota       Int?      @map("total_quota")
+  perCustomerQuota Int       @default(1) @map("per_customer_quota")
+  emittedCount     Int       @default(0) @map("emitted_count")
+  startsAt         DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt           DateTime  @map("ends_at") @db.Timestamptz(6)
+  status           String    @default("rascunho")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   partner Partner  @relation(fields: [partnerId], references: [id])
   coupons Coupon[]
@@ -309,20 +323,20 @@ model Offer {
 }
 
 model Coupon {
-  id                    String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  offerId               String    @map("offer_id") @db.Uuid
-  customerId            String    @map("customer_id") @db.Uuid
-  codeHmac              Bytes     @unique @map("code_hmac")
-  issuedAt              DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
-  expiresAt             DateTime  @map("expires_at") @db.Timestamptz(6)
-  redeemedAt            DateTime? @map("redeemed_at") @db.Timestamptz(6)
-  redeemedByPartnerUser String?   @map("redeemed_by_partner_user")
-  redeemedByPartnerUserId String? @map("redeemed_by_partner_user_id") @db.Uuid
+  id                      String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  offerId                 String    @map("offer_id") @db.Uuid
+  customerId              String    @map("customer_id") @db.Uuid
+  codeHmac                Bytes     @unique @map("code_hmac")
+  issuedAt                DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  expiresAt               DateTime  @map("expires_at") @db.Timestamptz(6)
+  redeemedAt              DateTime? @map("redeemed_at") @db.Timestamptz(6)
+  redeemedByPartnerUser   String?   @map("redeemed_by_partner_user")
+  redeemedByPartnerUserId String?   @map("redeemed_by_partner_user_id") @db.Uuid
   /// Sequencia do cupom dentro do par (oferta, cliente). Quem preenche e o gatilho
   /// coupons_cotas; o UNIQUE abaixo e o que aplica a cota por cliente de verdade.
-  sequencia             Int       @default(1) @db.SmallInt
+  sequencia               Int       @default(1) @db.SmallInt
   /// Entra no HMAC do codigo. Nao e segredo — o segredo e o pepper.
-  nonce                 String
+  nonce                   String
 
   offer      Offer        @relation(fields: [offerId], references: [id])
   customer   Customer     @relation(fields: [customerId], references: [id])
@@ -333,15 +347,15 @@ model Coupon {
 }
 
 model Raffle {
-  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  title              String
-  rulesMd            String    @map("rules_md")
-  prizeDescription   String    @map("prize_description")
-  eligibilityRef     String    @map("eligibility_ref")
-  seedCommitHash     Bytes?    @map("seed_commit_hash")
-  commitPublishedAt  DateTime? @map("commit_published_at") @db.Timestamptz(6)
-  drawAt             DateTime  @map("draw_at") @db.Timestamptz(6)
-  externalEntropyRef String?   @map("external_entropy_ref")
+  id                  String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  title               String
+  rulesMd             String    @map("rules_md")
+  prizeDescription    String    @map("prize_description")
+  eligibilityRef      String    @map("eligibility_ref")
+  seedCommitHash      Bytes?    @map("seed_commit_hash")
+  commitPublishedAt   DateTime? @map("commit_published_at") @db.Timestamptz(6)
+  drawAt              DateTime  @map("draw_at") @db.Timestamptz(6)
+  externalEntropyRef  String?   @map("external_entropy_ref")
   /// O seed fica cifrado entre o commit e a revelacao (§9.2).
   seedEnc             Bytes?    @map("seed_enc")
   seedRevealedAt      DateTime? @map("seed_revealed_at") @db.Timestamptz(6)
@@ -351,9 +365,10 @@ model Raffle {
   simulated           Boolean   @default(true)
   prizeImageKey       String?   @map("prize_image_key")
   opensAt             DateTime? @map("opens_at") @db.Timestamptz(6)
-  status             String    @default("rascunho")
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  status              String    @default("rascunho")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   snapshots RaffleSnapshot[]
   entries   RaffleEntry[]
@@ -416,30 +431,31 @@ model RaffleResult {
 }
 
 model Referral {
-  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  referrerCustomerId  String   @map("referrer_customer_id") @db.Uuid
-  referredDocHash     Bytes?   @map("referred_doc_hash")
+  id                  String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  referrerCustomerId  String    @map("referrer_customer_id") @db.Uuid
+  referredDocHash     Bytes?    @map("referred_doc_hash")
   /// Codigo do CLIENTE que indicou, repetido em todas as indicacoes dele.
   code                String
-  status              String   @default("enviado")
-  convertedContractId String?  @map("converted_contract_id") @db.Uuid
-  rewardStatus        String   @default("pendente") @map("reward_status")
-  rewardAmountCents   Int      @default(0) @map("reward_amount_cents")
+  status              String    @default("enviado")
+  convertedContractId String?   @map("converted_contract_id") @db.Uuid
+  rewardStatus        String    @default("pendente") @map("reward_status")
+  rewardAmountCents   Int       @default(0) @map("reward_amount_cents")
   referredAddressHash Bytes?    @map("referred_address_hash")
   referredDeviceHash  Bytes?    @map("referred_device_hash")
   rejectionReason     String?   @map("rejection_reason")
   convertedAt         DateTime? @map("converted_at") @db.Timestamptz(6)
   rewardedAt          DateTime? @map("rewarded_at") @db.Timestamptz(6)
   firstInvoicePaidAt  DateTime? @map("first_invoice_paid_at") @db.Timestamptz(6)
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  referrer          Customer  @relation(fields: [referrerCustomerId], references: [id])
-  convertedContract Contract? @relation(fields: [convertedContractId], references: [id])
+  referrer          Customer        @relation(fields: [referrerCustomerId], references: [id])
+  convertedContract Contract?       @relation(fields: [convertedContractId], references: [id])
   reward            ReferralReward?
 
-  @@index([code])
   @@unique([referrerCustomerId, referredDocHash])
+  @@index([code])
   @@map("referrals")
 }
 
@@ -456,10 +472,31 @@ model Video {
   publishedAt    DateTime? @map("published_at") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   views VideoView[]
 
   @@map("videos")
+}
+
+/// Cartão "Campanhas ativas" da home do app (migration 018). Não é dado do assinante.
+model Campaign {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  kind        String
+  title       String
+  subtitle    String?
+  imageKey    String?   @map("image_key")
+  action      String    @default("nenhuma")
+  linkUrl     String?   @map("link_url")
+  startsAt    DateTime  @default(now()) @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(6)
+  ordem       Int       @default(1) @db.SmallInt
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@map("campaigns")
 }
 
 model VideoView {
@@ -490,6 +527,7 @@ model PartnerUser {
   lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   partner Partner  @relation(fields: [partnerId], references: [id])
   baixas  Coupon[]
@@ -587,15 +625,15 @@ model Outbox {
 }
 
 model IdempotencyKey {
-  key            String    @id
-  actorKind      String    @map("actor_kind")
-  actorId        String?   @map("actor_id") @db.Uuid
+  key            String   @id
+  actorKind      String   @map("actor_kind")
+  actorId        String?  @map("actor_id") @db.Uuid
   route          String
-  requestHash    Bytes     @map("request_hash")
-  responseStatus Int?      @map("response_status") @db.SmallInt
-  responseBody   Json?     @map("response_body")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(6)
+  requestHash    Bytes    @map("request_hash")
+  responseStatus Int?     @map("response_status") @db.SmallInt
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
 
   @@map("idempotency_keys")
 }

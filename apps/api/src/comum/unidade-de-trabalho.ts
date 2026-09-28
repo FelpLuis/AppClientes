@@ -53,6 +53,16 @@ export class UnidadeDeTrabalho {
           'app.partner_id',
           ator.partnerId ?? '',
         );
+        // Departamentos do atendente (016). Lista separada por virgula porque
+        // `set_config` so guarda texto — `app_staff_canais()` refaz o array do outro
+        // lado. Sempre definido, inclusive vazio, pelo mesmo motivo do partner_id:
+        // sobra de conexao do pool nao pode virar escopo emprestado. Vazio NAO e
+        // "todos"; e "nenhum", e a politica nega.
+        await tx.$executeRawUnsafe(
+          'SELECT set_config($1, $2, true)',
+          'app.staff_channels',
+          (ator.canais ?? []).join(','),
+        );
 
         const auditar: Auditar = async (evento) => {
           await appendAudit(tx, {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RedeDaUpdown } from '../velocidade/rede-da-updown';
 
 /**
  * Configuracao validada na PARTIDA, nao no primeiro uso.
@@ -46,6 +47,9 @@ function paraSegundos(ttl: string): number {
 export const esquemaConfig = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
+  // 0.0.0.0 em desenvolvimento, para o celular na rede local alcançar a API. No
+  // servidor é 127.0.0.1: quem fala com a internet é o Caddy, com HTTPS.
+  HOST: z.string().min(1).default('0.0.0.0'),
   APP_URL: z.string().url().default('http://localhost:3000'),
 
   DATABASE_URL: z.string().min(1),
@@ -68,6 +72,16 @@ export const esquemaConfig = z.object({
   // Sessao do atendente e mais curta: o console fica aberto em maquina compartilhada
   // de operacao, e quem senta na cadeira depois nao herda o acesso.
   JWT_STAFF_TTL: z.string().default('8h').transform(paraSegundos),
+
+  // Segundo fator do console. Desligado por decisao do negocio para a demonstracao:
+  // a aprovacao acontece com um diretor digitando `admin`/`admin` no telao, e um
+  // codigo de 30 s no meio disso trava a apresentacao. O caminho do TOTP continua
+  // inteiro no codigo, atras desta chave.
+  //
+  // TODO(seguranca): `STAFF_MFA=true` antes de qualquer ambiente compartilhado —
+  // quem entra no console le a conversa dos assinantes do departamento dele, e o
+  // administrador le a de todos. A conta `admin` sai junto.
+  STAFF_MFA: booleanoDeEnv(false),
   JWT_REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(30),
 
   SMTP_HOST: z.string().min(1).default('localhost'),
@@ -109,19 +123,68 @@ export const esquemaConfig = z.object({
     .string()
     .url()
     .default('https://g.page/r/updown-internet/review'),
-  URL_SITE: z.string().url().default('https://updown.net.br'),
+  URL_SITE: z.string().url().default('https://www.updowntelecom.com.br'),
 
   // --- Integracoes (§3.3) ---
-  // `mock` ate existir credencial de homologacao. O modo `real` so passa quando a
-  // implementacao existir; ate la, subir com ele e prometer o que nao entregamos.
-  IXC_MODE: z.enum(['mock', 'real']).default('mock'),
-  GENIEACS_MODE: z.enum(['mock', 'real']).default('mock'),
-
-  // Latencia e falha simuladas do adaptador falso. Nao sao enfeite: e com elas que
-  // a UI mostra estado de espera e caminho de erro antes de existir integracao real.
-  MOCK_LATENCY_MS_MIN: z.coerce.number().int().nonnegative().default(800),
-  MOCK_LATENCY_MS_MAX: z.coerce.number().int().nonnegative().default(2500),
-  MOCK_FAILURE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+  // Webservice v1 do IXC, caminho completo, e o token do painel no formato
+  // `<id>:<chave>`. A partida exige os dois (a conferencia esta logo abaixo do
+  // esquema).
+  IXC_BASE_URL: z.string().default(''),
+  IXC_TOKEN: z.string().default(''),
+  // Login do app conferido no IXC a cada entrada, por decisao do negocio. E uma
+  // excecao consciente ao §3.3 ("nenhuma chamada externa no ciclo de request"):
+  // com o IXC fora do ar, ninguem entra. Por isso o tempo limite e curto — melhor
+  // "nao conseguimos agora, tente de novo" em 6 s do que o cliente olhando para
+  // uma roda por meio minuto.
+  IXC_LOGIN_TIMEOUT_MS: z.coerce.number().int().positive().default(6000),
+  // Desbloqueio de confianca: ESCRITA no ERP de quem fatura. Decisao do negocio em
+  // 23/09/2026: o IXC manda nas regras (prazo e limite), e o app so oferece o
+  // desbloqueio para contrato bloqueado.
+  // O desbloqueio levou 5,3 s medido em producao; 20 s cobre o pior caso sem deixar
+  // o cliente olhando uma roda por um minuto.
+  IXC_ACAO_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
+  // NBI do GenieACS (a porta 7557, nao a 3000 da interface web) e a credencial
+  // Basic, quando houver. Muita instalacao deixa o NBI sem autenticacao atras do
+  // firewall: usuario vazio significa "sem cabecalho Authorization", nao "usuario
+  // em branco". A partida exige o endereco (a conferencia esta logo abaixo do
+  // esquema).
+  GENIEACS_BASE_URL: z.string().default(''),
+  GENIEACS_USER: z.string().default(''),
+  GENIEACS_PASSWORD: z.string().default(''),
+  // Abaixo dos 10 s do disjuntor de proposito: o timeout de dentro precisa estourar
+  // primeiro para o erro dizer "o ACS nao respondeu", e nao "o circuito abriu".
+  GENIEACS_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+  // Quanto tempo sem `_lastInform` ja conta como aparelho fora do ar. O GenieACS
+  // nao guarda um booleano "online": guarda quando o aparelho falou pela ultima
+  // vez, e quem decide o que e "faz tempo" e quem configurou o `informInterval`.
+  // 15 min cobre o intervalo de 5 min que a maioria das ONUs usa, com folga para
+  // dois informes perdidos.
+  GENIEACS_OFFLINE_APOS_MINUTOS: z.coerce.number().int().positive().default(15),
+  // O mapa contrato → aparelho vive no Redis para nao consultar IXC e ACS de novo
+  // a cada toque de botao. Uma hora: trocar a ONU de um cliente e raro, e o pior
+  // caso de um mapa velho e um "nao achamos seu aparelho" que se conserta sozinho
+  // na hora seguinte.
+  GENIEACS_CACHE_SEGUNDOS: z.coerce.number().int().nonnegative().default(3600),
+  // Instancias de WLANConfiguration (TR-098) que recebem a senha nova. O padrao
+  // `1,5` e a rede principal de 2,4 GHz e a de 5 GHz na ZTE de banda dupla: as
+  // instancias 2 a 4 e 6 a 8 sao as redes de convidado, que o cliente nao pediu
+  // para mexer. Firmware que mapeia diferente se conserta aqui, sem recompilar.
+  GENIEACS_WLAN_INSTANCIAS: z
+    .string()
+    .default('1,5')
+    .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
+  // O mesmo, para aparelho que responde em TR-181: um AccessPoint por faixa.
+  GENIEACS_WIFI_ACCESSPOINTS: z
+    .string()
+    .default('1,2')
+    .transform((v) => v.split(',').map((n) => n.trim()).filter(Boolean)),
+  // Potencia optica da ONU. Vazio por padrao e de propOsito: o caminho e a unidade
+  // mudam por fabricante, e numero errado com cara de certo e pior que numero
+  // nenhum. Veja `sinalDe()` em genieacs.real.ts.
+  // TODO(negocio): confirmar caminho e unidade com quem opera a OLT.
+  GENIEACS_CAMINHO_SINAL: z.string().default(''),
+  // Para base que guarda decimos (10) ou centesimos (100) de dBm.
+  GENIEACS_SINAL_DIVISOR: z.coerce.number().positive().default(1),
 
   // --- Regras da liberacao de 48 h (§4.3) ---
   // TODO(negocio): numeros sugeridos, pendentes de confirmacao do Financeiro.
@@ -135,11 +198,36 @@ export const esquemaConfig = z.object({
 
   // Origens que podem chamar a API pelo navegador. Lista explicita, nunca "*":
   // com "*" qualquer pagina aberta pelo cliente conversaria com a API em nome dele.
+  // Faixas da rede da UpDown (publicas, CGNAT e internas), para o "Meu Wi-Fi" do app
+  // dizer se o Wi-Fi em que o cliente esta e o nosso. Vazio = o app so diz Wi-Fi ou 4G.
+  // TODO(negocio): a Operacao confirma a lista completa de blocos e pools de CGNAT.
+  REDE_UPDOWN_CIDRS: z
+    .string()
+    .default('')
+    .transform((v) => v.split(',').map((c) => c.trim()).filter(Boolean))
+    .superRefine((cidrs, ctx) => {
+      try {
+        new RedeDaUpdown(cidrs);
+      } catch (e) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: (e as Error).message });
+      }
+    }),
   CORS_ORIGENS: z
     .string()
     .default('http://localhost:5000,http://127.0.0.1:5000,http://localhost:3002')
     .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)),
-});
+})
+  // Sem endereco ou sem token a API subiria prometendo o que nao entrega: o cliente
+  // digita a senha e recebe "nao conseguimos agora" para sempre. Melhor nao subir.
+  // O GenieACS entra na mesma regra; o aparelho e achado pelo login PPPoE, que vem
+  // do IXC, entao os dois andam juntos.
+  .superRefine((c, ctx) => {
+    for (const chave of ['IXC_BASE_URL', 'IXC_TOKEN', 'GENIEACS_BASE_URL'] as const) {
+      if (!c[chave]) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [chave], message: 'obrigatorio' });
+      }
+    }
+  });
 
 export type Config = z.infer<typeof esquemaConfig>;
 

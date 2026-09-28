@@ -19,15 +19,28 @@ export interface ConteudoTokenDeAtendente {
   stf: true;
   papel: string;
   perm: string[];
+  /**
+   * Departamentos do papel (§6.2). Vai DENTRO do token, junto das permissões, para
+   * a API não consultar o banco a cada requisição só para montar o `WHERE` da fila.
+   * Trocar o papel de alguém corta as sessões abertas, então o escopo aqui nunca
+   * sobrevive mais que o tempo entre a alteração e o corte.
+   */
+  can: string[];
 }
 
 /**
- * Login do atendente: senha Argon2id + TOTP obrigatório (§6.1).
+ * Login do atendente: senha Argon2id e, com `STAFF_MFA=true`, TOTP (§6.1).
  *
- * Duas etapas de propósito. A primeira confere a senha e, se o atendente ainda não tem
- * segundo fator, devolve o segredo para ele cadastrar no aplicativo autenticador. A
- * segunda exige o código. Quem entra aqui vê o chamado de todo assinante — senha
- * sozinha não abre essa porta.
+ * Com o segundo fator ligado são duas etapas, de propósito: a primeira confere a senha
+ * e, se o atendente ainda não tem segundo fator, devolve o segredo para ele cadastrar
+ * no aplicativo autenticador; a segunda exige o código.
+ *
+ * Com `STAFF_MFA=false` — o padrão desta versão de demonstração — a senha basta e a
+ * primeira etapa já devolve a sessão. A trava foi desligada a pedido do negócio, para
+ * a aprovação acontecer com uma conta curta digitada no telão. Ela não foi apagada:
+ * quem entra aqui lê a conversa de todo assinante do departamento dele, e em ambiente
+ * compartilhado senha sozinha não pode abrir essa porta.
+ * TODO(segurança): religar antes disso acontecer.
  */
 @Injectable()
 export class AtendenteAuthService {
@@ -65,6 +78,32 @@ export class AtendenteAuthService {
         .verify(atendente.passwordHash, dados.senha)
         .catch(() => false);
       if (!senhaConfere) return recusar('senha');
+
+      // Segundo fator desligado: a senha basta e a sessão sai aqui. O registro em
+      // auditoria diz `mfa: false` — quem ler a cadeia depois precisa saber que
+      // aquele acesso passou sem o segundo fator, e não descobrir isso por dedução.
+      if (!config().STAFF_MFA) {
+        await tx.staffUser.update({
+          where: { id: atendente.id },
+          data: { lastLoginAt: new Date() },
+        });
+        await auditar({
+          action: 'staff.login',
+          entity: 'staff_user',
+          entityId: atendente.id,
+          after: { email: atendente.email, papel: atendente.role.key, mfa: false },
+        });
+        return {
+          atendente: {
+            id: atendente.id,
+            nome: atendente.name,
+            email: atendente.email,
+            papel: atendente.role.key,
+            permissoes: atendente.role.permissions,
+            canais: atendente.role.channels,
+          },
+        } as const;
+      }
 
       // Primeiro acesso: entrega o segredo do TOTP e para aqui. O atendente cadastra
       // no aplicativo e volta com o código — não existe login sem segundo fator.
@@ -126,7 +165,7 @@ export class AtendenteAuthService {
         action: 'staff.login',
         entity: 'staff_user',
         entityId: atendente.id,
-        after: { email: atendente.email, papel: atendente.role.key },
+        after: { email: atendente.email, papel: atendente.role.key, mfa: true },
       });
 
       return {
@@ -136,6 +175,7 @@ export class AtendenteAuthService {
           email: atendente.email,
           papel: atendente.role.key,
           permissoes: atendente.role.permissions,
+          canais: atendente.role.channels,
         },
       } as const;
     });
@@ -144,7 +184,13 @@ export class AtendenteAuthService {
     // sobreviver à resposta de erro. Mesma lição do reuso de refresh na sessão 2.
     if ('erro' in resultado) {
       this.logger.warn({ email: dados.email, ip: ctx.ip }, 'login de atendente recusado');
-      throw new UnauthorizedException({ mensagem: 'E-mail, senha ou código não conferem.' });
+      // Com o segundo fator desligado, citar "código" mandaria o atendente procurar
+      // um campo que a tela não tem.
+      throw new UnauthorizedException({
+        mensagem: config().STAFF_MFA
+          ? 'E-mail, senha ou código não conferem.'
+          : 'Usuário ou senha não conferem.',
+      });
     }
     if ('desafio' in resultado && resultado.desafio) return resultado.desafio;
 
@@ -153,6 +199,7 @@ export class AtendenteAuthService {
       stf: true,
       papel: resultado.atendente.papel,
       perm: resultado.atendente.permissoes,
+      can: resultado.atendente.canais,
     };
 
     return {

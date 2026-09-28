@@ -1,6 +1,14 @@
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { ZodTypeAny } from 'zod';
-import { pedirOtp, respostaPedirOtp, renovarSessao, sessao, verificarOtp } from './auth';
+import {
+  pedirOtp,
+  renovarSessao,
+  respostaPedirOtp,
+  senhaDoAppTrocada,
+  sessao,
+  trocarSenhaDoApp,
+  verificarOtp,
+} from './auth';
 import { abrirChamado, chamado, consultaChamados, fecharChamado, itemDaFila } from './tickets';
 import {
   comandoWs,
@@ -66,7 +74,12 @@ import {
   saldoDeLiberacao,
   statusDoAparelho,
   trocarSenhaDoWifi,
+  wifiAtual,
+  redeWifi,
 } from './autoatendimento';
+import { fatura, linkDoBoleto, listaDeFaturas, pixDaFatura, situacaoDaFatura } from './financeiro';
+import { origemDaConexao, pingDeVelocidade, uploadDeVelocidade } from './velocidade';
+import { campanhaDoApp } from './administracao';
 /**
  * Registro dos contratos, por nome.
  *
@@ -84,6 +97,8 @@ export const REGISTRO_DE_CONTRATOS = {
   VerificarOtp: verificarOtp,
   RenovarSessao: renovarSessao,
   Sessao: sessao,
+  TrocarSenhaDoApp: trocarSenhaDoApp,
+  SenhaDoAppTrocada: senhaDoAppTrocada,
   AbrirChamado: abrirChamado,
   Chamado: chamado,
   ItemDaFila: itemDaFila,
@@ -149,10 +164,23 @@ export const REGISTRO_DE_CONTRATOS = {
   StatusDoAparelho: statusDoAparelho,
   PedirReboot: pedirReboot,
   TrocarSenhaDoWifi: trocarSenhaDoWifi,
+  RedeWifi: redeWifi,
+  SituacaoDaFatura: situacaoDaFatura,
+  Fatura: fatura,
+  ListaDeFaturas: listaDeFaturas,
+  LinkDoBoleto: linkDoBoleto,
+  PixDaFatura: pixDaFatura,
+  WifiAtual: wifiAtual,
   AcaoNoAparelho: acaoNoAparelho,
   SaldoDeLiberacao: saldoDeLiberacao,
   PedirLiberacao: pedirLiberacao,
   LiberacaoConcedida: liberacaoConcedida,
+
+  PingDeVelocidade: pingDeVelocidade,
+  OrigemDaConexao: origemDaConexao,
+  UploadDeVelocidade: uploadDeVelocidade,
+
+  CampanhaDoApp: campanhaDoApp,
 } as const;
 export type NomeDeContrato = keyof typeof REGISTRO_DE_CONTRATOS;
 /**

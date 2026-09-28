@@ -1,12 +1,15 @@
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { LiberacaoConcedida, SaldoDeLiberacao } from '@updown/contracts';
-import type { Ator } from '../comum/contexto';
+import { ATOR_SISTEMA, type Ator } from '../comum/contexto';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { EventosService } from '../eventos/eventos.service';
 import { IXC } from '../integracoes/integracoes.module';
-import { FalhaDeIntegracao, type IxcPort } from '../integracoes/portas';
+import { FalhaDeIntegracao, type IxcPort, type SituacaoFinanceira } from '../integracoes/portas';
 import { avaliarLiberacao, type SituacaoDoContrato } from './politica-liberacao';
+
+/** Liberação que chegou ao fim do prazo: sai do índice de "ativa", mas conta no ano. */
+const MOTIVO_VENCEU = 'venceu';
 
 /**
  * Liberação de 48 h (§4.3).
@@ -38,8 +41,13 @@ export class LiberacaoService {
 
   /** O saldo aparece ANTES de o cliente pedir (§4.3) — evita pedir e ouvir não. */
   async saldo(ator: Ator, contratoId: string): Promise<SaldoDeLiberacao> {
+    await this.uow.executar(ator, (tx) => this.exigirContrato(tx, contratoId));
+    // Com o IXC fora do ar o saldo ainda aparece, pela cópia local: é tela de
+    // consulta, e "não conseguimos agora" no lugar do cartão inteiro não ajuda.
+    const aoVivo = await this.situacaoAoVivo(contratoId).catch(() => null);
+
     return this.uow.executar(ator, async (tx) => {
-      const situacao = await this.situacaoDoContrato(tx, contratoId);
+      const situacao = await this.situacaoDoContrato(tx, contratoId, aoVivo);
       const veredito = avaliarLiberacao(situacao, this.limites);
 
       return {
@@ -49,8 +57,34 @@ export class LiberacaoService {
         motivo: veredito.pode ? null : veredito.motivo,
         proximaLiberacaoEm: veredito.pode ? null : (veredito.proximaEm?.toISOString() ?? null),
         ativaAte: situacao.ativaAte?.toISOString() ?? null,
+        bloqueado: situacao.bloqueado,
+        simulado: false,
       } satisfies SaldoDeLiberacao;
     });
+  }
+
+  /**
+   * A situação na fonte da verdade, e a cópia local atualizada com ela.
+   *
+   * É chamada externa dentro do request, exceção consciente ao §3.3, como o login da
+   * Central: o cliente precisa ver agora se está bloqueado, e o app espera a
+   * resposta na mesma tela. Decisão de 23/09/2026, registrada em docs/PROGRESSO.md.
+   */
+  private async situacaoAoVivo(contratoId: string): Promise<SituacaoFinanceira | null> {
+    const s = await this.ixc.situacaoFinanceira(contratoId);
+    await this.uow.executar(ATOR_SISTEMA, async (tx) => {
+      const atual = await tx.contract.findUnique({ where: { id: contratoId }, select: { status: true } });
+      if (!atual) return;
+      // Só alterna entre bloqueado e ativo: suspenso e cancelado são decisões que o
+      // espelho do IXC traz pela sincronização, não esta consulta.
+      const status =
+        s.bloqueado ? 'bloqueado' : atual.status === 'bloqueado' ? 'ativo' : atual.status;
+      await tx.contract.update({
+        where: { id: contratoId },
+        data: { status, isDelinquent: s.inadimplente, daysOverdue: s.diasEmAtraso },
+      });
+    });
+    return s;
   }
 
   async conceder(
@@ -59,8 +93,36 @@ export class LiberacaoService {
     dados: { chamadoId?: string },
     chaveDeIdempotencia: string,
   ): Promise<LiberacaoConcedida> {
-    // A chamada ao IXC acontece ANTES da transação: manter uma transação aberta
-    // durante 2,5 s de rede prende conexão do pool e aumenta a janela de corrida.
+    await this.uow.executar(ator, (tx) => this.exigirContrato(tx, contratoId));
+    const aoVivo = await this.situacaoAoVivo(contratoId).catch((erro: unknown) => {
+      if (erro instanceof FalhaDeIntegracao) {
+        throw new ConflictException({ mensagem: erro.mensagemParaOCliente });
+      }
+      throw erro;
+    });
+
+    // A regra do app ANTES do IXC. Na ordem inversa, uma recusa daqui chegaria
+    // depois de o IXC já ter desbloqueado — o cliente leria "não pode" com o
+    // desbloqueio de confiança dele gasto.
+    const previa = await this.uow.executar(ator, async (tx, auditar) => {
+      const veredito = avaliarLiberacao(
+        await this.situacaoDoContrato(tx, contratoId, aoVivo),
+        this.limites,
+      );
+      if (!veredito.pode) {
+        await auditar({
+          action: 'trust_release.denied',
+          entity: 'contract',
+          entityId: contratoId,
+          after: { motivo: veredito.motivo, restantes: veredito.restantesNoAno, origem: 'app' },
+        });
+      }
+      return veredito;
+    });
+    if (!previa.pode) throw new ConflictException({ mensagem: previa.motivo });
+
+    // A chamada ao IXC acontece fora da transação: manter uma transação aberta
+    // durante segundos de rede prende conexão do pool e aumenta a janela de corrida.
     // Se o IXC recusar, nada é gravado.
     const noIxc = await this.ixc
       .liberarSinalPor48h(contratoId, chaveDeIdempotencia)
@@ -78,20 +140,20 @@ export class LiberacaoService {
       });
     }
 
+    // Liberação vencida sai do índice de "uma ativa por contrato". Sem isto a
+    // primeira liberação de um contrato bloqueava todas as seguintes para sempre: o
+    // índice só olha `revoked_at`, e nada preenchia o campo quando o prazo acabava.
+    // O motivo `venceu` mantém a liberação na conta do ano. Transação de sistema: é
+    // manutenção do histórico, não ação do cliente.
+    await this.uow.executar(ATOR_SISTEMA, (tx) =>
+      tx.trustRelease.updateMany({
+        where: { contractId: contratoId, revokedAt: null, expiresAt: { lte: new Date() } },
+        data: { revokedAt: new Date(), reason: MOTIVO_VENCEU },
+      }),
+    );
+
+    const veredito = previa;
     const resultado = await this.uow.executar(ator, async (tx, auditar) => {
-      const situacao = await this.situacaoDoContrato(tx, contratoId);
-      const veredito = avaliarLiberacao(situacao, this.limites);
-
-      if (!veredito.pode) {
-        await auditar({
-          action: 'trust_release.denied',
-          entity: 'contract',
-          entityId: contratoId,
-          after: { motivo: veredito.motivo, restantes: veredito.restantesNoAno },
-        });
-        return { recusa: veredito.motivo } as const;
-      }
-
       const expiraEm = noIxc.expiraEm ?? new Date(Date.now() + config().TRUST_RELEASE_HOURS * 3600_000);
 
       try {
@@ -103,7 +165,7 @@ export class LiberacaoService {
             actorId: ator.id!,
             ixcResponse: {
               protocolo: noIxc.protocoloNoIxc,
-              simulado: config().IXC_MODE === 'mock',
+              simulado: noIxc.simulado,
             },
           },
         });
@@ -150,7 +212,21 @@ export class LiberacaoService {
     return resultado.concedida;
   }
 
-  private async situacaoDoContrato(tx: Tx, contratoId: string): Promise<SituacaoDoContrato> {
+  private async exigirContrato(tx: Tx, contratoId: string): Promise<void> {
+    // A RLS já esconde contrato de outro cliente; aqui ele vira 404, não 403 — 403
+    // confirmaria que existe.
+    const existe = await tx.contract.findFirst({
+      where: { id: contratoId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!existe) throw new NotFoundException({ mensagem: 'Contrato não encontrado.' });
+  }
+
+  private async situacaoDoContrato(
+    tx: Tx,
+    contratoId: string,
+    aoVivo: SituacaoFinanceira | null,
+  ): Promise<SituacaoDoContrato> {
     const contrato = await tx.contract.findFirst({
       where: { id: contratoId, deletedAt: null },
       select: { status: true, isDelinquent: true },
@@ -159,9 +235,15 @@ export class LiberacaoService {
 
     const umAnoAtras = new Date(Date.now() - 365 * 86400_000);
     const agora = new Date();
+    const inadimplente = aoVivo?.inadimplente ?? contrato.isDelinquent;
 
     const doAno = await tx.trustRelease.findMany({
-      where: { contractId: contratoId, grantedAt: { gte: umAnoAtras }, revokedAt: null },
+      where: {
+        contractId: contratoId,
+        grantedAt: { gte: umAnoAtras },
+        // Vencida conta no ano; revogada por outro motivo (anulada, simulada) não.
+        OR: [{ revokedAt: null }, { reason: MOTIVO_VENCEU }],
+      },
       orderBy: { grantedAt: 'desc' },
       select: { grantedAt: true, expiresAt: true },
     });
@@ -170,8 +252,7 @@ export class LiberacaoService {
 
     // §4.3: liberação que venceu e o cliente segue inadimplente. Confiamos uma vez e
     // não fomos pagos — é o caso que a regra manda bloquear.
-    const vencidaSemPagamento =
-      contrato.isDelinquent && doAno.some((l) => l.expiresAt <= agora);
+    const vencidaSemPagamento = inadimplente && doAno.some((l) => l.expiresAt <= agora);
 
     return {
       concedidasNoAno: doAno.length,
@@ -180,6 +261,7 @@ export class LiberacaoService {
       ativaAte: ativa?.expiresAt ?? null,
       vencidaSemPagamento,
       contratoCancelado: contrato.status === 'cancelado',
+      bloqueado: aoVivo?.bloqueado ?? contrato.status === 'bloqueado',
     };
   }
 

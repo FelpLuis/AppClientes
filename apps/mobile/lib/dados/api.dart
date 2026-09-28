@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -110,8 +111,11 @@ class Api {
         'POST' => await _http.post(url, headers: cabecalhos, body: json),
         _ => throw ArgumentError('metodo $metodo nao suportado'),
       };
-    } catch (_) {
-      throw ErroDaApi.semRede();
+    } catch (e) {
+      // A causa vai junto: sem ela, socket recusado, texto claro barrado pelo
+      // Android e host errado viram a mesma frase, e não há como distinguir num
+      // aparelho que não está ligado na máquina.
+      throw ErroDaApi.semRede(detalhe: '$e');
     }
 
     if (resposta.statusCode == 401 && comAutenticacao && !jaRenovou && _sessao != null) {
@@ -177,21 +181,20 @@ class Api {
 /// Rotas do atendimento. Nomes em português, corpo e resposta tipados pelos
 /// contratos gerados — nenhuma tela monta JSON na mão.
 extension RotasDeAtendimento on Api {
-  Future<RespostaPedirOtp> pedirCodigo({required String documento, required String aparelho}) async {
-    final j = await _chamar('POST', '/auth/otp',
-        corpo: {'documento': documento, 'aparelho': aparelho}, comAutenticacao: false);
-    return RespostaPedirOtp.deJson(j as Map<String, dynamic>);
-  }
-
-  Future<Sessao> entrar({
+  /// Entrada com a credencial da Central do Assinante (a mesma do IXC).
+  ///
+  /// A senha entra por parâmetro e não é guardada em lugar nenhum do app — nem em
+  /// campo de objeto, nem no armazenamento seguro. O que sobrevive à chamada é a
+  /// sessão devolvida pelo servidor.
+  Future<Sessao> entrarComSenha({
     required String documento,
-    required String codigo,
+    required String senha,
     required String aparelho,
     required String plataforma,
   }) async {
-    final j = await _chamar('POST', '/auth/verify', comAutenticacao: false, corpo: {
+    final j = await _chamar('POST', '/auth/central', comAutenticacao: false, corpo: {
       'documento': documento,
-      'codigo': codigo,
+      'senha': senha,
       'aparelho': aparelho,
       'plataforma': plataforma,
       'versaoApp': Ambiente.versaoApp,
@@ -209,6 +212,19 @@ extension RotasDeAtendimento on Api {
       // para sair e a tela tem que obedecer.
     }
     await encerrarSessao();
+  }
+
+  /// Troca a senha de acesso — a mesma da Central do Assinante, gravada no IXC.
+  /// As duas senhas entram por parâmetro e saem daqui: nada no app as guarda.
+  Future<SenhaDoAppTrocada> trocarSenhaDoApp({
+    required String senhaAtual,
+    required String senhaNova,
+    required String idempotencia,
+  }) async {
+    final j = await _chamar('POST', '/auth/password',
+        idempotencia: idempotencia,
+        corpo: TrocarSenhaDoApp(senhaAtual: senhaAtual, senhaNova: senhaNova).paraJson());
+    return SenhaDoAppTrocada.deJson(j as Map<String, dynamic>);
   }
 
   Future<List<Chamado>> chamados({String? status, int limite = 20}) async {
@@ -275,6 +291,13 @@ extension RotasDeAtendimento on Api {
     return SorteioNaHome.deJson(j as Map<String, dynamic>);
   }
 
+  /// Campanhas publicadas pelo painel e dentro do período. Lista vazia esconde o
+  /// cartão da home.
+  Future<List<CampanhaDoApp>> campanhasAtivas() async {
+    final j = await _chamar('GET', '/content/campaigns') as List<dynamic>;
+    return j.map((e) => CampanhaDoApp.deJson(e as Map<String, dynamic>)).toList();
+  }
+
   Future<UploadAutorizado> autorizarUpload({required String mime, required int bytes}) async {
     final j = await _chamar('POST', '/media/presign', corpo: {'mime': mime, 'tamanhoBytes': bytes});
     return UploadAutorizado.deJson(j as Map<String, dynamic>);
@@ -328,17 +351,52 @@ extension RotasDeAutoatendimento on Api {
     return AcaoNoAparelho.deJson(j as Map<String, dynamic>);
   }
 
-  /// A senha vai no corpo e não volta de lá: o app não a guarda em lugar nenhum,
-  /// nem em campo de estado depois do envio (invariante 2).
-  Future<AcaoNoAparelho> trocarSenhaDoWifi(
+  /// Faturas do contrato, lidas no IXC na hora: em aberto primeiro, depois as pagas.
+  Future<ListaDeFaturas> faturas(String contratoId) async {
+    final j = await _chamar('GET', '/contracts/$contratoId/invoices');
+    return ListaDeFaturas.deJson(j as Map<String, dynamic>);
+  }
+
+  /// Link de 5 minutos para abrir o PDF da 2ª via no navegador do celular. O app
+  /// não baixa nem guarda o boleto: o navegador mostra, salva e compartilha.
+  Future<LinkDoBoleto> linkDoBoleto(String contratoId, String faturaId) async {
+    final j = await _chamar(
+        'GET', '/contracts/$contratoId/invoices/${Uri.encodeComponent(faturaId)}/boleto-link');
+    return LinkDoBoleto.deJson(j as Map<String, dynamic>);
+  }
+
+  Future<PixDaFatura> pixDaFatura(String contratoId, String faturaId) async {
+    final j = await _chamar(
+        'GET', '/contracts/$contratoId/invoices/${Uri.encodeComponent(faturaId)}/pix');
+    return PixDaFatura.deJson(j as Map<String, dynamic>);
+  }
+
+  /// Nome e senha atuais, lidos na ONU na hora. A resposta vai direto para a folha
+  /// que pediu e morre com ela — não vira campo de estado (invariante 2).
+  Future<WifiAtual> wifiAtual(String contratoId) async {
+    final j = await _chamar('GET', '/devices/$contratoId/wifi');
+    return WifiAtual.deJson(j as Map<String, dynamic>);
+  }
+
+  /// Senha e/ou nome das redes, numa tarefa só. A senha vai no corpo e não volta
+  /// de lá: o app não a guarda em lugar nenhum, nem depois do envio (invariante 2).
+  Future<AcaoNoAparelho> configurarWifi(
     String contratoId, {
-    required String novaSenha,
+    String? novaSenha,
+    String? novoSsid24,
+    String? novoSsid5,
     String? chamadoId,
     required String idempotencia,
   }) async {
     final j = await _chamar('POST', '/devices/$contratoId/wifi-password',
         idempotencia: idempotencia,
-        corpo: {'novaSenha': novaSenha, 'confirmado': true, 'chamadoId': ?chamadoId});
+        corpo: {
+          'novaSenha': ?novaSenha,
+          'novoSsid24': ?novoSsid24,
+          'novoSsid5': ?novoSsid5,
+          'confirmado': true,
+          'chamadoId': ?chamadoId,
+        });
     return AcaoNoAparelho.deJson(j as Map<String, dynamic>);
   }
 
@@ -461,5 +519,65 @@ extension RotasDeEngajamento on Api {
   Future<LinksDoApp> linksExternos() async {
     final j = await _chamar('GET', '/content/links');
     return LinksDoApp.deJson(j as Map<String, dynamic>);
+  }
+}
+
+/// Teste de velocidade contra o servidor da UpDown.
+extension RotasDeVelocidade on Api {
+  /// Uma ida e volta ao servidor do teste. Passa pela renovação do token, então
+  /// chamar isto antes do download garante que o token vale pelos próximos segundos.
+  Future<PingDeVelocidade> pingDeVelocidade() async {
+    final j = await _chamar('GET', '/velocidade/ping');
+    return PingDeVelocidade.deJson(j as Map<String, dynamic>);
+  }
+
+  /// Se o pedido saiu da rede da UpDown — o "é o nosso Wi-Fi?" do cartão Meu Wi-Fi.
+  Future<OrigemDaConexao> origemDaConexao() async {
+    final j = await _chamar('GET', '/velocidade/origem');
+    return OrigemDaConexao.deJson(j as Map<String, dynamic>);
+  }
+
+  /// Baixa [bytes] do servidor e avisa [aoReceber] a cada pedaço que chega.
+  ///
+  /// Fora do `_enviar` de propósito: aqui o corpo não é JSON, e ler 25 MB inteiros
+  /// na memória antes de contar faria o ponteiro do teste ficar parado e depois pular.
+  Future<int> baixarParaMedir(int bytes, void Function(int) aoReceber) async {
+    final pedido = http.Request('GET', _url('/velocidade/download', {'bytes': bytes}))
+      ..headers.addAll(_cabecalhos());
+    final http.StreamedResponse resposta;
+    try {
+      resposta = await _http.send(pedido);
+    } catch (e) {
+      throw ErroDaApi.semRede(detalhe: '$e');
+    }
+    if (resposta.statusCode >= 400) {
+      throw _erroDe(await http.Response.fromStream(resposta));
+    }
+    var recebidos = 0;
+    try {
+      await for (final pedaco in resposta.stream) {
+        recebidos += pedaco.length;
+        aoReceber(pedaco.length);
+      }
+    } catch (e) {
+      throw ErroDaApi.semRede(detalhe: '$e');
+    }
+    return recebidos;
+  }
+
+  /// Envia [dados] para o servidor, que conta e descarta.
+  Future<int> enviarParaMedir(Uint8List dados) async {
+    final http.Response resposta;
+    try {
+      resposta = await _http.post(
+        _url('/velocidade/upload'),
+        headers: {..._cabecalhos(), 'content-type': 'application/octet-stream'},
+        body: dados,
+      );
+    } catch (e) {
+      throw ErroDaApi.semRede(detalhe: '$e');
+    }
+    if (resposta.statusCode >= 400) throw _erroDe(resposta);
+    return dados.length;
   }
 }

@@ -26,6 +26,8 @@ const log = pino({
 });
 
 const PORTA = Number(process.env.WS_PORT ?? 3001);
+// Mesmo motivo do HOST da API: 127.0.0.1 no servidor, atrás do Caddy.
+const ENDERECO = process.env.WS_HOST ?? '0.0.0.0';
 const REDIS_URL = process.env.REDIS_URL;
 const JWT_SECRET = process.env.JWT_SECRET;
 const INTERVALO_DO_PING_MS = 30_000;
@@ -69,10 +71,34 @@ http.on('upgrade', (req, socket, cabeca) => {
     socket.destroy();
     return;
   }
-  wss.handleUpgrade(req, socket, cabeca, (ws) => {
-    wss.emit('connection', ws, req, identidade);
+  void atendenteRevogado(identidade).then((revogado) => {
+    if (revogado) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, cabeca, (ws) => {
+      wss.emit('connection', ws, req, identidade);
+    });
   });
 });
+
+/**
+ * O mesmo corte de sessao da API (`SessoesDeAtendente`): conta suspensa ou rebaixada
+ * nao pode seguir recebendo a fila pelo socket ate o token de 8 h vencer. Redis fora
+ * do ar fecha, como na API.
+ */
+async function atendenteRevogado(identidade: Identidade): Promise<boolean> {
+  if (identidade.tipo !== 'atendente') return false;
+  try {
+    const carimbo = await publicador.get(`staff:revogado:${identidade.atendenteId}`);
+    if (!carimbo) return false;
+    if (identidade.emitidoEm === undefined) return true;
+    return identidade.emitidoEm <= Number(carimbo);
+  } catch {
+    return true;
+  }
+}
 
 wss.on('connection', (socket: WebSocket, _req: unknown, identidade: Identidade) => {
   abrir(socket, identidade);
@@ -85,8 +111,13 @@ function enviar(socket: WebSocket, dados: unknown): void {
 function abrir(socket: WebSocket, identidade: Conexao['identidade']): void {
   const conexao: Conexao = { socket, identidade, salas: new Set(), vivo: true };
   salas.entrar(conexao);
-  log.debug({ cliente: identidade.customerId }, 'socket autenticado');
-  enviar(socket, { tipo: 'conectado', appInstallId: identidade.appInstallId });
+  if (identidade.tipo === 'atendente') {
+    log.debug({ atendente: identidade.atendenteId, canais: identidade.canais }, 'console conectado');
+    enviar(socket, { tipo: 'conectado', canais: identidade.canais });
+  } else {
+    log.debug({ cliente: identidade.customerId }, 'socket autenticado');
+    enviar(socket, { tipo: 'conectado', appInstallId: identidade.appInstallId });
+  }
 
   socket.on('pong', () => {
     conexao.vivo = true;
@@ -98,6 +129,17 @@ function abrir(socket: WebSocket, identidade: Conexao['identidade']): void {
       comando = comandoWs.parse(JSON.parse(bruto.toString()));
     } catch {
       enviar(socket, { tipo: 'erro', mensagem: 'Comando nao reconhecido.' });
+      return;
+    }
+
+    // Console: assinar e so "estou com esta conversa aberta" (para receber o digitando
+    // do cliente). Ele nao publica nada pelo socket: sem saber de quem e o chamado, o
+    // gateway nao teria como endereçar o envelope, e perguntar ao banco e justamente o
+    // que este processo nao faz.
+    if (identidade.tipo === 'atendente') {
+      if (comando.tipo === 'assinar') conexao.salas.add(comando.chamadoId);
+      else if (comando.tipo === 'desassinar') conexao.salas.delete(comando.chamadoId);
+      else if (comando.tipo === 'ping') enviar(socket, { tipo: 'pong' });
       return;
     }
 
@@ -135,7 +177,9 @@ function abrir(socket: WebSocket, identidade: Conexao['identidade']): void {
   });
 
   socket.on('close', () => {
-    for (const chamadoId of conexao.salas) void anunciarPresenca(conexao, chamadoId, false);
+    if (identidade.tipo === 'cliente') {
+      for (const chamadoId of conexao.salas) void anunciarPresenca(conexao, chamadoId, false);
+    }
     salas.sair(conexao);
   });
   socket.on('error', (erro) => log.warn({ erro: erro.message }, 'erro no socket'));
@@ -147,6 +191,7 @@ function abrir(socket: WebSocket, identidade: Conexao['identidade']): void {
  * nome de quem publica.
  */
 async function publicarDoCliente(conexao: Conexao, evento: EventoWs): Promise<void> {
+  if (conexao.identidade.tipo !== 'cliente') return;
   await publicador.publish(
     CANAL_EVENTOS,
     JSON.stringify({
@@ -180,7 +225,7 @@ function distribuir(bruto: string): void {
   const chamadoId = 'chamadoId' in evento ? evento.chamadoId : null;
   if (!chamadoId) return;
 
-  for (const destino of salas.destinatarios(para.customerId, chamadoId)) {
+  for (const destino of salas.destinatarios(para, chamadoId)) {
     enviar(destino.socket, evento);
   }
 }
@@ -188,13 +233,27 @@ function distribuir(bruto: string): void {
 /**
  * Derruba socket morto. Sem isto, celular que perde a rede sem fechar a conexao fica
  * ocupando memoria e recebendo mensagem que ninguem le — e a presenca mente.
+ *
+ * O socket do console tambem cai quando o token vence ou a conta e revogada: o
+ * handshake so confere uma vez, e a aba do atendente fica aberta o turno inteiro.
  */
 const vigia = setInterval(() => {
+  const agora = Math.floor(Date.now() / 1000);
   for (const conexao of salas.todas()) {
     if (!conexao.vivo) {
       conexao.socket.terminate();
       salas.sair(conexao);
       continue;
+    }
+    const { identidade } = conexao;
+    if (identidade.tipo === 'atendente') {
+      if (identidade.expiraEm !== undefined && identidade.expiraEm <= agora) {
+        conexao.socket.close(4401, 'sessao expirada');
+        continue;
+      }
+      void atendenteRevogado(identidade).then((revogado) => {
+        if (revogado) conexao.socket.close(4401, 'acesso alterado');
+      });
     }
     conexao.vivo = false;
     conexao.socket.ping();
@@ -211,7 +270,7 @@ async function iniciar(): Promise<void> {
       log.warn({ erro: erro instanceof Error ? erro.message : erro }, 'falha ao distribuir evento');
     }
   });
-  http.listen(PORTA, () => log.info(`ws-gw no ar em ws://localhost:${PORTA}/ws`));
+  http.listen(PORTA, ENDERECO, () => log.info(`ws-gw no ar em ws://localhost:${PORTA}/ws`));
 }
 
 iniciar().catch((erro: unknown) => {

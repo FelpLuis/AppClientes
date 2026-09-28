@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { ConsultaMensagens, EnviarMensagem, Mensagem, MidiaDaMensagem } from '@updown/contracts';
-import type { Ator } from '../comum/contexto';
+import { ATOR_SISTEMA, type Ator } from '../comum/contexto';
+import { filtroDeCanal } from '../comum/escopo-de-canal';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { EventosService } from '../eventos/eventos.service';
 import { MidiaService } from '../midia/midia.service';
@@ -15,16 +16,18 @@ export class MensagensService {
 
   async enviar(ator: Ator, chamadoId: string, dados: EnviarMensagem): Promise<Mensagem> {
     let donoDoChamado: string | null = null;
+    let canal: string | undefined;
 
     const mensagem = await this.uow.executar(ator, async (tx, auditar) => {
       // Sem contexto de RLS correto, este findFirst ja devolve vazio — a barreira do
       // banco vem antes da checagem da aplicacao, nao depois.
       const chamado = await tx.ticket.findFirst({
-        where: { id: chamadoId },
-        select: { id: true, status: true, customerId: true, firstResponseAt: true },
+        where: { id: chamadoId, ...filtroDeCanal(ator) },
+        select: { id: true, status: true, customerId: true, firstResponseAt: true, channel: true },
       });
       if (!chamado) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
       donoDoChamado = chamado.customerId;
+      canal = chamado.channel;
       if (chamado.status === 'fechado') {
         throw new BadRequestException({
           mensagem: 'Este chamado ja foi encerrado. Abra um novo para continuar.',
@@ -40,7 +43,7 @@ export class MensagensService {
         if (jaExiste) return this.paraMensagem(jaExiste, []);
       }
 
-      const midias = await this.midia.reservarParaMensagem(tx, ator, dados.midiaIds);
+      const midias = await this.midia.reservarParaMensagem(tx, chamado.customerId, dados.midiaIds);
 
       const criada = await tx.message.create({
         data: {
@@ -85,7 +88,7 @@ export class MensagensService {
 
     // Publicacao FORA da transacao: se publicasse dentro e a transacao desse rollback,
     // o app teria recebido uma mensagem que nao existe no banco.
-    await this.eventos.mensagemNova(donoDoChamado, chamadoId, mensagem);
+    await this.eventos.mensagemNova(donoDoChamado, chamadoId, mensagem, canal);
     return mensagem;
   }
 
@@ -98,7 +101,10 @@ export class MensagensService {
    */
   async listar(ator: Ator, chamadoId: string, consulta: ConsultaMensagens): Promise<Mensagem[]> {
     return this.uow.executar(ator, async (tx) => {
-      const chamado = await tx.ticket.findFirst({ where: { id: chamadoId }, select: { id: true } });
+      const chamado = await tx.ticket.findFirst({
+        where: { id: chamadoId, ...filtroDeCanal(ator) },
+        select: { id: true },
+      });
       if (!chamado) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
 
       const mensagens = await tx.message.findMany({
@@ -121,18 +127,50 @@ export class MensagensService {
     });
   }
 
+  /**
+   * Reenvia pelo socket uma mensagem cujo anexo acabou de ser liberado.
+   *
+   * O anexo nasce `pending` e so ganha URL depois da varredura (worker de midia). A
+   * mensagem, porem, sai na hora — com "processando" no lugar do arquivo. Sem este
+   * reenvio, o outro lado ficava com o "processando" ate recarregar a conversa: era o
+   * "o console nao carrega os anexos". App e console juntam pelo `id`, entao receber
+   * a mesma mensagem de novo atualiza a bolha em vez de duplicar.
+   */
+  async republicar(mensagemId: string): Promise<void> {
+    const dados = await this.uow.executar(ATOR_SISTEMA, async (tx) => {
+      const m = await tx.message.findFirst({ where: { id: mensagemId } });
+      if (!m) return null;
+      const chamado = await tx.ticket.findUnique({
+        where: { id: m.ticketId },
+        select: { customerId: true, channel: true },
+      });
+      if (!chamado) return null;
+      const midias = await this.midia.porMensagem(tx, [m.id]);
+      return { chamado, mensagem: this.paraMensagem(m, midias.get(m.id) ?? []) };
+    });
+    if (!dados) return;
+    await this.eventos.mensagemNova(
+      dados.chamado.customerId,
+      dados.mensagem.chamadoId,
+      dados.mensagem,
+      dados.chamado.channel,
+    );
+  }
+
   /** Marca como lidas e avisa o outro lado. So mensagens do interlocutor. */
   async marcarLidas(ator: Ator, chamadoId: string, mensagemIds: string[]): Promise<number> {
     const lidaEm = new Date();
     let dono: string | null = null;
+    let canal: string | undefined;
 
     const quantidade = await this.uow.executar(ator, async (tx) => {
       const chamado = await tx.ticket.findFirst({
-        where: { id: chamadoId },
-        select: { id: true, customerId: true },
+        where: { id: chamadoId, ...filtroDeCanal(ator) },
+        select: { id: true, customerId: true, channel: true },
       });
       if (!chamado) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
       dono = chamado.customerId;
+      canal = chamado.channel;
 
       const r = await tx.message.updateMany({
         where: {
@@ -148,7 +186,7 @@ export class MensagensService {
     });
 
     if (quantidade > 0) {
-      await this.eventos.mensagensLidas(dono, chamadoId, mensagemIds, lidaEm);
+      await this.eventos.mensagensLidas(dono, chamadoId, mensagemIds, lidaEm, canal);
     }
     return quantidade;
   }

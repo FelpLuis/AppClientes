@@ -1,0 +1,8 @@
+-- Desfaz a 019.
+
+ALTER TABLE plans DROP CONSTRAINT IF EXISTS plans_velocidade;
+ALTER TABLE plans DROP CONSTRAINT IF EXISTS plans_nome;
+ALTER TABLE plans
+  DROP COLUMN IF EXISTS ordem,
+  DROP COLUMN IF EXISTS highlights,
+  DROP COLUMN IF EXISTS subtitle;

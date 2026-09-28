@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EventoDeAuditoria, LinhaDoTempoDeAuditoria } from '@updown/contracts';
 import { verificarCadeia, type RegistroAuditoria } from '@updown/db';
 import type { Ator } from '../comum/contexto';
+import { exigirClienteNoEscopo } from '../comum/escopo-de-canal';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 
 interface LinhaBruta {
@@ -33,6 +34,13 @@ const RESUMO: Record<string, string> = {
   'staff.login': 'Atendente entrou no console',
   'staff.login_failed': 'Tentativa de login recusada',
   'staff.mfa_enrolled': 'Atendente cadastrou o segundo fator',
+  'staff.user_created': 'Criou uma conta do console',
+  'staff.user_renamed': 'Corrigiu o nome de uma conta',
+  'staff.role_changed': 'Alterou o papel de uma conta',
+  'staff.status_changed': 'Alterou o acesso de uma conta',
+  'staff.password_reset': 'Redefiniu a senha de uma conta',
+  'staff.mfa_reset': 'Zerou o segundo fator de uma conta',
+  'staff.user_removed': 'Removeu uma conta do console',
   'ticket.open': 'Abriu um chamado',
   'ticket.close': 'Encerrou o chamado',
   'ticket.transcript_sent': 'Recebeu a conversa por e-mail',
@@ -44,6 +52,8 @@ const RESUMO: Record<string, string> = {
   'media.deduplicated': 'Arquivo já existente, reaproveitado',
   'device.reboot': 'Pediu para reiniciar o aparelho',
   'device.wifi_password': 'Trocou a senha do Wi-Fi',
+  'device.wifi_ssid': 'Trocou o nome da rede Wi-Fi',
+  'device.wifi_read': 'Viu o nome e a senha do Wi-Fi',
   'device.finished': 'Ação no aparelho concluída',
   'device.failed': 'Ação no aparelho falhou',
   'trust_release.grant': 'Recebeu liberação de 48 h',
@@ -65,6 +75,16 @@ export class AuditoriaService {
 
   async doCliente(ator: Ator, customerId: string, limite = 200): Promise<LinhaDoTempoDeAuditoria> {
     return this.uow.executar(ator, async (tx) => {
+      // A linha do tempo junta login, chamado, ação no aparelho e liberação de sinal:
+      // é a visão mais completa que o console tem de uma pessoa. Quem não atende
+      // nenhum chamado dela não tem o que fazer aqui (§6.3).
+      //
+      // A consulta abaixo roda em SQL cru, e SQL cru não passa pelo `WHERE` que o
+      // Prisma monta — a RLS de `audit_log` também não recorta por departamento,
+      // porque o evento não tem canal. Então esta é a única barreira desta rota, e
+      // por isso ela vem antes da consulta, e não depois.
+      await exigirClienteNoEscopo(tx, ator, customerId);
+
       const linhas = await tx.$queryRawUnsafe<LinhaBruta[]>(CONSULTA, customerId, limite);
 
       // A verificação precisa da ordem de inserção, não da de exibição.

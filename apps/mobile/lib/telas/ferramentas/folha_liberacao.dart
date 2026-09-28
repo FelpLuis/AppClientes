@@ -34,7 +34,6 @@ class _FolhaDeLiberacaoState extends State<_FolhaDeLiberacao> {
   @override
   Widget build(BuildContext context) {
     final cores = Theme.of(context).colorScheme;
-    final restantesDepois = widget.saldo.restantesNoAno - 1;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -49,11 +48,11 @@ class _FolhaDeLiberacaoState extends State<_FolhaDeLiberacao> {
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
-                    'Liberar o sinal por 48 horas',
+                    'Desbloquear o sinal',
                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                   ),
                 ),
-                const SeloDemo(),
+                if (widget.saldo.simulado) const SeloDemo(),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(false),
                   icon: const Icon(Icons.close_rounded),
@@ -63,24 +62,15 @@ class _FolhaDeLiberacaoState extends State<_FolhaDeLiberacao> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Sua internet volta agora e fica ativa por 48 horas, para você ter tempo '
-              'de pagar a fatura em atraso.',
+              'Sua internet volta agora e fica liberada pelo prazo do desbloqueio de '
+              'confiança, para você ter tempo de pagar a fatura em atraso.',
               style: TextStyle(fontSize: 14, height: 1.5, color: cores.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
 
             _Ponto(
-              icone: Icons.confirmation_number_outlined,
-              texto: restantesDepois == 0
-                  ? 'Esta é a sua última liberação deste ano. Depois dela, só com o '
-                      'pagamento em dia.'
-                  : 'Depois desta, você fica com $restantesDepois '
-                      '${restantesDepois == 1 ? 'liberação' : 'liberações'} '
-                      'até o fim do período.',
-            ),
-            _Ponto(
               icone: Icons.schedule_rounded,
-              texto: 'Passadas as 48 horas, o sinal é bloqueado de novo se a fatura '
+              texto: 'Passado o prazo, o sinal é bloqueado de novo se a fatura '
                   'continuar em aberto.',
             ),
             _Ponto(
@@ -95,12 +85,9 @@ class _FolhaDeLiberacaoState extends State<_FolhaDeLiberacao> {
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: Text(
-                restantesDepois == 0
-                    ? 'Entendi que esta é a minha última liberação do ano'
-                    : 'Entendi que vou usar uma das minhas '
-                        '${widget.saldo.limiteAnual} liberações do ano',
-                style: const TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600),
+              title: const Text(
+                'Entendi que o sinal volta a ser bloqueado se a fatura continuar em aberto',
+                style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(height: 6),

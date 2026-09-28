@@ -30,3 +30,6 @@ coverage/
 
 # midia de demonstracao pesada
 docs/demo/*.mp4
+
+# pacote gerado para publicar o noc-portal no .14
+deploy/acs/portal.tgz

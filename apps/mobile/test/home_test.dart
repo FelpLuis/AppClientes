@@ -1,22 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:updown_assinante/dados/api.dart';
 import 'package:updown_assinante/dados/armazenamento.dart';
-import 'package:updown_assinante/dados/contratos.g.dart';
 import 'package:updown_assinante/dados/fila_local.dart';
 import 'package:updown_assinante/dados/ws.dart';
 import 'package:updown_assinante/estado/chamados_estado.dart';
+import 'package:updown_assinante/estado/conexao_estado.dart';
+import 'package:updown_assinante/estado/velocidade_estado.dart';
 import 'package:updown_assinante/estado/sessao_estado.dart';
 import 'package:updown_assinante/nucleo/tema.dart';
 import 'package:updown_assinante/telas/comum/widgets.dart';
-import 'package:updown_assinante/telas/inicio/cartao_canal.dart';
 import 'package:updown_assinante/telas/inicio/tela_inicio.dart';
 
 import 'ajuda_de_teste.dart';
 
 /// Monta a home com uma sessão já aberta e a rede de mentira.
-Future<ApiDeMentira> montarHome(WidgetTester tester, {bool empresa = false}) async {
+Future<ApiDeMentira> montarHome(
+  WidgetTester tester, {
+  bool empresa = false,
+  List<Object>? campanhas,
+}) async {
+  // Alta o bastante para a home inteira ser construída: numa lista, o que está fora
+  // da tela não existe para o `find`.
+  tester.view.physicalSize = const Size(1000, 3600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({});
+
   final rede = ApiDeMentira();
   final api = Api(armazenamento: ArmazenamentoEmMemoria(), cliente: rede);
   await api.definirSessao(sessaoDeTeste(empresa: empresa));
@@ -27,6 +39,8 @@ Future<ApiDeMentira> montarHome(WidgetTester tester, {bool empresa = false}) asy
   sessao.estado = EstadoDaEntrada.dentro;
 
   rede.responder('GET /tickets', <Object>[]);
+  if (campanhas != null) rede.responder('GET /content/campaigns', campanhas);
+  rede.responder('GET /contracts', [contratoDeTeste()]);
   rede.responder('GET /raffles/current', {
     'id': '55555555-5555-4555-8555-555555555555',
     'titulo': 'Sorteio de setembro',
@@ -45,6 +59,8 @@ Future<ApiDeMentira> montarHome(WidgetTester tester, {bool empresa = false}) asy
         Provider(create: (_) => FilaLocal()),
         ChangeNotifierProvider.value(value: sessao),
         ChangeNotifierProvider(create: (_) => ChamadosEstado(api: api, canal: canal)),
+        ChangeNotifierProvider(create: (_) => VelocidadeEstado()),
+        ChangeNotifierProvider<ConexaoEstado>(create: (_) => conexaoDeTeste(api)),
       ],
       child: MaterialApp(
         theme: nocTema(escuro: false),
@@ -57,51 +73,20 @@ Future<ApiDeMentira> montarHome(WidgetTester tester, {bool empresa = false}) asy
 }
 
 void main() {
-  testWidgets('mostra os seis canais de atendimento', (tester) async {
-    await montarHome(tester);
-
-    expect(find.byType(CartaoDeCanal), findsNWidgets(6));
-    for (final rotulo in const [
-      'Minha internet',
-      'Financeiro',
-      'Mudar de plano',
-      'Fale com a diretoria',
-      'Indique e ganhe',
-      'Cancelar',
-    ]) {
-      expect(find.text(rotulo), findsOneWidget, reason: 'faltou o canal $rotulo');
-    }
-  });
-
-  testWidgets('cancelamento não fica escondido', (tester) async {
-    // Esconder cancelamento gera reclamação em órgão de defesa do consumidor.
-    await montarHome(tester);
-    expect(find.text('Cancelar'), findsOneWidget);
-  });
-
   testWidgets('conta CNPJ mostra o selo empresarial', (tester) async {
     await montarHome(tester, empresa: true);
     expect(find.byType(SeloEmpresarial), findsOneWidget);
     expect(find.textContaining('Padaria Barbosa'), findsOneWidget);
   });
 
+  testWidgets('a home não oferece blocos para abrir conversa', (tester) async {
+    await montarHome(tester);
+    expect(find.text('Como podemos ajudar?'), findsNothing);
+  });
+
   testWidgets('conta CPF não mostra o selo empresarial', (tester) async {
     await montarHome(tester);
     expect(find.byType(SeloEmpresarial), findsNothing);
-  });
-
-  testWidgets('CNPJ destaca suporte e vendas, que são os canais prioritários', (tester) async {
-    await montarHome(tester, empresa: true);
-
-    final destacados = tester
-        .widgetList<CartaoDeCanal>(find.byType(CartaoDeCanal))
-        .where((c) => c.destaque)
-        .map((c) => c.canal)
-        .toSet();
-
-    // A promessa do selo precisa bater com a regra do backend: CNPJ em vendas ou
-    // suporte entra com priority = 1.
-    expect(destacados, {Canal.suporte, Canal.vendas});
   });
 
   testWidgets('o documento nunca aparece inteiro na home', (tester) async {
@@ -110,22 +95,49 @@ void main() {
     expect(find.textContaining('92999577893'), findsNothing);
   });
 
-  testWidgets('dado vindo de adaptador falso aparece com o selo DEMO', (tester) async {
-    await montarHome(tester);
-    // Um diretor não pode confundir dado simulado com dado real.
-    expect(find.byType(SeloDemo), findsWidgets);
-  });
-
   testWidgets('o cartão do sorteio mostra os bilhetes do banco', (tester) async {
     await montarHome(tester);
 
-    // O cartão fica abaixo dos seis canais: numa lista, o que está fora da tela
-    // ainda não foi construído, então é preciso rolar até ele. Arrastamos a lista
-    // externa direto —  não sabe escolher entre ela e a grade.
-    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
-    await tester.pumpAndSettle();
-
     expect(find.text('Sorteio de setembro'), findsOneWidget);
     expect(find.text('2 bilhetes'), findsOneWidget);
+  });
+
+  group('campanhas ativas', () {
+    Map<String, Object?> campanha(String id, String tipo, String titulo, {String? subtitulo}) => {
+          'id': id,
+          'tipo': tipo,
+          'titulo': titulo,
+          'subtitulo': subtitulo,
+          'imagemUrl': 'https://armazenamento.invalido/campanhas//imagem.png',
+          'acao': 'nenhuma',
+          'link': null,
+          'terminaEm': null,
+        };
+
+    testWidgets('sem campanha no ar, o cartão não aparece', (tester) async {
+      await montarHome(tester, campanhas: <Object>[]);
+      expect(find.text('Campanhas ativas'), findsNothing);
+    });
+
+    testWidgets('mostra a campanha publicada pelo painel, com o tipo e a descrição', (tester) async {
+      await montarHome(tester, campanhas: [
+        campanha('11111111-1111-4111-8111-111111111111', 'manutencao', 'Manutenção no Centro',
+            subtitulo: 'Terça, das 2h às 4h.'),
+      ]);
+      expect(find.text('Campanhas ativas'), findsOneWidget);
+      expect(find.text('Manutenção'), findsOneWidget);
+      expect(find.text('Terça, das 2h às 4h.'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Manutenção no Centro')), findsOneWidget);
+    });
+
+    testWidgets('com várias campanhas, conta a posição no carrossel', (tester) async {
+      await montarHome(tester, campanhas: [
+        campanha('11111111-1111-4111-8111-111111111111', 'sorteio', 'Sorteio de uma TV'),
+        campanha('22222222-2222-4222-8222-222222222222', 'marketing', 'Upgrade para 1 Giga'),
+      ]);
+      expect(find.text('1 de 2'), findsOneWidget);
+      // Desmonta a home para o carrossel parar de girar antes do fim do teste.
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }

@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { SorteioNoConsole } from '@updown/contracts';
+import { permite } from '@updown/contracts';
 import { Cabecalho } from '../../componentes/cabecalho';
 import { SeloDemo } from '../../componentes/selos';
-import { api, ErroDaApi } from '../../lib/api';
+import { api, ErroDaApi, sessaoGuardada } from '../../lib/api';
+import { Botao, Campo, ENTRADA, paraIso } from '../../componentes/painel';
 
 /**
  * Operação do sorteio (§9).
@@ -39,6 +41,21 @@ export default function Sorteios() {
     void carregar();
   }, [carregar]);
 
+  const podeExcluir = permite(sessaoGuardada()?.atendente.permissoes ?? [], 'raffle.write');
+
+  async function excluir(id: string) {
+    setOcupado(id);
+    setErro(null);
+    try {
+      await api.excluirSorteio(id);
+      setSorteios((antes) => antes.filter((s) => s.id !== id));
+    } catch (e) {
+      setErro(e instanceof ErroDaApi ? e.message : 'Não deu certo. Tente de novo.');
+    } finally {
+      setOcupado(null);
+    }
+  }
+
   async function executar(id: string, acao: () => Promise<SorteioNoConsole>) {
     setOcupado(id);
     setErro(null);
@@ -55,7 +72,7 @@ export default function Sorteios() {
   return (
     <>
       <Cabecalho />
-      <main className="mx-auto max-w-5xl p-6">
+      <main id="conteudo" className="mx-auto max-w-5xl p-6">
         <h1 className="text-2xl font-bold">Sorteios</h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--texto-suave)' }}>
           Quatro passos, nesta ordem, cada um irreversível: comprometer a semente, fechar a
@@ -70,6 +87,11 @@ export default function Sorteios() {
             {erro}
           </p>
         )}
+
+        <NovoSorteio
+          aoCriar={(s) => setSorteios((antes) => [s, ...antes])}
+          aoErrar={setErro}
+        />
 
         {carregando && (
           <p className="mt-6 text-sm" style={{ color: 'var(--texto-suave)' }}>
@@ -87,6 +109,7 @@ export default function Sorteios() {
               onFechar={() => executar(s.id, () => api.fecharSorteio(s.id))}
               onApurar={(entropia) => executar(s.id, () => api.apurarSorteio(s.id, entropia))}
               onRevelar={() => executar(s.id, () => api.revelarSorteio(s.id))}
+              onExcluir={podeExcluir ? () => excluir(s.id) : undefined}
             />
           ))}
         </div>
@@ -102,6 +125,7 @@ function Cartao({
   onFechar,
   onApurar,
   onRevelar,
+  onExcluir,
 }: {
   sorteio: SorteioNoConsole;
   ocupado: boolean;
@@ -109,6 +133,7 @@ function Cartao({
   onFechar: () => void;
   onApurar: (entropia: string) => void;
   onRevelar: () => void;
+  onExcluir?: () => void;
 }) {
   // Valor fixo na demonstração; em produção, o resultado da Loteria Federal da data.
   // Fica editável para o operador colar o número de verdade quando houver.
@@ -230,6 +255,21 @@ function Cartao({
           </a>
         )}
       </div>
+
+      {onExcluir && (
+        <div className="mt-4">
+          <Acao
+            ocupado={ocupado}
+            rotulo="Excluir sorteio"
+            explicacao={
+              sorteio.commitHash
+                ? 'Tira o sorteio do app e deste console. A página pública de verificação continua no ar: quem já tem o link segue conseguindo conferir.'
+                : 'Tira o sorteio do app e deste console.'
+            }
+            onClick={onExcluir}
+          />
+        </div>
+      )}
     </article>
   );
 }
@@ -297,6 +337,92 @@ function Acao({
         >
           Cancelar
         </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Criar sorteio. Nasce rascunho; o passo 1 (comprometer) já existe logo abaixo. Depois
+ * do commit, regra, prêmio e data não mudam mais — a API recusa.
+ */
+function NovoSorteio({
+  aoCriar,
+  aoErrar,
+}: {
+  aoCriar: (s: SorteioNoConsole) => void;
+  aoErrar: (m: string | null) => void;
+}) {
+  const vazio = { titulo: '', premio: '', regrasMd: '', sorteioEm: '', abreEm: '', autorizacao: '', valendo: false };
+  const [aberto, setAberto] = useState(false);
+  const [f, setF] = useState(vazio);
+  const [enviando, setEnviando] = useState(false);
+
+  async function criar() {
+    setEnviando(true);
+    aoErrar(null);
+    try {
+      const s = await api.criarSorteio({
+        titulo: f.titulo,
+        premio: f.premio,
+        regrasMd: f.regrasMd,
+        sorteioEm: paraIso(f.sorteioEm),
+        abreEm: f.abreEm ? paraIso(f.abreEm) : null,
+        numeroDaAutorizacao: f.autorizacao || null,
+        valendo: f.valendo,
+      });
+      aoCriar(s);
+      setF(vazio);
+      setAberto(false);
+    } catch (e) {
+      aoErrar(e instanceof ErroDaApi ? e.message : 'Não deu para criar o sorteio.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (!aberto) {
+    return (
+      <div className="mt-4">
+        <Botao onClick={() => setAberto(true)}>Novo sorteio</Botao>
+      </div>
+    );
+  }
+
+  const pronto = f.titulo.trim().length >= 3 && f.premio.trim().length >= 3 && f.regrasMd.trim().length >= 20 && f.sorteioEm;
+
+  return (
+    <div className="mt-4 rounded-lg border p-4" style={{ background: 'var(--superficie)', borderColor: 'var(--marca-vivid)' }}>
+      <h2 className="font-bold">Novo sorteio</h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <Campo rotulo="Título">
+          <input className={ENTRADA} maxLength={120} value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} />
+        </Campo>
+        <Campo rotulo="Prêmio" dica='Ex.: "Smart TV 50 polegadas"'>
+          <input className={ENTRADA} maxLength={200} value={f.premio} onChange={(e) => setF({ ...f, premio: e.target.value })} />
+        </Campo>
+        <Campo rotulo="Data do sorteio">
+          <input type="datetime-local" className={ENTRADA} value={f.sorteioEm} onChange={(e) => setF({ ...f, sorteioEm: e.target.value })} />
+        </Campo>
+        <Campo rotulo="Aparece no app a partir de" dica="Em branco = aparece já.">
+          <input type="datetime-local" className={ENTRADA} value={f.abreEm} onChange={(e) => setF({ ...f, abreEm: e.target.value })} />
+        </Campo>
+        <Campo rotulo="Nº da autorização legal" dica="Obrigatório para apurar um sorteio valendo.">
+          <input className={ENTRADA} maxLength={60} value={f.autorizacao} onChange={(e) => setF({ ...f, autorizacao: e.target.value })} />
+        </Campo>
+        <label className="mt-6 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={f.valendo} onChange={(e) => setF({ ...f, valendo: e.target.checked })} />
+          Sorteio valendo (sem marcar, roda como demonstração, com selo DEMO)
+        </label>
+      </div>
+      <div className="mt-3">
+        <Campo rotulo="Regras" dica="Quem participa, como se escolhe o ganhador, prazo para retirar o prêmio.">
+          <textarea className={ENTRADA} rows={5} value={f.regrasMd} onChange={(e) => setF({ ...f, regrasMd: e.target.value })} />
+        </Campo>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <Botao onClick={criar} desligado={!pronto || enviando}>Criar sorteio</Botao>
+        <Botao tipo="secundario" onClick={() => setAberto(false)}>Cancelar</Botao>
       </div>
     </div>
   );

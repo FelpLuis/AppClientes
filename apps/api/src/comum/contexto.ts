@@ -28,6 +28,14 @@ export interface Ator {
   /** Papel e permissoes do atendente. Vazios para o assinante. */
   papel?: string;
   permissoes?: string[];
+  /**
+   * Departamentos que o atendente atende — os canais de `tickets.channel`.
+   *
+   * `['*']` atende a todos. Ausente ou vazio NAO e "todos": e "nenhum", e a fila
+   * volta vazia. Um token emitido antes do departamento existir cai nesse caso de
+   * proposito — e o unico jeito de a omissao errar para o lado seguro.
+   */
+  canais?: string[];
 }
 
 export interface ContextoRequisicao {

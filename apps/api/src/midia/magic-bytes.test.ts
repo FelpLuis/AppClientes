@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectarMime, mimeCompativel } from './magic-bytes';
+import { detectarMime, mimeCompativel, mimeFinal } from './magic-bytes';
 
 const comCabecalho = (bytes: number[], recheio = 64) =>
   Buffer.concat([Buffer.from(bytes), Buffer.alloc(recheio)]);
@@ -70,5 +70,35 @@ describe('compatibilidade entre declarado e detectado', () => {
   it('familias diferentes nao sao compativeis', () => {
     expect(mimeCompativel('image/png', 'image/jpeg')).toBe(false);
     expect(mimeCompativel('image/jpeg', 'application/pdf')).toBe(false);
+  });
+});
+
+describe('audio gravado pelo app e pelo console', () => {
+  const ftyp = (marca: string) =>
+    Buffer.concat([Buffer.from([0, 0, 0, 0x1c]), Buffer.from(`ftyp${marca}`, 'latin1'), Buffer.alloc(32)]);
+
+  it('AAC do Android (MP4 mp42) passa como audio/mp4, nao como video', () => {
+    const detectado = detectarMime(ftyp('mp42'));
+    expect(detectado).toBe('video/mp4');
+    expect(mimeCompativel('audio/mp4', detectado!)).toBe(true);
+    expect(mimeFinal('audio/mp4', detectado!)).toBe('audio/mp4');
+  });
+
+  it('gravacao do Safari (iso5) e reconhecida', () => {
+    expect(detectarMime(ftyp('iso5'))).toBe('video/mp4');
+  });
+
+  it('Opus do navegador (WebM) declarado como webm passa', () => {
+    const detectado = detectarMime(comCabecalho([0x1a, 0x45, 0xdf, 0xa3]));
+    expect(mimeFinal('audio/webm', detectado!)).toBe('audio/webm');
+  });
+
+  it('WebM declarado como ogg continua recusado — era o defeito do app na web', () => {
+    const detectado = detectarMime(comCabecalho([0x1a, 0x45, 0xdf, 0xa3]));
+    expect(mimeCompativel('audio/ogg', detectado!)).toBe(false);
+  });
+
+  it('imagem continua com o tipo detectado, nao o declarado', () => {
+    expect(mimeFinal('image/png', 'image/jpeg')).toBe('image/jpeg');
   });
 });

@@ -1,7 +1,7 @@
 name: updown_assinante
 description: "App do assinante UpDown Internet — atendimento, autoatendimento e vantagens."
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.3.5+8
 
 environment:
   sdk: ^3.13.1
@@ -18,6 +18,8 @@ dependencies:
   intl: ^0.19.0
   web_socket_channel: ^3.0.1
   record: ^5.1.2
+  # Pasta temporária onde o Android grava a mensagem de voz antes de enviar.
+  path_provider: ^2.1.5
   just_audio: ^0.9.42
   shared_preferences: ^2.3.3
   connectivity_plus: ^6.1.0
@@ -27,6 +29,7 @@ dependencies:
   # Abre link no navegador do SISTEMA (§11). Nunca WebView: uma WebView que carrega
   # a sessao do app e navega para fora e a porta mais barata para roubar sessao.
   url_launcher: ^6.3.1
+  video_player: ^2.14.0
 
 dev_dependencies:
   flutter_test:

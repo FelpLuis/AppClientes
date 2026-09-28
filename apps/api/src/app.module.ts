@@ -11,7 +11,9 @@ import { ComumModule } from './comum/comum.module';
 import { EventosModule } from './eventos/eventos.module';
 import { IntegracoesModule } from './integracoes/integracoes.module';
 import { MidiaModule } from './midia/midia.module';
+import { VelocidadeModule } from './velocidade/velocidade.module';
 import { SorteioModule } from './sorteio/sorteio.module';
+import { AdministracaoModule } from './administracao/administracao.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { WorkersModule } from './workers/workers.module';
 import { ContextoMiddleware } from './comum/contexto.middleware';
@@ -75,9 +77,11 @@ import { SaudeService } from './saude/saude.service';
     AutoatendimentoModule,
     MidiaModule,
     SorteioModule,
+    AdministracaoModule,
     ClubeModule,
     IndicacaoModule,
     ConteudoModule,
+    VelocidadeModule,
     WorkersModule,
   ],
   controllers: [SaudeController],

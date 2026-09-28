@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
@@ -70,6 +71,17 @@ class _TelaPlanosState extends State<TelaPlanos> {
     }
   }
 
+  /// Site no navegador do sistema, nunca em WebView — ver `CartaoDeLinks`.
+  Future<void> _abrirSite(String url) async {
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)
+        .catchError((_) => false);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não consegui abrir o navegador deste aparelho.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = _vitrine;
@@ -133,9 +145,14 @@ class _TelaPlanosState extends State<TelaPlanos> {
                                     ),
                                 ],
                               ),
+                              if (p.subtitulo != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(p.subtitulo!, style: const TextStyle(fontSize: 13)),
+                                ),
                               const SizedBox(height: 4),
                               Text(
-                                '${p.descidaMbps} Mega de descida · ${p.subidaMbps} de subida',
+                                '${velocidade(p.descidaMbps)} de descida · ${velocidade(p.subidaMbps)} de subida',
                                 style: TextStyle(color: cores.onSurfaceVariant, fontSize: 13),
                               ),
                               const SizedBox(height: 10),
@@ -182,13 +199,26 @@ class _TelaPlanosState extends State<TelaPlanos> {
                     const SizedBox(height: 8),
                     Text(
                       'Ao pedir, abrimos um chamado em Vendas com o seu protocolo. Você acompanha '
-                      'a conversa pela tela inicial, como qualquer outro atendimento.',
+                      'a conversa na aba Atendimento, como qualquer outro atendimento.',
                       style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => _abrirSite(v.urlDoSite),
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: const Text('Ver os planos no site da UpDown'),
                     ),
                   ],
                 ),
     );
   }
+}
+
+/// "600 Mega", "1 Giga" — como o site escreve. "1000 Mega" parece erro de digitação.
+String velocidade(int mbps) {
+  if (mbps >= 1000 && mbps % 1000 == 0) return '${mbps ~/ 1000} Giga';
+  if (mbps >= 1000) return '${(mbps / 1000).toStringAsFixed(1).replaceAll('.', ',')} Giga';
+  return '$mbps Mega';
 }
 
 String _reais(int centavos) =>

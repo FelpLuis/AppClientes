@@ -276,20 +276,22 @@ describe('4. prioridade do CNPJ na fila', () => {
     // A fila e do atendente. A autenticacao de atendente por HTTP e da sessao 4,
     // entao aqui exercitamos o servico com um ator 'staff' — a ordenacao, o indice
     // parcial e o mascaramento do documento sao os mesmos que o console vai usar.
+    //
+    // `canais: ['*']` e o supervisor: o que este teste mede e a ORDEM da fila, e um
+    // ator restrito a um departamento mediria outra coisa. O recorte por
+    // departamento tem suite propria (`departamento-do-atendente.e2e-spec.ts`).
+    const supervisor = { kind: 'staff' as const, id: null, customerId: null, canais: ['*'] };
     const fila = await comContexto(
       {
         requestId: randomUUID(),
-        ator: { kind: 'staff', id: null, customerId: null },
+        ator: supervisor,
         ip: null,
         userAgent: null,
       },
       () =>
         app
           .get(TicketsService)
-          .fila(
-            { kind: 'staff', id: null, customerId: null },
-            { canal: 'suporte', apenasMeus: false, limite: 100 },
-          ),
+          .fila(supervisor, { canal: 'suporte', apenasMeus: false, limite: 100 }),
     );
 
     const posCnpj = fila.findIndex((t) => t.id === doCnpj.body.id);

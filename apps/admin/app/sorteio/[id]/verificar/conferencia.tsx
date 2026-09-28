@@ -113,7 +113,7 @@ export function Conferencia({ prova }: { prova: ProvaDoSorteio }) {
           className="mt-8 rounded-lg p-5"
           style={
             resultado.tudoConfere
-              ? { background: '#e7f7ee', border: '2px solid var(--sucesso)' }
+              ? { background: 'var(--sucesso-fundo)', border: '2px solid var(--sucesso)' }
               : { background: 'var(--perigo-fundo)', border: '2px solid var(--perigo)' }
           }
         >
@@ -224,7 +224,7 @@ function Passo({
             {confere === true && (
               <span
                 className="rounded px-2 py-0.5 text-[11px] font-bold"
-                style={{ background: '#e7f7ee', color: 'var(--sucesso)' }}
+                style={{ background: 'var(--sucesso-fundo)', color: 'var(--sucesso)' }}
               >
                 confere
               </span>

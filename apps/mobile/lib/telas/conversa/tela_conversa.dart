@@ -9,6 +9,7 @@ import '../../dados/ws.dart';
 import '../../dados/api.dart';
 import '../../estado/chamados_estado.dart';
 import '../../estado/conversa_estado.dart';
+import '../atendimento/tela_nova_conversa.dart';
 import '../comum/widgets.dart';
 import 'bolha.dart';
 import 'compositor.dart';
@@ -44,6 +45,17 @@ class _Conteudo extends StatefulWidget {
 
 class _ConteudoState extends State<_Conteudo> {
   final _rolagem = ScrollController();
+  late final ChamadosEstado _chamados = context.read<ChamadosEstado>();
+
+  @override
+  void initState() {
+    super.initState();
+    // Depois do primeiro quadro: zerar o contador notifica a barra inferior, e
+    // notificar durante o build de outra tela é erro no Flutter.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chamados.entrouNaConversa(widget.chamado.id);
+    });
+  }
 
   void _rolarParaOFim() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -58,6 +70,7 @@ class _ConteudoState extends State<_Conteudo> {
 
   @override
   void dispose() {
+    _chamados.saiuDaConversa(widget.chamado.id);
     _rolagem.dispose();
     super.dispose();
   }
@@ -104,7 +117,10 @@ class _ConteudoState extends State<_Conteudo> {
     final cores = Theme.of(context).colorScheme;
     final conversa = context.watch<ConversaEstado>();
     final itens = conversa.itens;
-    final fechado = widget.chamado.status == StatusChamado.fechado;
+    // A versão da lista, e não a que abriu a tela: quando o atendente encerra pelo
+    // console, o evento recarrega a lista e o compositor dá lugar ao aviso na hora.
+    final atual = context.watch<ChamadosEstado>().porId(widget.chamado.id) ?? widget.chamado;
+    final fechado = atual.status == StatusChamado.fechado;
 
     if (itens.isNotEmpty) _rolarParaOFim();
 
@@ -162,12 +178,29 @@ class _ConteudoState extends State<_Conteudo> {
           if (fechado)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
               color: cores.surfaceContainerHighest,
-              child: Text(
-                'Esta conversa foi encerrada. Abra uma nova pela tela inicial.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: cores.onSurfaceVariant),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    Text(
+                      'Esta conversa foi encerrada.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: cores.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(context).pushReplacement(
+                        MaterialPageRoute<void>(
+                          builder: (_) => TelaNovaConversa(canalSugerido: atual.canal),
+                        ),
+                      ),
+                      icon: const Icon(Icons.add_comment_rounded),
+                      label: const Text('Começar outra conversa'),
+                    ),
+                  ],
+                ),
               ),
             )
           else

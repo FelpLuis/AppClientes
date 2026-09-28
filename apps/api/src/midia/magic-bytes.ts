@@ -30,6 +30,10 @@ const ASSINATURAS: Assinatura[] = [
   { mime: 'image/heic', bytes: [], deslocamento: 4, contem: { texto: 'ftypmif1', ate: 32 } },
   { mime: 'video/mp4', bytes: [], deslocamento: 4, contem: { texto: 'ftypisom', ate: 32 } },
   { mime: 'video/mp4', bytes: [], deslocamento: 4, contem: { texto: 'ftypmp4', ate: 32 } },
+  // iso5/iso6: o que o MediaRecorder do Safari grava; dash: fragmentado. Mesmo contêiner.
+  { mime: 'video/mp4', bytes: [], deslocamento: 4, contem: { texto: 'ftypiso5', ate: 32 } },
+  { mime: 'video/mp4', bytes: [], deslocamento: 4, contem: { texto: 'ftypiso6', ate: 32 } },
+  { mime: 'video/mp4', bytes: [], deslocamento: 4, contem: { texto: 'ftypdash', ate: 32 } },
   { mime: 'video/quicktime', bytes: [], deslocamento: 4, contem: { texto: 'ftypqt', ate: 32 } },
   { mime: 'audio/mpeg', bytes: [0x49, 0x44, 0x33] },
   { mime: 'audio/mpeg', bytes: [0xff, 0xfb] },
@@ -73,6 +77,20 @@ export function mimeCompativel(declarado: string, detectado: string): boolean {
   if (declarado === detectado) return true;
   const familia = (m: string) => m.split('/')[1];
   return familia(declarado) === familia(detectado);
+}
+
+/**
+ * O tipo que fica gravado. Em regra, o detectado — o declarado é pedido, não prova.
+ *
+ * A exceção é o áudio em contêiner de vídeo: o AAC gravado no Android sai num MP4
+ * (`ftypmp42`/`isom`) e o Opus do navegador num WebM, e pela assinatura os dois são
+ * indistinguíveis de vídeo. Gravar `video/mp4` fazia o app e o console mostrarem
+ * uma mensagem de voz como vídeo. Como a família já foi conferida, manter o
+ * `audio/` declarado não abre nada: o conteúdo é o mesmo contêiner.
+ */
+export function mimeFinal(declarado: string, detectado: string): string {
+  if (declarado.startsWith('audio/') && mimeCompativel(declarado, detectado)) return declarado;
+  return detectado;
 }
 
 export const TAMANHO_PARA_SNIFF = 64;

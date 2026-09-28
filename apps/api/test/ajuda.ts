@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { PrismaClient, decryptField } from '@updown/db';
 import { Redis } from 'ioredis';
 import request from 'supertest';
@@ -11,9 +11,15 @@ import { ContextoMiddleware } from '../src/comum/contexto.middleware';
 
 export const CODIGO_OTP = '000000';
 
-export async function subirApi(): Promise<INestApplication> {
+/**
+ * `ajustar` troca provedor para o teste — só porta de integração externa (IXC,
+ * ACS). Banco e Redis continuam os de verdade.
+ */
+export async function subirApi(
+  ajustar: (m: TestingModuleBuilder) => TestingModuleBuilder = (m) => m,
+): Promise<INestApplication> {
   carregarConfig();
-  const modulo = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const modulo = await ajustar(Test.createTestingModule({ imports: [AppModule] })).compile();
   const app = modulo.createNestApplication({ logger: ['error', 'warn'] });
   // O AppModule registra os middlewares por NestModule.configure(); o TestingModule
   // honra isso, mas deixamos explicito para o teste nao depender dessa ordem.

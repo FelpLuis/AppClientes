@@ -16,6 +16,8 @@ import { canalAtendimento } from './enums';
 export const planoDaVitrine = z.object({
   id: z.string().uuid(),
   nome: z.string(),
+  /** Linha curta embaixo do nome, escrita no console ("Wi-Fi na casa toda com 3 roteadores"). */
+  subtitulo: z.string().nullable(),
   descidaMbps: z.number().int().positive(),
   subidaMbps: z.number().int().positive(),
   mensalidadeCentavos: z.number().int().positive(),
@@ -33,6 +35,8 @@ export const vitrineDePlanos = z.object({
   meuPlano: z.string().nullable(),
   /** O canal que o botão abre. Sempre `vendas` — está aqui para a tela não chutar. */
   canalDoBotao: canalAtendimento,
+  /** A página de planos do site, aberta no navegador do sistema. */
+  urlDoSite: z.string().url(),
 });
 export type VitrineDePlanos = z.infer<typeof vitrineDePlanos>;
 

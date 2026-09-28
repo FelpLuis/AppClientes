@@ -7,14 +7,14 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { AcaoNoAparelho } from '@updown/contracts';
+import type { AcaoNoAparelho, WifiAtual } from '@updown/contracts';
 import { paraBytes } from '@updown/db';
 import type { Ator } from '../comum/contexto';
 import { RedisService } from '../comum/redis.service';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { GENIE_ACS } from '../integracoes/integracoes.module';
-import { FalhaDeIntegracao, type GenieAcsPort } from '../integracoes/portas';
+import { FalhaDeIntegracao, type GenieAcsPort, type MudancaDeWifi } from '../integracoes/portas';
 
 const DESCRICAO: Record<string, string> = {
   reboot: 'Reiniciar o aparelho',
@@ -41,9 +41,9 @@ export class AparelhoService {
 
   async status(ator: Ator, contratoId: string) {
     await this.exigirContratoDoAtor(ator, contratoId);
-    // O adaptador falha de propósito em 10% das consultas, e o disjuntor abre depois
-    // de 5 falhas. Sem este catch a tela do cliente levaria um 500 genérico — o
-    // aparelho estar fora de alcance não é defeito nosso, é informação.
+    // O disjuntor abre depois de 5 falhas. Sem este catch a tela do cliente levaria
+    // um 500 genérico — o aparelho estar fora de alcance não é defeito nosso, é
+    // informação.
     const s = await this.genieacs.status(contratoId).catch((erro: unknown) => {
       if (erro instanceof FalhaDeIntegracao) {
         throw new ServiceUnavailableException({ mensagem: erro.mensagemParaOCliente });
@@ -56,8 +56,9 @@ export class AparelhoService {
       ssid: s.ssid,
       sinalDbm: s.sinalDbm,
       ultimaVezVistoEm: s.ultimaVezVisto.toISOString(),
-      // Dado de adaptador falso: a tela marca com o selo DEMO.
-      simulado: config().GENIEACS_MODE === 'mock',
+      // Sempre o aparelho de verdade. O campo fica no contrato porque o APK já
+      // instalado exige a chave.
+      simulado: false,
     };
   }
 
@@ -81,30 +82,70 @@ export class AparelhoService {
     });
   }
 
+  /**
+   * O Wi-Fi como está agora na ONU, senha inclusive.
+   *
+   * A senha vem do aparelho e volta para o app sem parar em lugar nenhum
+   * (invariante 2). Ler a senha é ação sensível como ler documento desmascarado:
+   * fica na auditoria quem leu e quando — nunca o que leu.
+   */
+  async wifiAtual(ator: Ator, contratoId: string): Promise<WifiAtual> {
+    await this.exigirContratoDoAtor(ator, contratoId);
+    const redes = await this.genieacs.lerWifi(contratoId).catch((erro: unknown) => {
+      if (erro instanceof FalhaDeIntegracao) {
+        throw new ServiceUnavailableException({ mensagem: erro.mensagemParaOCliente });
+      }
+      throw erro;
+    });
+
+    await this.uow.executar(ator, (_tx, auditar) =>
+      auditar({
+        action: 'device.wifi_read',
+        entity: 'contract',
+        entityId: contratoId,
+        after: { faixas: redes.length, com_senha: redes.some((r) => r.senha !== null) },
+      }),
+    );
+
+    return { redes, simulado: false };
+  }
+
+  /** Troca senha, nome das redes, ou os dois — numa tarefa só no aparelho. */
   async trocarSenhaDoWifi(
     ator: Ator,
     contratoId: string,
-    dados: { novaSenha: string; chamadoId?: string },
+    dados: { novaSenha?: string; novoSsid24?: string; novoSsid5?: string; chamadoId?: string },
     chaveDeIdempotencia: string,
   ): Promise<AcaoNoAparelho> {
-    if (!senhaForte(dados.novaSenha)) {
+    if (dados.novaSenha !== undefined && !senhaForte(dados.novaSenha)) {
       throw new BadRequestException({
         mensagem: 'Escolha uma senha menos óbvia — esta é fácil de adivinhar.',
       });
     }
+    const mudanca: MudancaDeWifi = {
+      ...(dados.novaSenha !== undefined ? { senha: dados.novaSenha } : {}),
+      ...(dados.novoSsid24 !== undefined ? { ssid24: dados.novoSsid24 } : {}),
+      ...(dados.novoSsid5 !== undefined ? { ssid5: dados.novoSsid5 } : {}),
+    };
+    const payload = JSON.stringify(mudanca);
 
-    // A senha vai para o Redis com validade curta, e só de lá para o adaptador.
-    // Ela NUNCA entra em `device_actions` nem em log (invariante 2): o que fica no
-    // banco é o hash do payload, que prova "houve troca", não "qual foi".
+    // A mudança vai para o Redis com validade curta, e só de lá para o adaptador.
+    // A senha NUNCA entra em `device_actions` nem em log (invariante 2): o que fica
+    // no banco é o hash do payload, que prova "houve troca", não "qual foi".
     const chaveNoRedis = `wifi:${chaveDeIdempotencia}`;
-    await this.redis.cliente.set(chaveNoRedis, dados.novaSenha, 'EX', 300);
+    await this.redis.cliente.set(chaveNoRedis, payload, 'EX', 300);
 
     return this.enfileirar(ator, contratoId, {
-      acao: 'wifi_password',
+      acao: mudanca.senha !== undefined ? 'wifi_password' : 'wifi_ssid',
       chamadoId: dados.chamadoId,
       chaveDeIdempotencia,
-      hashDoPayload: createHash('sha256').update(dados.novaSenha).digest(),
-      resumoParaAuditoria: { caracteres: dados.novaSenha.length },
+      hashDoPayload: createHash('sha256').update(payload).digest(),
+      // O nome da rede não é segredo (qualquer vizinho vê); a senha, só o tamanho.
+      resumoParaAuditoria: {
+        ...(mudanca.senha !== undefined ? { caracteres: mudanca.senha.length } : {}),
+        ...(mudanca.ssid24 !== undefined ? { ssid_24: mudanca.ssid24 } : {}),
+        ...(mudanca.ssid5 !== undefined ? { ssid_5: mudanca.ssid5 } : {}),
+      },
       chaveNoRedis,
     });
   }
@@ -113,7 +154,7 @@ export class AparelhoService {
     ator: Ator,
     contratoId: string,
     pedido: {
-      acao: 'reboot' | 'wifi_password';
+      acao: 'reboot' | 'wifi_password' | 'wifi_ssid';
       chamadoId?: string;
       chaveDeIdempotencia: string;
       hashDoPayload: Buffer | null;
@@ -161,7 +202,7 @@ export class AparelhoService {
       });
 
       await auditar({
-        action: pedido.acao === 'reboot' ? 'device.reboot' : 'device.wifi_password',
+        action: `device.${pedido.acao}`,
         entity: 'device_action',
         entityId: criada.id,
         after: {

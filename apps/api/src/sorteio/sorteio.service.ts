@@ -82,7 +82,7 @@ export class SorteioService {
   async detalhado(ator: Ator, sorteioId?: string): Promise<SorteioDetalhado | null> {
     return this.uow.executar(ator, async (tx) => {
       const sorteio = sorteioId
-        ? await tx.raffle.findFirst({ where: { id: sorteioId } })
+        ? await tx.raffle.findFirst({ where: { id: sorteioId, deletedAt: null } })
         : await this.sorteioVigente(tx);
       if (!sorteio) return null;
 
@@ -235,7 +235,11 @@ export class SorteioService {
 
   async paraOConsole(ator: Ator): Promise<SorteioNoConsole[]> {
     return this.uow.executar(ator, async (tx) => {
-      const sorteios = await tx.raffle.findMany({ orderBy: { drawAt: 'desc' }, take: 20 });
+      const sorteios = await tx.raffle.findMany({
+        where: { deletedAt: null },
+        orderBy: { drawAt: 'desc' },
+        take: 20,
+      });
       const saida: SorteioNoConsole[] = [];
 
       for (const s of sorteios) {
@@ -348,7 +352,7 @@ export class SorteioService {
 
       // Bilhete extra por indicação convertida (§9.4).
       const indicacoes = await tx.referral.findMany({
-        where: { status: 'convertido', convertedContractId: { not: null } },
+        where: { status: 'convertido', convertedContractId: { not: null }, deletedAt: null },
         select: { convertedContractId: true, referrerCustomerId: true },
       });
       const comIndicacao = new Set(indicacoes.map((i) => i.referrerCustomerId));
@@ -607,7 +611,7 @@ export class SorteioService {
   }
 
   private async exigirSorteio(tx: Tx, sorteioId: string) {
-    const sorteio = await tx.raffle.findFirst({ where: { id: sorteioId } });
+    const sorteio = await tx.raffle.findFirst({ where: { id: sorteioId, deletedAt: null } });
     if (!sorteio) throw new NotFoundException({ mensagem: 'Sorteio não encontrado.' });
     if (sorteio.status === 'cancelado') {
       throw new ConflictException({ mensagem: 'Este sorteio foi cancelado.' });
@@ -617,7 +621,11 @@ export class SorteioService {
 
   private sorteioVigente(tx: Tx) {
     return tx.raffle.findFirst({
-      where: { status: { in: ['aberto', 'comprometido'] }, drawAt: { gt: new Date() } },
+      where: {
+        status: { in: ['aberto', 'comprometido'] },
+        drawAt: { gt: new Date() },
+        deletedAt: null,
+      },
       orderBy: { drawAt: 'asc' },
     });
   }
@@ -693,7 +701,7 @@ export class SorteioService {
           // Só entra na lista o sorteio cuja semente já foi revelada. Anunciar um
           // ganhador antes disso é anunciar um resultado que ninguém consegue
           // conferir — e a lista existe justamente para levar à página que confere.
-          raffle: { seedRevealedAt: { not: null } },
+          raffle: { seedRevealedAt: { not: null }, deletedAt: null },
         },
         include: { raffle: true, contract: { include: { customer: { select: { name: true } } } } },
         orderBy: { createdAt: 'desc' },

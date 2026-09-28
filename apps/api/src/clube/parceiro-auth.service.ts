@@ -20,8 +20,9 @@ export interface ConteudoTokenDeParceiro {
  * Sem TOTP, ao contrário do atendente — e a diferença é deliberada. O balconista da
  * pizzaria valida cupom com o celular na mão, numa fila; exigir autenticador ali
  * significa que ele para de usar o painel e liga para o suporte. O que justifica a
- * diferença é o que cada um alcança: o atendente vê o chamado de todo assinante, o
- * parceiro vê primeiro nome e código dos cupons das próprias ofertas.
+ * diferença é o que cada um alcança: o atendente vê a conversa dos assinantes do
+ * departamento dele, o parceiro vê primeiro nome e código dos cupons das próprias
+ * ofertas.
  *
  * TODO(negócio): antes de parceiro real, exigir aceite de termos no primeiro acesso
  * e troca de senha — hoje o seed cria senha de demonstração.
@@ -40,7 +41,7 @@ export class ParceiroAuthService {
 
     const resultado = await this.uow.executar(ATOR_SISTEMA, async (tx, auditar) => {
       const usuario = await tx.partnerUser.findFirst({
-        where: { email: dados.email.toLowerCase().trim() },
+        where: { email: dados.email.toLowerCase().trim(), deletedAt: null },
         include: { partner: true },
       });
 

@@ -7,10 +7,18 @@ import {
 } from './autoatendimento.controller';
 import { ContratoService } from './contrato.service';
 import { LiberacaoService } from './liberacao.service';
+import { BoletoController, FaturasController } from './faturas.controller';
+import { FaturasService } from './faturas.service';
 
 @Module({
-  controllers: [ContratoController, AparelhoController, LiberacaoController],
-  providers: [AparelhoService, ContratoService, LiberacaoService],
+  controllers: [
+    ContratoController,
+    AparelhoController,
+    LiberacaoController,
+    FaturasController,
+    BoletoController,
+  ],
+  providers: [AparelhoService, ContratoService, LiberacaoService, FaturasService],
   exports: [AparelhoService, ContratoService, LiberacaoService],
 })
 export class AutoatendimentoModule {}

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
 import { ATOR_SISTEMA, comContexto } from '../comum/contexto';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
+import { MensagensService } from '../mensagens/mensagens.service';
 import { ArmazenamentoService } from '../midia/armazenamento.service';
 import { VarreduraService } from './varredura.service';
 
@@ -29,6 +30,7 @@ export class MidiaWorker {
     private readonly uow: UnidadeDeTrabalho,
     private readonly armazenamento: ArmazenamentoService,
     private readonly varredura: VarreduraService,
+    private readonly mensagens: MensagensService,
   ) {}
 
   async processar(tarefa: TarefaDeMidia, requestId: string): Promise<void> {
@@ -73,8 +75,8 @@ export class MidiaWorker {
           await this.armazenamento.enviar(thumbKey, miniatura, 'image/jpeg');
         }
 
-        await this.uow.executar(ATOR_SISTEMA, async (tx, auditar) => {
-          await tx.mediaObject.update({
+        const liberada = await this.uow.executar(ATOR_SISTEMA, async (tx, auditar) => {
+          const atualizada = await tx.mediaObject.update({
             where: { id: tarefa.midiaId },
             data: {
               scanStatus: 'clean',
@@ -89,7 +91,22 @@ export class MidiaWorker {
             entityId: tarefa.midiaId,
             after: { exif_removido: tarefa.mime.startsWith('image/'), miniatura: Boolean(thumbKey) },
           });
+          return atualizada;
         });
+
+        // Depois do commit, como todo evento. Se a mensagem ainda não existe (o arquivo
+        // foi liberado antes de o envio anexá-lo), ela já sai com a URL e não há o
+        // que reenviar.
+        if (liberada.messageId) {
+          await this.mensagens.republicar(liberada.messageId).catch((erro: unknown) => {
+            // O anexo está liberado no banco; falhar o aviso não pode desfazer isso.
+            // Quem abrir a conversa depois vê o arquivo normalmente.
+            this.logger.warn(
+              { midia: tarefa.midiaId, erro: erro instanceof Error ? erro.message : erro },
+              'nao deu para avisar a conversa do anexo liberado',
+            );
+          });
+        }
       },
     );
   }

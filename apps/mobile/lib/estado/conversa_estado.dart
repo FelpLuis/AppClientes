@@ -251,7 +251,10 @@ class ConversaEstado extends ChangeNotifier {
   void dispose() {
     _pararDigitando?.cancel();
     _assinatura.cancel();
-    canal.desassinar(chamado.id);
+    // Sem `desassinar` aqui, de propósito. A sala é do app, não da tela: o
+    // `ChamadosEstado` assina toda conversa em aberto para o contador de não lidas.
+    // Desassinar ao sair da conversa fazia a resposta seguinte do atendente não
+    // chegar a lugar nenhum até o próximo recarregamento da lista.
     super.dispose();
   }
 }

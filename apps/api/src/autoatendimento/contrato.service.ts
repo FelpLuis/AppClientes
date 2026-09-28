@@ -3,7 +3,6 @@ import type { ContratoDoCliente } from '@updown/contracts';
 import { decryptOptional } from '@updown/db';
 import type { Ator } from '../comum/contexto';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
-import { config } from '../config/config';
 
 /**
  * Os contratos do assinante.
@@ -39,8 +38,9 @@ export class ContratoService {
         enderecoResumido: decryptOptional(c.addressEnc ? Buffer.from(c.addressEnc) : null),
         inadimplente: c.isDelinquent,
         diasEmAtraso: c.daysOverdue,
-        // Situação financeira e plano vêm do IXC, que nesta versão é adaptador falso.
-        simulado: config().IXC_MODE === 'mock',
+        // Espelho do IXC de verdade. O campo fica no contrato porque o APK já
+        // instalado exige a chave.
+        simulado: false,
       }));
     });
   }

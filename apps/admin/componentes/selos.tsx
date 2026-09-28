@@ -46,7 +46,7 @@ export function SeloDeSla({ estourado, venceEm }: { estourado: boolean; venceEm:
       style={
         estourado
           ? { background: 'var(--perigo-fundo)', color: 'var(--perigo)' }
-          : { background: '#e7f7ee', color: 'var(--sucesso)' }
+          : { background: 'var(--sucesso-fundo)', color: 'var(--sucesso)' }
       }
       title={`SLA vence em ${new Date(venceEm).toLocaleString('pt-BR')}`}
     >

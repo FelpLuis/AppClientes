@@ -5,15 +5,17 @@ import { useState } from 'react';
 import { api, ErroDaApi, guardarSessao } from '../../lib/api';
 
 /**
- * Login do atendente: senha e depois TOTP (§6.1).
+ * Login do atendente.
  *
- * As duas etapas são separadas na tela porque são separadas no servidor: a senha
- * sozinha não entrega sessão nenhuma. No primeiro acesso, a tela mostra o segredo
- * para cadastrar no aplicativo autenticador.
+ * A tela tem duas etapas porque o servidor pode ter duas: com `STAFF_MFA=true` a
+ * senha não entrega sessão nenhuma e o segundo passo pede o código — no primeiro
+ * acesso, mostrando o segredo para cadastrar no autenticador. Com `STAFF_MFA=false`,
+ * o padrão desta versão de demonstração, a resposta da primeira etapa já é a sessão
+ * e a segunda tela nunca aparece. Quem manda é o servidor; a tela obedece.
  */
 export default function Entrar() {
   const router = useRouter();
-  const [email, setEmail] = useState('supervisor@updown.net.br');
+  const [email, setEmail] = useState('admin');
   const [senha, setSenha] = useState('');
   const [totp, setTotp] = useState('');
   const [etapa, setEtapa] = useState<'senha' | 'totp'>('senha');
@@ -33,7 +35,7 @@ export default function Entrar() {
         return;
       }
       guardarSessao(r);
-      router.push('/fila');
+      router.push('/');
     } catch (e) {
       setErro(e instanceof ErroDaApi ? e.message : 'Não deu certo. Tente de novo.');
     } finally {
@@ -42,34 +44,51 @@ export default function Entrar() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main className="auth grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <section className="hidden flex-col justify-between p-12 lg:flex">
+        <span className="marca-arte" style={{ width: 180, height: 52 }} aria-hidden="true" />
+        <div className="max-w-md">
+          <span className="kicker">App do Assinante · Console</span>
+          <h2 className="mt-3 text-4xl font-bold leading-tight">
+            Atendimento, campanhas e vantagens do assinante num lugar só.
+          </h2>
+          <p className="mt-4 text-sm" style={{ color: 'var(--texto-suave)' }}>
+            Fila priorizada, campanhas da home do app, clube de descontos, sorteios
+            verificáveis e auditoria encadeada.
+          </p>
+        </div>
+        <p className="text-xs" style={{ color: 'var(--texto-suave)' }}>
+          UpDown Internet · NOC
+        </p>
+      </section>
+
+      <div className="flex items-center justify-center p-6">
       <form
         onSubmit={enviar}
-        className="w-full max-w-sm rounded-2xl border p-8"
-        style={{ background: 'var(--superficie)', borderColor: 'var(--borda)' }}
+        className="cartao w-full max-w-sm p-8"
+        style={{ boxShadow: 'var(--shadow-3)' }}
       >
-        <div
-          className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl text-xl font-bold text-white"
-          style={{ background: 'linear-gradient(135deg, var(--marca-up), var(--marca-vivid))' }}
-        >
-          U
-        </div>
+        <span className="marca-arte mb-6 lg:hidden" aria-hidden="true" />
 
-        <h1 className="text-xl font-bold">Console do atendente</h1>
+        <span className="kicker">Acesso restrito</span>
+        <h1 className="mt-1 text-xl font-bold">Entrar no console</h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--texto-suave)' }}>
           {etapa === 'senha'
-            ? 'Entre com seu e-mail corporativo.'
+            ? 'Entre com seu usuário ou e-mail corporativo.'
             : 'Informe o código do aplicativo autenticador.'}
         </p>
 
         {etapa === 'senha' ? (
           <>
             <label className="mt-6 block text-sm font-medium" htmlFor="email">
-              E-mail
+              Usuário
             </label>
+            {/* `type="text"`, não `email`: a conta curta da demonstração é `admin`,
+                sem arroba, e o navegador recusaria o envio antes de chegar na API. */}
             <input
               id="email"
-              type="email"
+              type="text"
+              autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -100,7 +119,7 @@ export default function Entrar() {
               >
                 <strong className="block">Primeiro acesso</strong>
                 Cadastre este segredo no seu aplicativo autenticador:
-                <code className="mt-2 block break-all rounded bg-white/60 p-2 font-mono text-xs">
+                <code className="mt-2 block break-all rounded p-2 font-mono text-xs">
                   {cadastro}
                 </code>
               </div>
@@ -136,16 +155,17 @@ export default function Entrar() {
         <button
           type="submit"
           disabled={enviando}
-          className="alvo mt-6 w-full rounded-lg font-bold text-white disabled:opacity-50"
-          style={{ background: 'var(--marca-vivid)' }}
+          className="alvo btn btn-primario mt-6 w-full"
         >
           {enviando ? 'Verificando…' : etapa === 'senha' ? 'Continuar' : 'Entrar'}
         </button>
 
         <p className="mt-6 text-xs" style={{ color: 'var(--texto-suave)' }}>
-          O segundo fator é obrigatório: quem entra aqui vê o chamado de todo assinante.
+          Cada perfil vê os chamados do próprio departamento, e toda ação fica no
+          registro de auditoria com o nome de quem a fez.
         </p>
       </form>
+      </div>
     </main>
   );
 }

@@ -31,6 +31,7 @@ import type {
 import type { Ator } from '../comum/contexto';
 import { AtorAtual } from '../comum/jwt.guard';
 import { LimiteDeTaxa } from '../comum/limite-de-taxa';
+import { SoAtendente } from '../comum/papel.guard';
 import { PipeZod } from '../comum/pipe-zod';
 import { MensagensService } from '../mensagens/mensagens.service';
 import { TicketsService } from './tickets.service';
@@ -64,10 +65,16 @@ export class TicketsController {
     return this.tickets.listarDoCliente(ator, consultaChamados.parse(consulta) as ConsultaChamados);
   }
 
+  // `SoAtendente()` exige `ticket.read`: esta é a fila do console, e sem ele a rota
+  // era alcançável por qualquer token válido — o assinante recebia os próprios
+  // chamados com o formato da fila, que é a tela de outra pessoa.
+  @SoAtendente()
   @Get('queue')
   @ApiOperation({
     summary: 'Fila do atendente',
-    description: 'Ordenada por prioridade e depois por abertura. Documento sempre mascarado.',
+    description:
+      'Ordenada por prioridade e depois por abertura. Documento sempre mascarado. ' +
+      'Restrita aos departamentos do papel (§6.2): pedir canal de fora responde 403.',
   })
   fila(@AtorAtual() ator: Ator, @Query() consulta: unknown) {
     return this.tickets.fila(ator, consultaFila.parse(consulta) as ConsultaFila);

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
+import { permite } from '@updown/contracts';
 
 const CHAVE = 'permissao_exigida';
 
@@ -35,14 +36,7 @@ export class PapelGuard implements CanActivate {
       throw new ForbiddenException({ mensagem: 'Esta área é do atendimento.' });
     }
 
-    const permissoes = ator.permissoes ?? [];
-    // `*` é do administrador. `ticket.*` cobre `ticket.read`, `ticket.reply` e o que vier.
-    const autorizado =
-      permissoes.includes('*') ||
-      permissoes.includes(exigida) ||
-      permissoes.some((p) => p.endsWith('.*') && exigida.startsWith(p.slice(0, -1)));
-
-    if (!autorizado) {
+    if (!permite(ator.permissoes ?? [], exigida)) {
       throw new ForbiddenException({ mensagem: 'Seu perfil não tem acesso a esta operação.' });
     }
     return true;

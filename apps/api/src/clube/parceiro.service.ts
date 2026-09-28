@@ -42,11 +42,11 @@ export class ParceiroService {
 
   async painel(ator: Ator): Promise<PainelDoParceiro> {
     return this.uow.executar(ator, async (tx) => {
-      const parceiro = await tx.partner.findFirst({ where: { id: ator.partnerId! } });
+      const parceiro = await tx.partner.findFirst({ where: { id: ator.partnerId!, deletedAt: null } });
       if (!parceiro) throw new NotFoundException({ mensagem: 'Parceiro não encontrado.' });
 
       const ofertas = await tx.offer.findMany({
-        where: { partnerId: ator.partnerId! },
+        where: { partnerId: ator.partnerId!, deletedAt: null },
         orderBy: { endsAt: 'desc' },
       });
 

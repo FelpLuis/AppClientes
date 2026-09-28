@@ -1,10 +1,29 @@
 import { createHash } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import type { PedirOtp, RespostaPedirOtp, Sessao, VerificarOtp } from '@updown/contracts';
-import { decryptOptional, hashDoc, mascararDoc, paraBytes } from '@updown/db';
-import { ATOR_SISTEMA, exigirContexto } from '../comum/contexto';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type {
+  EntrarComSenha,
+  PedirOtp,
+  RespostaPedirOtp,
+  SenhaDoAppTrocada,
+  Sessao,
+  TrocarSenhaDoApp,
+  VerificarOtp,
+} from '@updown/contracts';
+import { decryptOptional, encryptField, hashDoc, mascararDoc, paraBytes } from '@updown/db';
+import { ATOR_SISTEMA, exigirContexto, type Ator } from '../comum/contexto';
+import { RedisService } from '../comum/redis.service';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
+import { CENTRAL } from '../integracoes/integracoes.module';
+import { FalhaDeIntegracao, type CentralPort, type ClienteDaCentral } from '../integracoes/portas';
 import { OtpService } from './otp.service';
 import { TokensService } from './tokens.service';
 
@@ -15,12 +34,21 @@ import { TokensService } from './tokens.service';
  */
 const DESTINO_NEUTRO = 'o e-mail cadastrado no seu contrato';
 
+/**
+ * Mesma frase para documento que nao existe, senha errada e cliente sem credencial
+ * na Central. Distinguir os tres transformaria a rota em consulta de base.
+ */
+const CREDENCIAL_NAO_CONFERE =
+  'CPF/CNPJ ou senha nao conferem. Use os mesmos dados da Central do Assinante.';
+
 @Injectable()
 export class AuthService {
   constructor(
     private readonly uow: UnidadeDeTrabalho,
     private readonly otp: OtpService,
     private readonly tokens: TokensService,
+    private readonly redis: RedisService,
+    @Inject(CENTRAL) private readonly central: CentralPort,
   ) {}
 
   /**
@@ -58,6 +86,132 @@ export class AuthService {
       destinoMascarado: DESTINO_NEUTRO,
       expiraEmSegundos: config().OTP_TTL_SEGUNDOS,
     };
+  }
+
+  /**
+   * Entrada com a credencial da Central do Assinante (§4.5).
+   *
+   * A senha é conferida **no IXC a cada entrada** — decisão do
+   * negócio, e exceção consciente à invariante 4: é a única chamada externa que
+   * acontece dentro do ciclo de request. O preço está assumido e mitigado: tempo
+   * limite curto (`IXC_LOGIN_TIMEOUT_MS`), disjuntor, e IXC fora do ar vira 503 com
+   * texto em português — nunca "senha errada", que acusaria de errado quem digitou
+   * certo.
+   */
+  async entrarComSenha(dados: EntrarComSenha): Promise<Sessao> {
+    const ctx = exigirContexto();
+    const docHash = hashDoc(dados.documento);
+
+    let naCentral: ClienteDaCentral | null;
+    try {
+      naCentral = await this.central.autenticar(dados.documento, dados.senha);
+    } catch (erro) {
+      if (!(erro instanceof FalhaDeIntegracao)) throw erro;
+      // Fica no audit_log: uma rajada disto é o IXC caindo, e o primeiro lugar
+      // onde alguém vai procurar é a linha do tempo, não o log da aplicação.
+      await this.uow.executar(ATOR_SISTEMA, async (_tx, auditar) => {
+        await auditar({
+          action: 'auth.login_indisponivel',
+          entity: 'customer',
+          after: { doc_hash: docHash.toString('hex'), motivo: erro.tipo },
+        });
+      });
+      throw new ServiceUnavailableException({ mensagem: erro.mensagemParaOCliente });
+    }
+
+    if (!naCentral) {
+      await this.uow.executar(ATOR_SISTEMA, async (_tx, auditar) => {
+        await auditar({
+          action: 'auth.login_failed',
+          entity: 'customer',
+          after: { doc_hash: docHash.toString('hex'), motivo: 'credencial' },
+        });
+      });
+      throw new UnauthorizedException({ mensagem: CREDENCIAL_NAO_CONFERE });
+    }
+
+    const central = naCentral;
+
+    return this.uow.executar(ATOR_SISTEMA, async (tx, auditar) => {
+      const existente = await tx.customer.findFirst({
+        where: { docHash: paraBytes(docHash), deletedAt: null },
+        select: { id: true, name: true, docType: true, docEnc: true },
+      });
+
+      // Autenticou no IXC e não está no espelho: cria com o que o IXC acabou de
+      // devolver. É a sincronização se completando sozinha, e evita que quem
+      // entrou hoje dependa da próxima rodada do sincronizador para usar o app.
+      // Só INSERT: `updown_app` não tem UPDATE em customers (migration 015), e
+      // manter o espelho em dia é trabalho do sincronizador, que roda como dono.
+      const cliente = existente ?? (await this.criarDoEspelho(tx, central, docHash));
+
+      const instalacao = await this.registrarInstalacao(tx, cliente.id, dados);
+
+      const par = await this.tokens.emitir(tx, {
+        customerId: cliente.id,
+        appInstallId: instalacao.id,
+        ehEmpresa: cliente.docType === 'CNPJ',
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+      });
+
+      await auditar({
+        action: 'auth.login',
+        entity: 'customer',
+        entityId: cliente.id,
+        actorKind: 'customer',
+        actorId: cliente.id,
+        after: {
+          sessao: par.sessaoId,
+          app_install: instalacao.id,
+          plataforma: dados.plataforma,
+          versao_app: dados.versaoApp,
+          // Como entrou, nunca com o que entrou. A senha não aparece aqui nem em
+          // hash: o audit_log é lido por gente, e hash de senha não tem o que
+          // fazer lá.
+          metodo: 'central_ixc',
+          criado_agora: existente === null,
+        },
+      });
+
+      const documento = decryptOptional(cliente.docEnc as Buffer) ?? '';
+      return {
+        accessToken: par.accessToken,
+        refreshToken: par.refreshToken,
+        expiraEm: par.expiraEm,
+        appInstallId: instalacao.id,
+        cliente: {
+          id: cliente.id,
+          nome: cliente.name,
+          documentoMascarado: mascararDoc(documento),
+          ehEmpresa: cliente.docType === 'CNPJ',
+        },
+      } satisfies Sessao;
+    });
+  }
+
+  /** Espelha no Postgres o cliente que o IXC acabou de autenticar. */
+  private async criarDoEspelho(
+    tx: Tx,
+    central: ClienteDaCentral,
+    docHash: Buffer,
+  ): Promise<{ id: string; name: string; docType: string; docEnc: Uint8Array }> {
+    return tx.customer.create({
+      data: {
+        ixcId: /^\d+$/.test(central.ixcId) ? BigInt(central.ixcId) : null,
+        docType: central.ehEmpresa ? 'CNPJ' : 'CPF',
+        docHash: paraBytes(docHash),
+        docEnc: paraBytes(encryptField(central.documento)),
+        name: central.nome,
+        emailEnc: central.email ? paraBytes(encryptField(central.email)) : null,
+        phoneEnc: central.telefone ? paraBytes(encryptField(central.telefone)) : null,
+        addressEnc: central.endereco ? paraBytes(encryptField(central.endereco)) : null,
+        syncedAt: new Date(),
+        centralLogin: central.documento,
+        centralSyncedAt: new Date(),
+      },
+      select: { id: true, name: true, docType: true, docEnc: true },
+    });
   }
 
   async verificar(dados: VerificarOtp): Promise<Sessao> {
@@ -139,7 +293,9 @@ export class AuthService {
   private async registrarInstalacao(
     tx: Tx,
     customerId: string,
-    dados: VerificarOtp,
+    // Os dois caminhos de entrada (codigo e senha da Central) trazem os mesmos
+    // campos de aparelho, entao o parametro e a forma, nao o DTO de um deles.
+    dados: Pick<VerificarOtp, 'aparelho' | 'plataforma' | 'versaoApp' | 'tokenPush'>,
   ): Promise<{ id: string }> {
     // Hash da impressao do aparelho, nunca o IMEI: nao precisamos identificar o
     // aparelho, so reconhecer que e o mesmo de antes.
@@ -226,6 +382,117 @@ export class AuthService {
       throw new UnauthorizedException({ mensagem: 'Sua sessao expirou. Entre novamente.' });
     }
     return resultado.sessao;
+  }
+
+  /**
+   * Troca da senha do app — a mesma da Central do Assinante, gravada no IXC.
+   *
+   * É chamada externa (e escrita no ERP) dentro do request, exceção consciente à
+   * invariante 4, como o login e a liberação de 48 h: o cliente está olhando a
+   * tela e precisa saber agora se a senha nova vale. Mandar para a fila deixaria o
+   * app dizendo "estamos trocando" para alguém que vai sair e tentar entrar.
+   *
+   * Depois da troca, as sessões dos **outros** aparelhos caem: quem troca a senha
+   * porque desconfia de acesso alheio espera que o outro saia. Este aparelho segue
+   * logado.
+   */
+  async trocarSenha(ator: Ator, dados: TrocarSenhaDoApp): Promise<SenhaDoAppTrocada> {
+    // Token de atendente e de parceiro também passa pelo guard. Senha de assinante só
+    // o próprio assinante troca, e sabendo a atual.
+    if (ator.kind !== 'customer' || !ator.customerId) {
+      throw new ForbiddenException({ mensagem: 'Só o próprio assinante pode trocar esta senha.' });
+    }
+    const customerId = ator.customerId;
+
+    const cliente = await this.uow.executar(ator, (tx) =>
+      tx.customer.findFirst({
+        where: { id: customerId, deletedAt: null },
+        select: { docEnc: true },
+      }),
+    );
+    const documento = cliente ? decryptOptional(cliente.docEnc as Buffer) : null;
+    if (!documento) throw new NotFoundException({ mensagem: 'Não encontramos o seu cadastro.' });
+
+    // Dois aparelhos trocando ao mesmo tempo (chaves de idempotência diferentes)
+    // virariam dois PUTs no cadastro, e o segundo leria o registro no meio do
+    // primeiro. Um por cliente enquanto o IXC responde.
+    const trava = `central:senha:trava:${customerId}`;
+    const pegou = await this.redis.cliente.set(trava, '1', 'EX', 60, 'NX');
+    if (pegou !== 'OK') {
+      throw new ConflictException({
+        mensagem: 'Já estamos trocando a sua senha. Aguarde um instante.',
+      });
+    }
+
+    let resultado: Awaited<ReturnType<CentralPort['trocarSenha']>>;
+    try {
+      resultado = await this.central.trocarSenha(documento, dados.senhaAtual, dados.senhaNova);
+    } catch (erro) {
+      if (!(erro instanceof FalhaDeIntegracao)) throw erro;
+      await this.auditarRecusaDaTroca(ator, erro.tipo);
+      throw new ServiceUnavailableException({
+        mensagem: 'Não conseguimos trocar a sua senha agora. A senha atual continua valendo.',
+      });
+    } finally {
+      await this.redis.cliente.del(trava).catch(() => 0);
+    }
+
+    if (resultado === 'senha_atual_nao_confere') {
+      // Rajada disto numa sessão aberta é alguém com o aparelho de outro na mão.
+      await this.auditarRecusaDaTroca(ator, 'senha_atual');
+      // 403, e não 401: o app trata 401 como sessão vencida e tentaria renovar e
+      // repetir — uma segunda conferência no IXC com a mesma senha errada.
+      throw new ForbiddenException({ mensagem: 'A senha atual não confere.' });
+    }
+    if (resultado === 'incerta') {
+      await this.auditarRecusaDaTroca(ator, 'incerta');
+      throw new ServiceUnavailableException({
+        mensagem:
+          'Não conseguimos confirmar a troca. Tente entrar com a senha nova; se não ' +
+          'funcionar, use a atual. Se nenhuma das duas entrar, fale com a gente.',
+      });
+    }
+
+    return this.uow.executar(ator, async (tx, auditar) => {
+      const atual = ator.sessaoId
+        ? await tx.authSession.findUnique({ where: { id: ator.sessaoId }, select: { familyId: true } })
+        : null;
+      const outras = await tx.authSession.updateMany({
+        where: {
+          customerId,
+          revokedAt: null,
+          ...(atual ? { familyId: { not: atual.familyId } } : {}),
+        },
+        data: { revokedAt: new Date(), revokedReason: 'senha_trocada' },
+      });
+
+      const trocadaEm = new Date();
+      await auditar({
+        action: 'auth.password_changed',
+        entity: 'customer',
+        entityId: customerId,
+        // Que trocou, onde e o efeito. Nem a senha nem o hash dela: o audit_log é
+        // lido por gente, e o hash não serve para nada lá.
+        after: { metodo: 'central_ixc', sessoes_encerradas: outras.count },
+      });
+
+      return {
+        trocadaEm: trocadaEm.toISOString(),
+        outrasSessoesEncerradas: outras.count,
+      } satisfies SenhaDoAppTrocada;
+    });
+  }
+
+  /** Transação própria: a recusa fica gravada mesmo com o erro lançado logo depois. */
+  private async auditarRecusaDaTroca(ator: Ator, motivo: string): Promise<void> {
+    await this.uow.executar(ator, async (_tx, auditar) => {
+      await auditar({
+        action: 'auth.password_change_failed',
+        entity: 'customer',
+        entityId: ator.customerId,
+        after: { motivo },
+      });
+    });
   }
 
   /** Logout: derruba a familia inteira, nao so o token atual. */

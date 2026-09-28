@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Param,
   ParseUUIDPipe,
@@ -44,6 +45,19 @@ export class AparelhoController {
     return this.aparelho.status(ator, contratoId);
   }
 
+  @Get(':contratoId/wifi')
+  @Header('Cache-Control', 'no-store')
+  @LimiteDeTaxa({ limite: 30, janelaSegundos: 3600 })
+  @ApiOperation({
+    summary: 'Nome e senha atuais do Wi-Fi',
+    description:
+      'Lidos na ONU na hora. A senha não é guardada nem registrada em log; a leitura ' +
+      'fica na auditoria (quem leu e quando, nunca o valor).',
+  })
+  wifi(@AtorAtual() ator: Ator, @Param('contratoId', ParseUUIDPipe) contratoId: string) {
+    return this.aparelho.wifiAtual(ator, contratoId);
+  }
+
   @Get(':contratoId/actions')
   @ApiOperation({ summary: 'Ações recentes no aparelho' })
   acoes(@AtorAtual() ator: Ator, @Param('contratoId', ParseUUIDPipe) contratoId: string) {
@@ -70,7 +84,7 @@ export class AparelhoController {
   @Post(':contratoId/wifi-password')
   @LimiteDeTaxa({ limite: 6, janelaSegundos: 3600 })
   @ApiOperation({
-    summary: 'Troca a senha do Wi-Fi',
+    summary: 'Troca a senha e/ou o nome das redes Wi-Fi',
     description:
       'A senha não é persistida nem registrada em log: o banco guarda apenas o ' +
       'sha256 do payload, que prova que houve troca, não qual foi.',

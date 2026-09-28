@@ -8,6 +8,7 @@ import type {
 } from '@updown/contracts';
 import { decryptOptional, mascararDoc } from '@updown/db';
 import type { Ator } from '../comum/contexto';
+import { exigirCanalPermitido, filtroDeCanal } from '../comum/escopo-de-canal';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { EventosService } from '../eventos/eventos.service';
@@ -24,7 +25,7 @@ export class TicketsService {
     const customerId = ator.customerId;
     if (!customerId) throw new ForbiddenException({ mensagem: 'Entre na sua conta para continuar.' });
 
-    return this.uow.executar(ator, async (tx, auditar) => {
+    const aberto = await this.uow.executar(ator, async (tx, auditar) => {
       const contrato = await tx.contract.findFirst({
         where: {
           customerId,
@@ -108,9 +109,14 @@ export class TicketsService {
         },
       });
 
-      await this.eventos.chamadoAtualizado(customerId, chamado.id, "aberto");
       return this.paraChamado(chamado, 0, dados.primeiraMensagem ?? null);
     });
+
+    // Depois do commit: é este evento que põe o chamado na fila do console na hora.
+    // Publicado dentro da transação, o console recarregaria a fila antes de o chamado
+    // existir para a leitura dele — e o cliente ficaria esperando até a próxima volta.
+    await this.eventos.chamadoAtualizado(customerId, aberto.id, 'aberto', dados.canal);
+    return aberto;
   }
 
   /** Chamados do cliente, limitados a janela que o app mostra (§13.4: 90 dias). */
@@ -140,11 +146,17 @@ export class TicketsService {
    * PostgreSQL varrer a tabela inteira.
    */
   async fila(ator: Ator, consulta: ConsultaFila): Promise<ItemDaFila[]> {
+    // Departamento (§6.2): o filtro que o atendente escolheu tem que caber no que o
+    // papel dele atende. Pedir um canal de fora e recusa com nome, nao lista vazia —
+    // sem canal escolhido, a fila ja nasce restrita ao departamento.
+    if (consulta.canal) exigirCanalPermitido(ator, consulta.canal);
+    const escopo = consulta.canal ? { channel: consulta.canal } : filtroDeCanal(ator);
+
     return this.uow.executar(ator, async (tx) => {
       const chamados = await tx.ticket.findMany({
         where: {
           status: { not: 'fechado' },
-          ...(consulta.canal ? { channel: consulta.canal } : {}),
+          ...escopo,
           ...(consulta.apenasMeus && ator.id ? { assignedTo: ator.id } : {}),
         },
         orderBy: [{ priority: 'asc' }, { openedAt: 'asc' }],
@@ -187,7 +199,7 @@ export class TicketsService {
     return this.uow.executar(ator, async (tx) => {
       // A RLS ja filtra por app.customer_id; o findFirst so devolve o que a politica
       // deixou passar. Sao duas barreiras para o mesmo erro, de propósito.
-      const chamado = await tx.ticket.findFirst({ where: { id } });
+      const chamado = await tx.ticket.findFirst({ where: { id, ...filtroDeCanal(ator) } });
       if (!chamado) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
       return this.enriquecer(tx, chamado);
     });
@@ -198,13 +210,16 @@ export class TicketsService {
     id: string,
     dados: { enviarConversaPorEmail: boolean; notaDeEncerramento?: string },
   ): Promise<Chamado> {
-    return this.uow.executar(ator, async (tx, auditar) => {
-      const antes = await tx.ticket.findFirst({ where: { id } });
+    let aviso: { customerId: string; canal: string } | null = null;
+
+    const resultado = await this.uow.executar(ator, async (tx, auditar) => {
+      const antes = await tx.ticket.findFirst({ where: { id, ...filtroDeCanal(ator) } });
       if (!antes) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
       if (antes.status === 'fechado') {
         // Fechar duas vezes nao e erro do cliente: ele tocou no botao duas vezes.
         return this.enriquecer(tx, antes);
       }
+      aviso = { customerId: antes.customerId, canal: antes.channel };
 
       if (dados.notaDeEncerramento) {
         await tx.message.create({
@@ -246,9 +261,14 @@ export class TicketsService {
         },
       });
 
-      await this.eventos.chamadoAtualizado(antes.customerId, id, "fechado");
       return this.enriquecer(tx, fechado);
     });
+
+    // Fora da transação, pelo mesmo motivo do `abrir`. Some da fila do console e o app
+    // do cliente troca o compositor pelo aviso de conversa encerrada.
+    const fechou = aviso as { customerId: string; canal: string } | null;
+    if (fechou) await this.eventos.chamadoAtualizado(fechou.customerId, id, 'fechado', fechou.canal);
+    return resultado;
   }
 
   /** Conta nao lidas e pega a ultima mensagem. Uma consulta por chamado da lista. */

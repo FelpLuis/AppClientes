@@ -105,6 +105,13 @@ export const envelopeDeEvento = z.object({
   para: z.object({
     customerId: z.string().uuid().nullable(),
     atendentes: z.boolean(),
+    /**
+     * Departamento do chamado (`tickets.channel`). E por ele que o ws-gw decide qual
+     * atendente recebe: o de suporte nao recebe a conversa do financeiro pelo socket,
+     * pelo mesmo motivo que nao a recebe pela fila (§6.2). Ausente em evento que nasce
+     * no proprio socket (digitando, presenca) — esses so vao a quem abriu a conversa.
+     */
+    canal: z.string().nullable().optional(),
   }),
   evento: eventoWs,
 });

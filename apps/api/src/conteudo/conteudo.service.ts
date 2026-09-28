@@ -44,7 +44,7 @@ export class ConteudoService {
     return this.uow.executar(ator, async (tx) => {
       const planos = await tx.plan.findMany({
         where: { status: 'ativo', deletedAt: null },
-        orderBy: { speedDownMbps: 'asc' },
+        orderBy: [{ ordem: 'asc' }, { speedDownMbps: 'asc' }],
       });
 
       const meu = await tx.contract.findFirst({
@@ -61,16 +61,19 @@ export class ConteudoService {
             ({
               id: p.id,
               nome: p.name,
+              subtitulo: p.subtitle,
               descidaMbps: p.speedDownMbps,
               subidaMbps: p.speedUpMbps,
               mensalidadeCentavos: p.monthlyPriceCents,
-              destaques: destaquesDoPlano(p.speedDownMbps),
+              // Escritos pelo Comercial no console (migration 019).
+              destaques: p.highlights,
               ehOMeu: p.id === meu?.planId,
               ehUpgrade: p.speedDownMbps > minhaVelocidade,
             }) satisfies PlanoDaVitrine,
         ),
         meuPlano: meu?.plan?.name ?? null,
         canalDoBotao: 'vendas',
+        urlDoSite: `${config().URL_SITE.replace(/\/+$/, '')}/planos`,
       } satisfies VitrineDePlanos;
     });
   }
@@ -102,7 +105,7 @@ export class ConteudoService {
   async videos(ator: Ator): Promise<VideoDoApp[]> {
     return this.uow.executar(ator, async (tx) => {
       const videos = await tx.video.findMany({
-        where: { publishedAt: { not: null } },
+        where: { publishedAt: { not: null }, deletedAt: null },
         orderBy: [{ category: 'asc' }, { ordem: 'asc' }],
       });
 
@@ -141,7 +144,7 @@ export class ConteudoService {
    */
   async acessoAoVideo(ator: Ator, videoId: string): Promise<AcessoAoVideo> {
     return this.uow.executar(ator, async (tx, auditar) => {
-      const video = await tx.video.findFirst({ where: { id: videoId, publishedAt: { not: null } } });
+      const video = await tx.video.findFirst({ where: { id: videoId, publishedAt: { not: null }, deletedAt: null } });
       if (!video) throw new NotFoundException({ mensagem: 'Vídeo não encontrado.' });
 
       const contrato = await this.contratoAtivo(tx, ator.customerId!);
@@ -177,6 +180,21 @@ export class ConteudoService {
         after: { instalacao, expira_em: expiraEm },
       });
 
+      // MP4 (enviado pelo painel, decisão de 23/09/2026): link assinado direto no
+      // armazenamento. Vale pela duração do vídeo mais uma folga, porque o player
+      // pede pedaços do arquivo durante o filme todo — um link de minutos cortaria o
+      // vídeo no meio. O acesso continua individual: é emitido só para contrato
+      // ativo, registrado em `video_views` e auditado logo acima.
+      if (video.hlsKey.endsWith('.mp4')) {
+        const validade = Math.max(ttl, video.durationS + 2 * 3600);
+        return {
+          videoId,
+          url: await this.armazenamento.urlParaLerPor(video.hlsKey, validade),
+          expiraEmSegundos: validade,
+          marcaDagua: instalacao.slice(0, 8).toUpperCase(),
+        } satisfies AcessoAoVideo;
+      }
+
       return {
         videoId,
         // O token carrega tudo que a conferência precisa. Nenhum id de cliente solto
@@ -211,7 +229,7 @@ export class ConteudoService {
     }
 
     return this.uow.executar(ATOR_SISTEMA, async (tx) => {
-      const video = await tx.video.findFirst({ where: { id: videoId } });
+      const video = await tx.video.findFirst({ where: { id: videoId, deletedAt: null } });
       if (!video) throw new NotFoundException({ mensagem: 'Vídeo não encontrado.' });
 
       return this.armazenamento
@@ -475,17 +493,4 @@ export function abrirTokenDeVideo(token: string): DadosDoTokenDeVideo | null {
   } catch {
     return null;
   }
-}
-
-/**
- * As frases de venda do cartão.
- *
- * TODO(negócio): o Comercial vai querer escrever isto. Quando quiser, vira coluna em
- * `plans` — por enquanto fica aqui, num lugar só, em vez de espalhado pela tela.
- */
-function destaquesDoPlano(descidaMbps: number): string[] {
-  const base = ['Wi-Fi incluso', 'Instalação sem custo', 'Suporte pelo app'];
-  if (descidaMbps >= 700) return ['Ideal para casa cheia e trabalho remoto', ...base];
-  if (descidaMbps >= 500) return ['Dá conta de streaming em 4K e jogos', ...base];
-  return ['Suficiente para streaming e home office', ...base];
 }

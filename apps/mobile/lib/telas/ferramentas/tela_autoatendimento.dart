@@ -11,6 +11,7 @@ import '../comum/widgets.dart';
 import 'dialogo_reiniciar.dart';
 import 'folha_liberacao.dart';
 import 'folha_senha_wifi.dart';
+import '../financeiro/tela_faturas.dart';
 
 /// Resolver sozinho (§7).
 ///
@@ -21,8 +22,9 @@ import 'folha_senha_wifi.dart';
 /// Duas regras que valem para as três ações:
 ///
 ///  - **Nada executa sem confirmação explícita** (invariante 8). Reiniciar derruba a
-///    internet da casa, trocar a senha derruba todos os aparelhos conectados e a
-///    liberação gasta uma das três do ano. Em nenhum caso um toque só resolve.
+///    internet da casa, trocar a senha derruba todos os aparelhos conectados e o
+///    desbloqueio gasta o desbloqueio de confiança do IXC. Em nenhum caso um toque
+///    só resolve.
 ///  - **O que vai acontecer é dito antes, não depois.** O saldo de liberações aparece
 ///    antes de o cliente pedir; o tempo de queda aparece antes de ele reiniciar.
 class TelaAutoatendimento extends StatefulWidget {
@@ -68,13 +70,18 @@ class _TelaAutoatendimentoState extends State<TelaAutoatendimento> {
     }
   }
 
-  Future<void> _trocarSenha() async {
+  Future<void> _configurarWifi() async {
     final estado = context.read<AutoatendimentoEstado>();
-    final nova = await mostrarFolhaDeSenhaDoWifi(context);
-    if (nova == null || !mounted) return;
+    final mudanca = await mostrarFolhaDeWifi(context, carregar: estado.lerWifi);
+    if (mudanca == null || !mounted) return;
 
     try {
-      await estado.trocarSenhaDoWifi(nova, chamadoId: _chamadoDeSuporte);
+      await estado.configurarWifi(
+        novaSenha: mudanca.novaSenha,
+        novoSsid24: mudanca.novoSsid24,
+        novoSsid5: mudanca.novoSsid5,
+        chamadoId: _chamadoDeSuporte,
+      );
     } on ErroDaApi catch (e) {
       if (!mounted) return;
       _avisar(e.mensagem);
@@ -99,9 +106,7 @@ class _TelaAutoatendimentoState extends State<TelaAutoatendimento> {
           title: const Text('Sinal liberado'),
           content: Text(
             'Sua internet volta em alguns minutos e fica ativa até '
-            '${Formatos.quando(concedida.expiraEm)}.\n\n'
-            'Você ainda tem ${concedida.restantesNoAno} '
-            '${concedida.restantesNoAno == 1 ? 'liberação' : 'liberações'} neste ano.',
+            '${Formatos.quando(concedida.expiraEm)}.',
           ),
           actions: [
             FilledButton(
@@ -181,12 +186,21 @@ class _TelaAutoatendimentoState extends State<TelaAutoatendimento> {
                         const SizedBox(height: 12),
                         _CartaoDeAcao(
                           icone: Icons.wifi_password_rounded,
-                          titulo: 'Trocar a senha do Wi-Fi',
-                          descricao: 'Escolha uma senha nova. Os aparelhos conectados '
-                              'vão precisar entrar de novo.',
-                          aoTocar: estado.ocupado ? null : _trocarSenha,
+                          titulo: 'Nome e senha do Wi-Fi',
+                          descricao: 'Veja o nome e a senha atuais e troque os dois. Os '
+                              'aparelhos conectados vão precisar entrar de novo.',
+                          aoTocar: estado.ocupado ? null : _configurarWifi,
                           impedimento:
                               estado.ocupado ? 'Espere a ação em andamento terminar.' : null,
+                        ),
+                        const SizedBox(height: 12),
+                        _CartaoDeAcao(
+                          icone: Icons.receipt_long_rounded,
+                          titulo: 'Faturas e pagamento',
+                          descricao: '2ª via do boleto e PIX para pagar agora.',
+                          aoTocar: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const TelaFaturas()),
+                          ),
                         ),
                         const SizedBox(height: 12),
                         _CartaoDeLiberacao(estado: estado, aoPedir: _liberar),
@@ -640,68 +654,47 @@ class _CartaoDeLiberacao extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Liberar o sinal por 48 horas',
+                      'Desbloquear o sinal',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Para quando a fatura atrasou e você precisa de tempo para pagar.',
+                      'Para quando o contrato foi bloqueado e você precisa de tempo para pagar.',
                       style:
                           TextStyle(fontSize: 13, height: 1.4, color: cores.onSurfaceVariant),
                     ),
                   ],
                 ),
               ),
-              const SeloDemo(),
+              if (saldo.simulado) const SeloDemo(),
             ],
           ),
           const SizedBox(height: 12),
 
-          // O saldo aparece sempre, mesmo quando o cliente não pode pedir agora: é
-          // ele que responde "de quantas eu ainda disponho?" sem ninguém precisar
-          // ligar para perguntar.
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: cores.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
+          // A situação vem do IXC na hora. É ela que responde a pergunta que o cliente
+          // traz quando abre este cartão: "estou bloqueado?".
+          _SituacaoDoContrato(bloqueado: saldo.bloqueado, liberadoAte: ativa ? saldo.ativaAte : null),
+          const SizedBox(height: 10),
+
+          // Sem contador de liberações: quem manda no limite é o IXC, e um número do
+          // app que o IXC não respeita só confunde. O motivo aparece quando o contrato
+          // está bloqueado e mesmo assim não dá para pedir agora (carência, por
+          // exemplo) — "bloqueado" e "liberado" o quadro de cima já diz.
+          if (saldo.bloqueado && !ativa && !saldo.podePedir && saldo.motivo != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cores.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              // Só o motivo: a política já escreve a data dentro dele ("A próxima
+              // liberação fica disponível em 30/09").
+              child: Text(
+                saldo.motivo!,
+                style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant, height: 1.4),
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  saldo.restantesNoAno == 0
-                      ? 'Você já usou as ${saldo.limiteAnual} liberações deste ano'
-                      : 'Você tem ${saldo.restantesNoAno} '
-                          '${saldo.restantesNoAno == 1 ? 'liberação restante' : 'liberações restantes'} '
-                          'de ${saldo.limiteAnual} no ano',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                ),
-                if (ativa) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Seu sinal está liberado até ${Formatos.quando(saldo.ativaAte!)}.',
-                    style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant, height: 1.4),
-                  ),
-                  // Com o limite do ano esgotado, a linha de cima já é o motivo. A
-                  // política devolve "Você já usou as 3 liberações deste ano" e
-                  // repetir isso logo abaixo do contador soa a recado automático.
-                ] else if (!saldo.podePedir &&
-                    saldo.motivo != null &&
-                    saldo.restantesNoAno > 0) ...[
-                  const SizedBox(height: 4),
-                  // Só o motivo: a política já escreve a data dentro dele ("A
-                  // próxima liberação fica disponível em 30/09"). Repetir a data
-                  // numa linha própria seria dizer a mesma coisa duas vezes.
-                  Text(
-                    saldo.motivo!,
-                    style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant, height: 1.4),
-                  ),
-                ],
-              ],
-            ),
-          ),
 
           if (saldo.podePedir) ...[
             const SizedBox(height: 12),
@@ -710,10 +703,57 @@ class _CartaoDeLiberacao extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: aoPedir,
                 icon: const Icon(Icons.lock_open_rounded),
-                label: const Text('Liberar meu sinal agora'),
+                label: const Text('Desbloquear meu sinal agora'),
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Contrato bloqueado" ou "Internet liberada", com cor que dá para ler de longe.
+class _SituacaoDoContrato extends StatelessWidget {
+  const _SituacaoDoContrato({required this.bloqueado, this.liberadoAte});
+
+  final bool bloqueado;
+  final DateTime? liberadoAte;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final cor = bloqueado ? cores.error : NocTokens.sucesso;
+    final titulo = bloqueado ? 'Contrato bloqueado' : 'Internet liberada';
+    final detalhe = bloqueado
+        ? 'Seu sinal está suspenso. Você pode desbloquear agora e pagar depois.'
+        : liberadoAte != null
+            ? 'Desbloqueado até ${Formatos.quando(liberadoAte!)}.'
+            : 'Seu contrato está em dia com o sinal. Não há nada para desbloquear.';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cor.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cor.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(bloqueado ? Icons.lock_rounded : Icons.check_circle_rounded, color: cor, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titulo, style: TextStyle(fontWeight: FontWeight.w800, color: cor)),
+                const SizedBox(height: 2),
+                Text(detalhe, style: TextStyle(fontSize: 12, height: 1.4, color: cores.onSurfaceVariant)),
+              ],
+            ),
+          ),
         ],
       ),
     );

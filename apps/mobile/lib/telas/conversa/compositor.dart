@@ -1,13 +1,33 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../../nucleo/formatos.dart';
 import '../../nucleo/tema.dart';
+
+/// O tipo do áudio pelo que foi gravado, não pelo que se esperava gravar.
+///
+/// O servidor confere a assinatura do arquivo e recusa quando o declarado não bate.
+/// O app declarava `audio/ogg` sempre — e o Chrome grava WebM, o Firefox Ogg, o
+/// Android MP4. Olhar os primeiros bytes acaba com o palpite.
+@visibleForTesting
+String? mimeDoAudio(Uint8List b) {
+  if (b.length >= 4 && b[0] == 0x4f && b[1] == 0x67 && b[2] == 0x67 && b[3] == 0x53) {
+    return 'audio/ogg';
+  }
+  if (b.length >= 4 && b[0] == 0x1a && b[1] == 0x45 && b[2] == 0xdf && b[3] == 0xa3) {
+    return 'audio/webm';
+  }
+  if (b.length >= 8 && b[4] == 0x66 && b[5] == 0x74 && b[6] == 0x79 && b[7] == 0x70) {
+    return 'audio/mp4'; // "ftyp": contêiner MP4/M4A
+  }
+  return null;
+}
 
 /// Barra de composição: texto, foto e **áudio segurando o botão** (§13.3).
 ///
@@ -92,18 +112,62 @@ class _CompositorState extends State<Compositor> {
     return 'image/jpeg';
   }
 
+  /// O dedo saiu do botão enquanto a gravação ainda estava começando (o pedido de
+  /// permissão aparece no meio do gesto). Aí não há o que enviar: a gravação é
+  /// descartada assim que começar.
+  bool _iniciando = false;
+  bool _soltouAntes = false;
+
+  void _avisar(String texto) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+  }
+
+  /// Onde e como gravar.
+  ///
+  /// No celular: AAC num arquivo `.m4a` da pasta temporária. A versão anterior
+  /// gravava Opus com `path: ''` — no navegador o caminho é ignorado, mas no Android
+  /// o gravador tentava abrir um arquivo sem nome e o app fechava. AAC existe em
+  /// qualquer Android; Opus só a partir do 10.
+  ///
+  /// Nome fixo de propósito: os bytes são lidos logo depois de parar, e a gravação
+  /// seguinte sobrescreve a anterior — a pasta não acumula áudio do cliente.
+  Future<(RecordConfig, String)> _destinoDaGravacao() async {
+    if (kIsWeb) return (const RecordConfig(encoder: AudioEncoder.opus), '');
+    final pasta = await getTemporaryDirectory();
+    return (
+      const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 44100, bitRate: 64000),
+      '${pasta.path}/mensagem-de-voz.m4a',
+    );
+  }
+
   Future<void> _comecarAGravar() async {
-    if (!await _gravador.hasPermission()) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Precisamos da permissão do microfone para gravar o áudio.')),
-      );
+    if (_gravando || _iniciando) return;
+    _iniciando = true;
+    _soltouAntes = false;
+    try {
+      if (!await _gravador.hasPermission()) {
+        _avisar('Precisamos da permissão do microfone para gravar o áudio.');
+        return;
+      }
+      final (config, caminho) = await _destinoDaGravacao();
+      await _gravador.start(config, path: caminho);
+    } catch (_) {
+      // Microfone ocupado por outro app, aparelho sem o codificador, pasta sem
+      // espaço: nenhum desses casos pode fechar o app no meio da conversa.
+      _avisar('Não deu para gravar agora. Confira se outro app está usando o microfone.');
+      return;
+    } finally {
+      _iniciando = false;
+    }
+
+    if (_soltouAntes || !mounted) {
+      // O pedido de permissão tomou o gesto: o áudio começou depois de a pessoa soltar.
+      await _gravador.cancel().catchError((_) {});
+      if (_soltouAntes) _avisar('Segure o botão do microfone enquanto fala.');
       return;
     }
 
-    // Opus em contêiner Ogg/WebM: o que o navegador grava e o que o servidor aceita
-    // depois da checagem por magic bytes.
-    await _gravador.start(const RecordConfig(encoder: AudioEncoder.opus), path: '');
     setState(() {
       _gravando = true;
       _segundos = 0;
@@ -118,6 +182,10 @@ class _CompositorState extends State<Compositor> {
   }
 
   Future<void> _soltar() async {
+    if (_iniciando) {
+      _soltouAntes = true;
+      return;
+    }
     if (!_gravando) return;
     _cronometro?.cancel();
     final duracao = _segundos;
@@ -129,7 +197,13 @@ class _CompositorState extends State<Compositor> {
       _vaiCancelar = false;
     });
 
-    final caminho = await _gravador.stop();
+    String? caminho;
+    try {
+      caminho = await _gravador.stop();
+    } catch (_) {
+      _avisar('Não deu para terminar a gravação. Tente de novo.');
+      return;
+    }
 
     // Cancelou arrastando, ou soltou rápido demais: quase sempre foi toque sem
     // querer, e enviar um áudio de meio segundo só gera constrangimento.
@@ -137,7 +211,12 @@ class _CompositorState extends State<Compositor> {
 
     final bytes = await _lerGravacao(caminho);
     if (bytes == null || !mounted) return;
-    widget.aoEnviarAnexo(bytes, 'audio/ogg', duracao);
+    final mime = mimeDoAudio(bytes);
+    if (mime == null) {
+      _avisar('A gravação saiu num formato que não conseguimos enviar. Tente de novo.');
+      return;
+    }
+    widget.aoEnviarAnexo(bytes, mime, duracao);
   }
 
   Future<Uint8List?> _lerGravacao(String caminho) async {

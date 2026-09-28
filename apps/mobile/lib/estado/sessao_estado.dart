@@ -5,16 +5,21 @@ import '../dados/armazenamento.dart';
 import '../dados/contratos.g.dart';
 import '../dados/erros.dart';
 import '../dados/ws.dart';
+import '../nucleo/ambiente.dart';
 import '../nucleo/documento.dart';
 
-enum EstadoDaEntrada { inicial, pedindoCodigo, aguardandoCodigo, entrando, dentro }
+enum EstadoDaEntrada { inicial, entrando, dentro }
 
 /// Quem está usando o app, e o caminho até chegar lá.
 ///
-/// O login é documento + OTP. O fluxo antigo (telefone + CPF) foi removido, não
-/// desativado: telefone e CPF circulam em vazamento, então aquilo identificava o
-/// cliente sem autenticar ninguém. Deixar os dois convivendo seria manter a porta
-/// fraca aberta ao lado da porta nova.
+/// O login é o **mesmo da Central do Assinante**: documento e senha, os dois vindos
+/// do cadastro do IXC. Quem já entra na central entra aqui sem decorar nada novo, e
+/// o provedor não passa a ter uma segunda base de senha para manter.
+///
+/// O OTP por e-mail saiu da tela: ele autenticava por posse do e-mail cadastrado, e
+/// o cadastro de e-mail no IXC nem sempre está em dia — cliente com e-mail velho
+/// ficava de fora do app. A rota `/auth/otp` continua na API e é o caminho natural
+/// para o "esqueci minha senha" quando ele existir.
 class SessaoEstado extends ChangeNotifier {
   SessaoEstado({required this.api, required this.armazenamento, required this.canal}) {
     api.aoPerderSessao = _quandoAsessaoCai;
@@ -29,7 +34,6 @@ class SessaoEstado extends ChangeNotifier {
   String documentoEmUso = '';
   String? erro;
   String? avisoDeSessao;
-  int segundosParaReenviar = 0;
 
   bool get autenticado => sessao != null;
   bool get ehEmpresa => sessao?.cliente.ehEmpresa ?? false;
@@ -51,68 +55,63 @@ class SessaoEstado extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> pedirCodigo(String documentoDigitado) async {
+  /// Entra com a credencial da Central do Assinante.
+  ///
+  /// A senha é **parâmetro**, nunca campo de estado: ela chega da folha de login,
+  /// viaja no corpo e some com o frame. A mesma regra da senha do Wi-Fi na tela de
+  /// autoatendimento — guardar "só para tentar de novo" é persistir senha no
+  /// aparelho do cliente.
+  Future<bool> entrar(
+    String documentoDigitado,
+    String senha, {
+    required String plataforma,
+  }) async {
     final documento = Documento.apenasDigitos(documentoDigitado);
     if (!Documento.valido(documento)) {
       erro = 'Confira o número: faltou algum dígito ou ele não é válido.';
       notifyListeners();
       return false;
     }
-
-    erro = null;
-    estado = EstadoDaEntrada.pedindoCodigo;
-    notifyListeners();
-
-    try {
-      final aparelho = await armazenamento.impressaoDoAparelho();
-      await api.pedirCodigo(documento: documento, aparelho: aparelho);
-      documentoEmUso = documento;
-      estado = EstadoDaEntrada.aguardandoCodigo;
-      _iniciarContagem();
-      notifyListeners();
-      return true;
-    } on ErroDaApi catch (e) {
-      // A API responde igual para documento que existe e que não existe, de propósito
-      // — então o app também não pode dizer "não encontramos esse documento" aqui.
-      // Só erro de verdade (rede, limite) chega neste ponto.
-      erro = e.mensagem;
-      estado = EstadoDaEntrada.inicial;
+    if (senha.isEmpty) {
+      erro = 'Informe a senha da Central do Assinante.';
       notifyListeners();
       return false;
     }
-  }
 
-  void _iniciarContagem() {
-    segundosParaReenviar = 60;
-    Future.doWhile(() async {
-      await Future<void>.delayed(const Duration(seconds: 1));
-      if (segundosParaReenviar <= 0) return false;
-      segundosParaReenviar--;
-      notifyListeners();
-      return segundosParaReenviar > 0;
-    });
-  }
-
-  Future<bool> confirmarCodigo(String codigo, {required String plataforma}) async {
     erro = null;
     estado = EstadoDaEntrada.entrando;
     notifyListeners();
 
     try {
       final aparelho = await armazenamento.impressaoDoAparelho();
-      sessao = await api.entrar(
-        documento: documentoEmUso,
-        codigo: codigo,
+      sessao = await api.entrarComSenha(
+        documento: documento,
+        senha: senha,
         aparelho: aparelho,
         plataforma: plataforma,
       );
+      documentoEmUso = documento;
       estado = EstadoDaEntrada.dentro;
       canal.conectar(sessao!.accessToken);
       notifyListeners();
       return true;
     } on ErroDaApi catch (e) {
-      erro = e.mensagem;
-      estado = EstadoDaEntrada.aguardandoCodigo;
+      // A API não distingue documento inexistente de senha errada, de propósito.
+      // O app repete a frase dela em vez de inventar uma mais específica.
+      erro = Ambiente.diagnostico && e.detalhe != null
+          ? '${e.mensagem}\n\n[diagnóstico] ${e.detalhe}'
+          : e.mensagem;
+      estado = EstadoDaEntrada.inicial;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      // O cofre do Android também falha (aparelho sem tela de bloqueio, Keystore
+      // corrompido). Sem este ramo a tela ficava girando para sempre: o estado
+      // nunca voltava de `entrando` e o cliente não tinha o que fazer.
+      erro = Ambiente.diagnostico
+          ? 'Não foi possível entrar agora. Tente de novo.\n\n[diagnóstico] $e'
+          : 'Não foi possível entrar agora. Tente de novo.';
+      estado = EstadoDaEntrada.inicial;
       notifyListeners();
       return false;
     }
@@ -140,12 +139,6 @@ class SessaoEstado extends ChangeNotifier {
 
   void limparAviso() {
     avisoDeSessao = null;
-    erro = null;
-    notifyListeners();
-  }
-
-  void voltarParaDocumento() {
-    estado = EstadoDaEntrada.inicial;
     erro = null;
     notifyListeners();
   }

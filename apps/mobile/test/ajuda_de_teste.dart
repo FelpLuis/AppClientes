@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:updown_assinante/dados/api.dart';
 import 'package:updown_assinante/dados/contratos.g.dart';
+import 'package:updown_assinante/estado/conexao_estado.dart';
 
 /// Respostas de mentira para o cliente HTTP, por rota.
 ///
@@ -65,6 +68,20 @@ class ApiDeMentira extends http.BaseClient {
   }
 }
 
+/// "Meu Wi-Fi" sem o plugin: o sistema responde [rede], e as trocas vêm de [mudancas].
+ConexaoEstado conexaoDeTeste(
+  Api api, {
+  List<ConnectivityResult> rede = const [ConnectivityResult.wifi],
+  Stream<List<ConnectivityResult>>? mudancas,
+  bool naWeb = false,
+}) =>
+    ConexaoEstado(
+      api: api,
+      consultar: () async => rede,
+      mudancas: mudancas ?? const Stream.empty(),
+      naWeb: naWeb,
+    );
+
 Sessao sessaoDeTeste({bool empresa = false}) => Sessao(
       accessToken: 'token-de-teste',
       refreshToken: 'refresh-de-teste',
@@ -111,3 +128,18 @@ Mensagem mensagemDeTeste({
       criadaEm: DateTime(2026, 9, 21, 9, 31),
       lidaEm: null,
     );
+
+const contratoDeTesteId = '66666666-6666-4666-8666-666666666666';
+
+Map<String, Object?> contratoDeTeste({int down = 300, int up = 150}) => {
+      'id': contratoDeTesteId,
+      'plano': 'UpDown $down Mega',
+      'velocidadeDownMbps': down,
+      'velocidadeUpMbps': up,
+      'status': 'ativo',
+      'enderecoResumido': 'Rua Lima, 892',
+      'inadimplente': false,
+      'diasEmAtraso': 0,
+      'simulado': false,
+    };
+

@@ -184,14 +184,25 @@ class AutoatendimentoEstado extends ChangeNotifier {
     }
   }
 
+  /// Nome e senha atuais. Devolvidos a quem pediu, **nunca** guardados aqui: a
+  /// senha lida não pode sobreviver à folha que a mostrou (invariante 2).
+  Future<WifiAtual> lerWifi() => api.wifiAtual(contrato!.id);
+
   /// [novaSenha] entra por parâmetro e sai deste método — não vira campo.
-  Future<AcaoNoAparelho> trocarSenhaDoWifi(String novaSenha, {String? chamadoId}) async {
+  Future<AcaoNoAparelho> configurarWifi({
+    String? novaSenha,
+    String? novoSsid24,
+    String? novoSsid5,
+    String? chamadoId,
+  }) async {
     final id = contrato!.id;
     final chave = _chave('wifi');
     try {
-      final acao = await api.trocarSenhaDoWifi(
+      final acao = await api.configurarWifi(
         id,
         novaSenha: novaSenha,
+        novoSsid24: novoSsid24,
+        novoSsid5: novoSsid5,
         chamadoId: chamadoId,
         idempotencia: chave,
       );

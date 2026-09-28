@@ -9,6 +9,7 @@ class ErroDaApi implements Exception {
     this.requestId,
     this.status,
     this.campos = const {},
+    this.detalhe,
   });
 
   final String codigo;
@@ -21,12 +22,17 @@ class ErroDaApi implements Exception {
   /// campo -> problema, para marcar o campo errado no formulário.
   final Map<String, String> campos;
 
+  /// Causa técnica, quando houve uma. Nunca vai para a tela do assinante —
+  /// só aparece em build com `DIAGNOSTICO=true`.
+  final String? detalhe;
+
   bool get semSessao => codigo == 'nao_autenticado' || status == 401;
   bool get semRede => codigo == 'sem_rede';
 
-  factory ErroDaApi.semRede() => ErroDaApi(
+  factory ErroDaApi.semRede({String? detalhe}) => ErroDaApi(
         codigo: 'sem_rede',
         mensagem: 'Você está sem conexão. Vamos tentar de novo quando a internet voltar.',
+        detalhe: detalhe,
       );
 
   @override

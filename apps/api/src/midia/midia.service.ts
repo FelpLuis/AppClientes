@@ -13,7 +13,8 @@ import type { Ator } from '../comum/contexto';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { ArmazenamentoService } from './armazenamento.service';
-import { TAMANHO_PARA_SNIFF, detectarMime, mimeCompativel } from './magic-bytes';
+import { filtroDeCanal } from '../comum/escopo-de-canal';
+import { TAMANHO_PARA_SNIFF, detectarMime, mimeCompativel, mimeFinal } from './magic-bytes';
 
 type LinhaDeMidia = {
   id: string;
@@ -50,17 +51,18 @@ export class MidiaService {
       });
     }
 
+    const dono = await this.donoDoArquivo(ator, dados.chamadoId);
     const midiaId = randomUUID();
     // A chave inclui o cliente: se um dia alguem listar o bucket por engano, o
     // caminho ja diz de quem e cada arquivo, e a politica do bucket pode ser por prefixo.
-    const chave = `clientes/${ator.customerId}/${midiaId}`;
+    const chave = `clientes/${dono}/${midiaId}`;
     const { url, expiraEmSegundos } = await this.armazenamento.urlParaEnviar(chave);
 
     await this.uow.executar(ator, async (tx) => {
       await tx.mediaObject.create({
         data: {
           id: midiaId,
-          customerId: ator.customerId,
+          customerId: dono,
           bucketKey: chave,
           mime: dados.mime,
           sizeBytes: BigInt(dados.tamanhoBytes),
@@ -73,6 +75,30 @@ export class MidiaService {
     });
 
     return { midiaId, url, chave, expiraEmSegundos };
+  }
+
+  /**
+   * De quem é o arquivo. O cliente sobe para si mesmo. O atendente sobe para a
+   * conversa de um cliente, e só de chamado do departamento dele: sem essa amarra, o
+   * arquivo nasceria sem dono (`clientes/null/...`), fora da retenção do cliente e
+   * anexável em qualquer conversa.
+   */
+  private async donoDoArquivo(ator: Ator, chamadoId: string | undefined): Promise<string> {
+    if (ator.kind === 'customer' && ator.customerId) return ator.customerId;
+    if (ator.kind !== 'staff' || !chamadoId) {
+      throw new BadRequestException({ mensagem: 'Informe a conversa do anexo.' });
+    }
+    const chamado = await this.uow.executar(ator, (tx) =>
+      tx.ticket.findFirst({
+        where: { id: chamadoId, ...filtroDeCanal(ator) },
+        select: { customerId: true, status: true },
+      }),
+    );
+    if (!chamado) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
+    if (chamado.status === 'fechado') {
+      throw new BadRequestException({ mensagem: 'Este atendimento ja foi encerrado.' });
+    }
+    return chamado.customerId;
   }
 
   /**
@@ -127,6 +153,7 @@ export class MidiaService {
 
     const conteudo = await this.armazenamento.baixar(midia.bucketKey);
     const sha256 = createHash('sha256').update(conteudo).digest();
+    const tipo = mimeFinal(midia.mime, detectado);
 
     return this.uow.executar(ator, async (tx, auditar) => {
       // Deduplicacao: o mesmo print do roteador enviado por 200 clientes ocupa
@@ -144,7 +171,7 @@ export class MidiaService {
             thumbKey: gemeo.thumbKey,
             sha256: paraBytes(sha256),
             sizeBytes: BigInt(stat.tamanho),
-            mime: detectado,
+            mime: tipo,
             scanStatus: 'clean',
             exifStrippedAt: gemeo.exifStrippedAt,
           },
@@ -157,7 +184,7 @@ export class MidiaService {
         });
         return {
           id: midia.id,
-          mime: detectado,
+          mime: tipo,
           tamanhoBytes: stat.tamanho,
           sha256: sha256.toString('hex'),
           jaExistia: true,
@@ -167,7 +194,7 @@ export class MidiaService {
 
       await tx.mediaObject.update({
         where: { id: midia.id },
-        data: { sha256: paraBytes(sha256), sizeBytes: BigInt(stat.tamanho), mime: detectado },
+        data: { sha256: paraBytes(sha256), sizeBytes: BigInt(stat.tamanho), mime: tipo },
       });
 
       // Pos-processamento fora do request (invariante 4): EXIF, miniatura e varredura
@@ -175,7 +202,7 @@ export class MidiaService {
       await tx.outbox.create({
         data: {
           topic: 'midia.processar',
-          payload: { midiaId: midia.id, mime: detectado, chave: midia.bucketKey },
+          payload: { midiaId: midia.id, mime: tipo, chave: midia.bucketKey },
           idempotencyKey: `midia.processar:${midia.id}`,
         },
       });
@@ -184,12 +211,12 @@ export class MidiaService {
         action: 'media.confirmed',
         entity: 'media_object',
         entityId: midia.id,
-        after: { mime: detectado, bytes: stat.tamanho, sha256: sha256.toString('hex') },
+        after: { mime: tipo, bytes: stat.tamanho, sha256: sha256.toString('hex') },
       });
 
       return {
         id: midia.id,
-        mime: detectado,
+        mime: tipo,
         tamanhoBytes: stat.tamanho,
         sha256: sha256.toString('hex'),
         jaExistia: false,
@@ -198,12 +225,18 @@ export class MidiaService {
     });
   }
 
-  /** Confere que as midias sao do ator e ainda nao foram usadas em outra mensagem. */
-  async reservarParaMensagem(tx: Tx, ator: Ator, ids: string[]): Promise<LinhaDeMidia[]> {
+  /**
+   * Confere que as midias sao da conversa e ainda nao foram usadas em outra mensagem.
+   *
+   * Compara com o DONO DO CHAMADO, e nao com o `customerId` do ator: o atendente nao
+   * tem `customerId`, e o arquivo que ele sobe ja nasce do cliente da conversa (ver
+   * `donoDoArquivo`). Para o cliente da no mesmo — o chamado dele e dele.
+   */
+  async reservarParaMensagem(tx: Tx, donoDoChamado: string, ids: string[]): Promise<LinhaDeMidia[]> {
     if (ids.length === 0) return [];
 
     const midias = await tx.mediaObject.findMany({
-      where: { id: { in: ids }, customerId: ator.customerId, messageId: null },
+      where: { id: { in: ids }, customerId: donoDoChamado, messageId: null },
     });
 
     if (midias.length !== ids.length) {

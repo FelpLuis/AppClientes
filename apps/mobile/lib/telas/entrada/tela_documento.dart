@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -6,7 +9,6 @@ import '../../estado/sessao_estado.dart';
 import '../../nucleo/documento.dart';
 import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
-import 'tela_codigo.dart';
 
 /// Formata CPF/CNPJ conforme o cliente digita.
 class _MascaraDeDocumento extends TextInputFormatter {
@@ -31,25 +33,30 @@ class TelaDocumento extends StatefulWidget {
 
 class _TelaDocumentoState extends State<TelaDocumento> {
   final _controle = TextEditingController();
+  final _controleDaSenha = TextEditingController();
   bool _enviando = false;
+  bool _mostrarSenha = false;
 
   @override
   void dispose() {
     _controle.dispose();
+    // A senha morre com o controller. Ela nunca foi para campo de estado nem para
+    // o armazenamento: quem quiser reenviar digita de novo.
+    _controleDaSenha.dispose();
     super.dispose();
+  }
+
+  String get _plataforma {
+    if (kIsWeb) return 'web';
+    return Platform.isIOS ? 'ios' : 'android';
   }
 
   Future<void> _continuar() async {
     final sessao = context.read<SessaoEstado>();
     setState(() => _enviando = true);
-    final ok = await sessao.pedirCodigo(_controle.text);
+    await sessao.entrar(_controle.text, _controleDaSenha.text, plataforma: _plataforma);
     if (!mounted) return;
     setState(() => _enviando = false);
-    if (ok) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const TelaCodigo()),
-      );
-    }
   }
 
   @override
@@ -90,8 +97,8 @@ class _TelaDocumentoState extends State<TelaDocumento> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Entre com o CPF ou CNPJ do seu contrato. '
-                    'Enviamos um código para confirmar que é você.',
+                    'Entre com o CPF ou CNPJ do contrato e a mesma senha que você '
+                    'usa na Central do Assinante.',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color: cores.onSurfaceVariant,
                           height: 1.5,
@@ -132,6 +139,35 @@ class _TelaDocumentoState extends State<TelaDocumento> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  Semantics(
+                    label: 'Senha da Central do Assinante',
+                    textField: true,
+                    child: TextField(
+                      controller: _controleDaSenha,
+                      obscureText: !_mostrarSenha,
+                      keyboardType: TextInputType.visiblePassword,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => valido && !_enviando ? _continuar() : null,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Senha',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
+                        // Mostrar a senha é o que evita a terceira tentativa errada
+                        // de quem digita num teclado de vidro, na rua, com pressa.
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _mostrarSenha
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                          tooltip: _mostrarSenha ? 'Esconder a senha' : 'Mostrar a senha',
+                          onPressed: () => setState(() => _mostrarSenha = !_mostrarSenha),
+                        ),
+                        helperText: 'A mesma da Central do Assinante',
+                      ),
+                    ),
+                  ),
                   if (sessao.erro != null) ...[
                     const SizedBox(height: 16),
                     FaixaDeErro(mensagem: sessao.erro!, aoFechar: sessao.limparAviso),
@@ -140,14 +176,17 @@ class _TelaDocumentoState extends State<TelaDocumento> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: valido && !_enviando ? _continuar : null,
+                      onPressed:
+                          valido && _controleDaSenha.text.isNotEmpty && !_enviando
+                              ? _continuar
+                              : null,
                       child: _enviando
                           ? const SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                             )
-                          : const Text('Receber código'),
+                          : const Text('Entrar'),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -157,7 +196,8 @@ class _TelaDocumentoState extends State<TelaDocumento> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Seu documento é guardado criptografado e nunca aparece inteiro para o atendente.',
+                          'Sua senha é a mesma da Central do Assinante e não é guardada no aparelho. '
+                          'O documento fica criptografado e nunca aparece inteiro para o atendente.',
                           style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant, height: 1.4),
                         ),
                       ),

@@ -24,6 +24,12 @@ export interface SituacaoDoContrato {
    */
   vencidaSemPagamento: boolean;
   contratoCancelado: boolean;
+  /**
+   * O contrato está bloqueado AGORA, na fonte da verdade (o IXC, quando ligado).
+   * Desbloquear contrato ativo gasta o desbloqueio de confiança do cliente à toa —
+   * o IXC não recusa, conferido no contrato 14277 em 23/09/2026.
+   */
+  bloqueado: boolean;
 }
 
 export interface Limites {
@@ -43,6 +49,16 @@ export function avaliarLiberacao(s: SituacaoDoContrato, limites: Limites): Vered
       pode: false,
       motivo: 'Contrato cancelado não recebe liberação.',
       restantesNoAno: 0,
+      proximaEm: null,
+    };
+  }
+
+  if (!s.temAtiva && !s.bloqueado) {
+    return {
+      pode: false,
+      // Informação, não recusa: a internet está funcionando e não há o que liberar.
+      motivo: 'Seu contrato não está bloqueado: a internet já está liberada.',
+      restantesNoAno: restantes,
       proximaEm: null,
     };
   }

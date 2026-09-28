@@ -23,6 +23,12 @@ export const pedirUpload = z.object({
   mime: z.enum(MIMES_ACEITOS as unknown as [string, ...string[]]),
   tamanhoBytes: z.number().int().positive().max(LIMITES.video.bytes),
   nomeOriginal: z.string().max(200).optional(),
+  /**
+   * Obrigatório para o atendente: o arquivo pertence à conversa do cliente, e é pelo
+   * chamado — recortado pelo departamento do papel — que a API descobre de quem é.
+   * O app do cliente não precisa mandar: o dono é o próprio cliente.
+   */
+  chamadoId: z.string().uuid().optional(),
 });
 export type PedirUpload = z.infer<typeof pedirUpload>;
 

@@ -3,8 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
-import '../../dados/erros.dart';
 import '../../estado/chamados_estado.dart';
+import '../../estado/conexao_estado.dart';
+import '../../estado/velocidade_estado.dart';
 import '../../estado/sessao_estado.dart';
 import '../../nucleo/formatos.dart';
 import '../../nucleo/tema.dart';
@@ -12,11 +13,21 @@ import '../comum/widgets.dart';
 import '../conversa/tela_conversa.dart';
 import '../ferramentas/tela_autoatendimento.dart';
 import '../sorteio/tela_sorteio.dart';
-import 'cartao_canal.dart';
-import 'dialogo_abertura.dart';
+import '../financeiro/tela_faturas.dart';
+import '../rede/cartao_meu_wifi.dart';
+import '../rede/cartoes_da_home.dart';
+import 'cartao_campanhas.dart';
 
-/// A home (§13.2). Três toques até o atendimento: abrir o app, escolher o canal,
-/// descrever. Nada de menu dentro de menu.
+/// A home (§13.2).
+///
+/// Logo abaixo da saudação, as campanhas ativas publicadas pelo painel (sorteio,
+/// marketing e aviso de manutenção) — aviso de manutenção é a primeira coisa que o
+/// cliente precisa ver se a rede dele vai parar.
+///
+/// De cima para baixo, na ordem das perguntas de quem abre o app de um provedor:
+/// "estou mesmo no Wi-Fi?" (Meu Wi-Fi), "caiu para todo mundo?" (Downdetector), "quanto está chegando?" (velocidade), "dá para
+/// resolver sem ligar?" (resolver sozinho), "quanto devo?" (faturas) e, por último,
+/// o que é vantagem (sorteio).
 class TelaInicio extends StatefulWidget {
   const TelaInicio({super.key});
 
@@ -30,31 +41,9 @@ class _TelaInicioState extends State<TelaInicio> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ChamadosEstado>().carregar();
+      context.read<VelocidadeEstado>().carregar();
+      context.read<ConexaoEstado>().iniciar();
     });
-  }
-
-  Future<void> _abrirCanal(DefinicaoDeCanal definicao) async {
-    final chamados = context.read<ChamadosEstado>();
-
-    final dados = await mostrarDialogoDeAbertura(context, definicao);
-    if (dados == null || !mounted) return;
-
-    try {
-      final chamado = await chamados.abrir(
-        canal: definicao.canal,
-        assunto: dados.assunto,
-        subtipo: dados.subtipo,
-        motivoCancelamento: dados.motivoCancelamento,
-        primeiraMensagem: dados.primeiraMensagem,
-      );
-      if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => TelaConversa(chamado: chamado)),
-      );
-    } on ErroDaApi catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.mensagem)));
-    }
   }
 
   @override
@@ -65,56 +54,38 @@ class _TelaInicioState extends State<TelaInicio> {
     final abertos = chamados.abertos;
 
     return RefreshIndicator(
-      onRefresh: chamados.carregar,
+      onRefresh: () async {
+        await Future.wait([chamados.carregar(), context.read<ConexaoEstado>().atualizar()]);
+      },
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           _Cabecalho(sessao: sessao),
           const SizedBox(height: 16),
 
+          // Campanhas do painel web (sorteio, marketing, manutenção). Some sozinho
+          // quando não há nenhuma no ar — por isso o espaço vem de dentro dele.
+          if (chamados.campanhas.isNotEmpty) ...[
+            const CartaoDeCampanhas(),
+            const SizedBox(height: 20),
+          ],
+
           if (abertos.isNotEmpty) ...[
             _ConversasEmAndamento(chamados: abertos),
             const SizedBox(height: 20),
           ],
 
-          Text(
-            'Como podemos ajudar?',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-          ),
+          const CartaoMeuWifi(),
           const SizedBox(height: 12),
-
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            // Altura fixa em vez de proporcao: com proporcao, aumentar a fonte do
-            // sistema encolhe o espaco disponivel e o texto estoura o cartao.
-            mainAxisExtent: 164,
-            children: [
-              for (final d in DefinicaoDeCanal.todos)
-                CartaoDeCanal(
-                  canal: d.canal,
-                  titulo: d.titulo,
-                  descricao: d.descricao,
-                  icone: d.icone,
-                  cor: d.cor,
-                  destaque: sessao.ehEmpresa &&
-                      (d.canal == Canal.suporte || d.canal == Canal.vendas),
-                  aoTocar: () => _abrirCanal(d),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
+          const CartaoDoDowndetector(),
+          const SizedBox(height: 12),
+          const CartaoDeVelocidade(),
+          const SizedBox(height: 12),
           const _CartaoDeAutoatendimento(),
-
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+          const _CartaoDeFaturas(),
+          const SizedBox(height: 12),
           const _CartaoDeSorteio(),
-
           const SizedBox(height: 20),
           Row(
             children: [
@@ -203,9 +174,6 @@ class _Cabecalho extends StatelessWidget {
                   ),
                 ],
               ),
-              // O plano vem do IXC, que nesta versão é adaptador falso — por isso o
-              // selo. Um diretor não pode confundir isto com dado real de faturamento.
-              const SeloDemo(),
             ],
           ),
           const SizedBox(height: 4),
@@ -314,8 +282,8 @@ class _ConversasEmAndamento extends StatelessWidget {
 
 /// A porta do autoatendimento, na home.
 ///
-/// Fica **acima** do sorteio e logo abaixo dos canais de propósito: a tese do
-/// projeto é que o cliente resolve sozinho, e o caminho para isso não pode estar
+/// Fica **acima** dos canais e logo abaixo do teste de velocidade de propósito: a tese
+/// do projeto é que o cliente resolve sozinho, e o caminho para isso não pode estar
 /// escondido dentro do Perfil. Quem abre o app porque a internet caiu tem que ver
 /// "reiniciar o aparelho" sem procurar.
 class _CartaoDeAutoatendimento extends StatelessWidget {
@@ -327,8 +295,8 @@ class _CartaoDeAutoatendimento extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Resolver sozinho. Reiniciar o aparelho, trocar a senha do Wi-Fi e '
-          'liberar o sinal por 48 horas, sem falar com ninguém.',
+      label: 'Resolver sozinho. Reiniciar o aparelho, trocar o nome e a senha do '
+          'Wi-Fi e desbloquear o sinal, sem falar com ninguém.',
       child: Material(
         color: cores.surface,
         borderRadius: BorderRadius.circular(NocTokens.raio),
@@ -385,7 +353,7 @@ class _CartaoDeAutoatendimento extends StatelessWidget {
                   children: [
                     _Etiqueta(icone: Icons.restart_alt_rounded, texto: 'Reiniciar aparelho'),
                     _Etiqueta(icone: Icons.wifi_password_rounded, texto: 'Senha do Wi-Fi'),
-                    _Etiqueta(icone: Icons.lock_open_rounded, texto: 'Liberar 48 h'),
+                    _Etiqueta(icone: Icons.lock_open_rounded, texto: 'Desbloquear sinal'),
                   ],
                 ),
               ],
@@ -590,6 +558,71 @@ class _Pastilha extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Atalho da home para pagar: é o motivo mais comum de alguém abrir o app de um
+/// provedor, e não pode ficar escondido dentro de outro menu.
+class _CartaoDeFaturas extends StatelessWidget {
+  const _CartaoDeFaturas();
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+
+    return Semantics(
+      button: true,
+      label: 'Faturas e pagamento. Segunda via do boleto e PIX.',
+      child: Material(
+        color: cores.surface,
+        borderRadius: BorderRadius.circular(NocTokens.raio),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(NocTokens.raio),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const TelaFaturas()),
+          ),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(NocTokens.raio),
+              border: Border.all(color: cores.outline),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: cores.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.receipt_long_rounded, color: cores.onPrimaryContainer),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Faturas e pagamento',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '2ª via do boleto e PIX.',
+                        style: TextStyle(fontSize: 12.5, color: cores.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: cores.onSurfaceVariant),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

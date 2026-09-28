@@ -11,7 +11,19 @@ const base = {
   FIELD_ENCRYPTION_KEY: Buffer.alloc(32).toString('base64'),
   DOC_HASH_PEPPER: Buffer.alloc(32, 1).toString('base64'),
   JWT_SECRET: 'x'.repeat(40),
+  IXC_BASE_URL: 'http://ixc.exemplo/webservice/v1',
+  IXC_TOKEN: '1:x',
+  GENIEACS_BASE_URL: 'http://acs.exemplo:7557',
 };
+
+describe('integracoes', () => {
+  // Nao ha mais adaptador falso: sem o endereco de um deles, a API nao sobe.
+  it.each(['IXC_BASE_URL', 'IXC_TOKEN', 'GENIEACS_BASE_URL'] as const)('recusa subir sem %s', (chave) => {
+    const r = esquemaConfig.safeParse({ ...base, [chave]: '' });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => i.path.join('.'))).toContain(chave);
+  });
+});
 
 describe('bandeira do sorteio', () => {
   it('a string "false" desliga a bandeira', () => {
@@ -45,5 +57,19 @@ describe('chaves de criptografia', () => {
   it('recusa chave que nao tem 32 bytes', () => {
     const r = esquemaConfig.safeParse({ ...base, FIELD_ENCRYPTION_KEY: 'curta' });
     expect(r.success).toBe(false);
+  });
+});
+
+describe('faixas da rede da UpDown', () => {
+  it('vazio vale e vira lista vazia', () => {
+    const r = esquemaConfig.safeParse(base);
+    expect(r.success && r.data.REDE_UPDOWN_CIDRS).toEqual([]);
+  });
+
+  it('recusa subir com faixa digitada errada', () => {
+    // Sem isto, a faixa ruim so apareceria no primeiro cliente que abrisse o app.
+    const r = esquemaConfig.safeParse({ ...base, REDE_UPDOWN_CIDRS: '190.111.108.0/22, 190.111.0/99' });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => i.path.join('.'))).toContain('REDE_UPDOWN_CIDRS');
   });
 });

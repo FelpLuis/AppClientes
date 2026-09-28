@@ -3,36 +3,527 @@
 @tailwind utilities;
 
 /*
- * Tokens compartilhados com o app do assinante (apps/mobile/lib/nucleo/tema.dart).
- * Atendente e cliente olhando telas com a mesma linguagem visual erram menos ao se
- * falarem: "o botão azul" quer dizer a mesma coisa dos dois lados.
+ * Identidade visual UPDOWN NOC.
+ *
+ * Tokens copiados de Topologia-NOC.github.io/public/css/noc/tokens.css (fonte da
+ * verdade — ver IDENTITY_GUIDE.md lá). O console do app e o NOC são usados pelas
+ * mesmas pessoas: a mesma cor quer dizer a mesma coisa nas duas telas.
+ *
+ * Tema escuro é o padrão, como no NOC. O claro troca só os tokens.
  */
 :root {
-  --marca-up: #00bff2;
-  --marca-vivid: #2100cf;
-  --marca-navy: #01017a;
-  --marca-roxo: #c16ffd;
+  --brand-500: #0b74ff;
+  --brand-400: #2f8bff;
+  --brand-600: #0a5ed6;
+  --cyan-400: #1dc9ff;
+  --cyan-300: #6adfff;
+  --purple-400: #a56bff;
 
-  --sucesso: #12a150;
-  --atencao: #b45309;
-  --atencao-fundo: #fef3c7;
-  --perigo: #b3182f;
-  --perigo-fundo: #fde8ec;
+  --grad-brand: linear-gradient(135deg, #0b74ff 0%, #1dc9ff 100%);
+  --grad-brand-soft: linear-gradient(135deg, rgba(11, 116, 255, .16), rgba(29, 201, 255, .10));
+  --grad-roxo: linear-gradient(135deg, #5b2bd6 0%, #a56bff 100%);
 
-  --fundo: #eef3f9;
-  --superficie: #ffffff;
-  --superficie-2: #f5f8fc;
-  --borda: #dbe4ee;
-  --texto: #0a1c2e;
-  --texto-suave: #4a6377;
+  --ok-500: #2fd6a0;
+  --warn-500: #ffb020;
+  --danger-500: #ff5f74;
+  --info-500: #1dc9ff;
+
+  --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Consolas, "Liberation Mono", monospace;
+
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;
+  --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px;
+
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px; --r-full: 999px;
+
+  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 320ms;
+  --ease: cubic-bezier(.2, .7, .3, 1);
+
+  --appbar-h: 64px;
+  --sidebar-w: 256px;
+  --z-drawer: 60; --z-modal: 70; --z-toast: 90;
 }
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #050d17;
+  --bg-glow-1: rgba(11, 116, 255, .14);
+  --bg-glow-2: rgba(29, 201, 255, .06);
+
+  --surface-1: #08192b;
+  --surface-2: #0c2438;
+  --surface-3: #103049;
+  --surface-input: #061626;
+
+  --line: rgba(122, 190, 240, .14);
+  --line-strong: rgba(122, 190, 240, .28);
+
+  --text-1: #eaf6ff;
+  --text-2: #ffffff;
+  --text-3: #7f9fb5;
+  --text-on-brand: #ffffff;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-2: 0 12px 32px rgba(0, 0, 0, .38);
+  --shadow-3: 0 28px 70px rgba(0, 0, 0, .52);
+  --shadow-brand: 0 12px 30px rgba(11, 116, 255, .28);
+
+  --ok-bg: rgba(47, 214, 160, .12);
+  --ok-line: rgba(47, 214, 160, .32);
+  --ok-text: #6ceabd;
+  --warn-bg: rgba(255, 176, 32, .12);
+  --warn-line: rgba(255, 176, 32, .30);
+  --warn-text: #ffd07a;
+  --danger-bg: rgba(255, 95, 116, .12);
+  --danger-line: rgba(255, 95, 116, .30);
+  --danger-text: #ff9caa;
+  --info-bg: rgba(29, 201, 255, .12);
+  --info-line: rgba(29, 201, 255, .30);
+  --info-text: #8fe4ff;
+  --roxo-bg: rgba(165, 107, 255, .14);
+  --roxo-line: rgba(165, 107, 255, .32);
+  --roxo-text: #cfb0ff;
+
+  --focus-ring: 0 0 0 3px rgba(29, 201, 255, .45);
+
+  --appbar-bg: #01017a;
+  --sidebar-bg: #171c64;
+  --sidebar-line: rgba(255, 255, 255, .12);
+
+  --auth-bg:
+    radial-gradient(760px 520px at 14% 10%, rgba(11, 116, 255, .24), transparent 62%),
+    radial-gradient(620px 460px at 88% 86%, rgba(29, 201, 255, .14), transparent 58%),
+    linear-gradient(150deg, #030b16 0%, #04152a 52%, #061d31 100%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #eef3f9;
+  --bg-glow-1: rgba(11, 116, 255, .08);
+  --bg-glow-2: rgba(29, 201, 255, .08);
+
+  --surface-1: #ffffff;
+  --surface-2: #f5f8fc;
+  --surface-3: #e9f0f8;
+  --surface-input: #ffffff;
+
+  --line: rgba(14, 48, 82, .13);
+  --line-strong: rgba(14, 48, 82, .26);
+
+  --text-1: #0a1c2e;
+  --text-2: #000000;
+  --text-3: #5d7890;
+  --text-on-brand: #ffffff;
+
+  --shadow-1: 0 1px 2px rgba(12, 40, 70, .07);
+  --shadow-2: 0 10px 26px rgba(12, 40, 70, .10);
+  --shadow-3: 0 24px 60px rgba(12, 40, 70, .16);
+  --shadow-brand: 0 10px 26px rgba(11, 116, 255, .22);
+
+  --ok-bg: rgba(9, 154, 106, .10);
+  --ok-line: rgba(9, 154, 106, .28);
+  --ok-text: #0a7a55;
+  --warn-bg: rgba(184, 118, 0, .10);
+  --warn-line: rgba(184, 118, 0, .28);
+  --warn-text: #8a5c00;
+  --danger-bg: rgba(206, 32, 58, .09);
+  --danger-line: rgba(206, 32, 58, .26);
+  --danger-text: #b3182f;
+  --info-bg: rgba(11, 116, 255, .09);
+  --info-line: rgba(11, 116, 255, .26);
+  --info-text: #0a5ed6;
+  --roxo-bg: rgba(110, 60, 210, .09);
+  --roxo-line: rgba(110, 60, 210, .26);
+  --roxo-text: #5b2bd6;
+
+  --focus-ring: 0 0 0 3px rgba(11, 116, 255, .35);
+
+  --appbar-bg: #01017a;
+  --sidebar-bg: #171c64;
+  --sidebar-line: rgba(255, 255, 255, .12);
+
+  --auth-bg:
+    radial-gradient(760px 520px at 14% 10%, rgba(11, 116, 255, .16), transparent 62%),
+    radial-gradient(620px 460px at 88% 86%, rgba(29, 201, 255, .16), transparent 58%),
+    linear-gradient(150deg, #f6f9fd 0%, #e9f1fb 52%, #e2f1f9 100%);
+}
+
+/*
+ * Nomes antigos do console, apontados para os tokens novos. As telas escritas antes
+ * da troca de identidade continuam certas nos dois temas sem ninguém mexer nelas.
+ */
+:root {
+  --marca-up: var(--cyan-400);
+  --marca-vivid: var(--brand-500);
+  --marca-navy: var(--appbar-bg);
+  --marca-roxo: var(--purple-400);
+
+  --sucesso: var(--ok-text);
+  --sucesso-fundo: var(--ok-bg);
+  --atencao: var(--warn-text);
+  --atencao-fundo: var(--warn-bg);
+  --perigo: var(--danger-text);
+  --perigo-fundo: var(--danger-bg);
+
+  --fundo: var(--bg);
+  --superficie: var(--surface-1);
+  --superficie-2: var(--surface-2);
+  --borda: var(--line);
+  --texto: var(--text-1);
+  --texto-suave: var(--text-3);
+}
+
+/* ------------------------------------------------------------------ base */
+
+html { background: var(--bg); }
 
 body {
-  background: var(--fundo);
-  color: var(--texto);
+  background:
+    radial-gradient(900px 600px at 100% -10%, var(--bg-glow-1), transparent 60%),
+    radial-gradient(700px 500px at -10% 110%, var(--bg-glow-2), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text-1);
+  font-size: 14px;
+  line-height: 1.55;
+  min-height: 100vh;
 }
 
-/* Alvo mínimo de 48 px também aqui: o console é usado no touch do tablet da operação. */
-.alvo {
-  min-height: 44px;
+h1, h2, h3 { letter-spacing: -.02em; }
+
+::selection { background: rgba(29, 201, 255, .30); }
+
+:focus-visible {
+  outline: 2px solid var(--cyan-400);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+:root[data-theme="light"] :focus-visible { outline-color: var(--brand-500); }
+
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+/* Campos: o navegador pinta de branco por padrão, o que some no tema escuro. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+select,
+textarea {
+  background: var(--surface-input);
+  color: var(--text-1);
+  border-color: var(--line);
+  border-radius: var(--r-sm);
+  transition: border-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease);
+}
+input::placeholder, textarea::placeholder { color: var(--text-3); }
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--cyan-400);
+  box-shadow: var(--focus-ring);
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--brand-500); }
+select option { background: var(--surface-1); color: var(--text-1); }
+
+table { border-color: var(--line); }
+th, td { border-color: var(--line) !important; }
+hr { border-color: var(--line); }
+
+/* Alvo mínimo também aqui: o console é usado no touch do tablet da operação. */
+.alvo { min-height: 44px; }
+
+.kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--cyan-400);
+}
+:root[data-theme="light"] .kicker { color: var(--brand-600); }
+
+.mono { font-family: var(--font-mono); }
+
+/* ------------------------------------------------------------------ casco */
+
+.casco-lateral {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-w);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-line);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  z-index: var(--z-drawer);
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.casco-topo {
+  position: sticky;
+  top: 0;
+  height: var(--appbar-h);
+  margin-left: var(--sidebar-w);
+  background: var(--appbar-bg);
+  border-bottom: 1px solid var(--sidebar-line);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 0 var(--s-6);
+  z-index: calc(var(--z-drawer) - 1);
+}
+
+/* Toda página do console é `<Cabecalho /> <main>`: o `main` desvia da lateral. */
+.casco ~ main {
+  margin-left: var(--sidebar-w);
+  animation: entrar var(--dur-3) var(--ease);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 40px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  color: rgba(255, 255, 255, .74);
+  font-size: 13.5px;
+  font-weight: 500;
+  position: relative;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.nav-item:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.nav-item[aria-current="page"] {
+  background: rgba(29, 201, 255, .14);
+  color: #fff;
+  font-weight: 600;
+}
+.nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--s-3) * -1);
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--cyan-400);
+}
+.nav-item svg { flex: none; opacity: .8; }
+.nav-item[aria-current="page"] svg { color: var(--cyan-400); opacity: 1; }
+
+.nav-grupo {
+  padding: var(--s-4) var(--s-3) var(--s-1);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .42);
+}
+
+.botao-topo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: 36px;
+  min-width: 36px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-sm);
+  color: rgba(255, 255, 255, .86);
+  background: rgba(255, 255, 255, .08);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background var(--dur-1) var(--ease);
+}
+.botao-topo:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+
+.marca-arte {
+  display: block;
+  width: 128px;
+  height: 36px;
+  background: url("/marca/updown-internet-alpha.png") left center / contain no-repeat;
+}
+:root[data-theme="light"] .auth .marca-arte {
+  background-image: url("/marca/updown-internet-alpha-dark.png");
+}
+
+.veu {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 8, 18, .6);
+  backdrop-filter: blur(2px);
+  z-index: calc(var(--z-drawer) - 1);
+}
+
+.so-celular { display: none; }
+
+@media (max-width: 960px) {
+  .casco-lateral { transform: translateX(-100%); box-shadow: var(--shadow-3); }
+  .casco-lateral[data-aberta="true"] { transform: none; }
+  .casco-topo { margin-left: 0; padding: 0 var(--s-4); }
+  .casco ~ main { margin-left: 0; }
+  .so-celular { display: inline-flex; }
+  .so-desktop { display: none; }
+}
+
+/* ------------------------------------------------------------ componentes */
+
+/* Em @layer components para as utilities do Tailwind (px-3, h-9...) poderem ajustar. */
+@layer components {
+
+.cartao {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+}
+
+.cartao-interativo {
+  transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+.cartao-interativo:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+  border-color: var(--line-strong);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  border-radius: var(--r-md);
+  padding: 0 var(--s-5);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; }
+.btn-primario {
+  background: var(--grad-brand);
+  color: var(--text-on-brand);
+  box-shadow: var(--shadow-1);
+}
+.btn-primario:hover:not(:disabled) { box-shadow: var(--shadow-brand); transform: translateY(-1px); }
+.btn-primario:active:not(:disabled) { transform: translateY(0); }
+.btn-secundario {
+  background: var(--surface-2);
+  color: var(--text-1);
+  border: 1px solid var(--line);
+}
+.btn-secundario:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-3); }
+.btn-perigo {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-line);
+}
+.btn-perigo:hover:not(:disabled) { background: rgba(255, 95, 116, .2); }
+
+.pilula {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 2px 10px;
+  border-radius: var(--r-full);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.pilula-ok { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-line); }
+.pilula-atencao { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-line); }
+.pilula-perigo { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger-line); }
+.pilula-info { background: var(--info-bg); color: var(--info-text); border-color: var(--info-line); }
+.pilula-roxo { background: var(--roxo-bg); color: var(--roxo-text); border-color: var(--roxo-line); }
+.pilula-neutro { background: var(--surface-2); color: var(--text-3); border-color: var(--line); }
+
+.ponto { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.ponto-vivo { animation: pulsar 1.8s var(--ease) infinite; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 34px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-full);
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 600;
+  transition: all var(--dur-1) var(--ease);
+}
+.chip:hover { color: var(--text-1); border-color: var(--line-strong); }
+.chip[aria-pressed="true"] {
+  background: var(--info-bg);
+  border-color: var(--info-line);
+  color: var(--info-text);
+}
+
+.zona-envio {
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.zona-envio[data-arrastando="true"] {
+  border-color: var(--cyan-400);
+  background: var(--info-bg);
+}
+
+.gaveta {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(560px, 100vw);
+  background: var(--surface-1);
+  border-left: 1px solid var(--line);
+  box-shadow: var(--shadow-3);
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  animation: deslizar var(--dur-3) var(--ease);
+}
+.gaveta-veu {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 8, 18, .55);
+  backdrop-filter: blur(2px);
+  z-index: calc(var(--z-modal) - 1);
+  animation: aparecer var(--dur-2) var(--ease);
+}
+
+.esqueleto {
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: brilho 1.4s linear infinite;
+  border-radius: var(--r-sm);
+}
+}
+
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes deslizar { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes pulsar { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* ---------------------------------------------------------------- acesso */
+
+.auth {
+  min-height: 100vh;
+  background: var(--auth-bg);
 }

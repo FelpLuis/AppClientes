@@ -19,7 +19,17 @@ class Ambiente {
     defaultValue: 'ws://localhost:3001/ws',
   );
 
-  static const String versaoApp = '0.3.0';
+  static const String versaoApp = '0.3.5';
+
+  /// Mostra na tela a causa técnica de uma falha de rede.
+  ///
+  /// Desligado por padrão: a mensagem que o assinante lê é em português e sem
+  /// jargão. Ligado só em build de investigação, quando o aparelho está longe da
+  /// máquina e não há como ler o log — sem isso, toda falha vira a mesma frase e
+  /// a causa se perde.
+  ///
+  ///   flutter build apk --release --dart-define=DIAGNOSTICO=true
+  static const bool diagnostico = bool.fromEnvironment('DIAGNOSTICO');
 
   /// Em 4G o app não baixa mídia pesada sozinho (§13.5). A miniatura sempre vem;
   /// o arquivo cheio só com toque.
