@@ -19,7 +19,7 @@ class Ambiente {
     defaultValue: 'ws://localhost:3001/ws',
   );
 
-  static const String versaoApp = '0.3.5';
+  static const String versaoApp = '0.3.7';
 
   /// Mostra na tela a causa técnica de uma falha de rede.
   ///

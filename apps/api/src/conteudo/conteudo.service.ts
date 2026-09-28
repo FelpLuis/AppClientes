@@ -374,8 +374,13 @@ export class ConteudoService {
       // TODO(sessão 6): o CSAT de verdade entra com a pesquisa pós-atendimento. Até
       // lá, "fechou e não reclamou" é a aproximação — e ela é explícita aqui em vez
       // de virar um `true` escondido.
+      // Sem o link real do Perfil da Empresa, o convite some: um link errado leva à
+      // pesquisa do Google, e o cliente desiste antes de achar onde avaliar.
+      const urlAvaliacao = config().URL_AVALIACAO_GOOGLE;
       const podePedir =
-        resolvidoComElogio !== null && resolvidoComElogio.subtype !== 'insatisfacao';
+        urlAvaliacao !== '' &&
+        resolvidoComElogio !== null &&
+        resolvidoComElogio.subtype !== 'insatisfacao';
 
       return {
         links: [
@@ -384,7 +389,7 @@ export class ConteudoService {
                 {
                   tipo: 'avaliacao_google' as const,
                   rotulo: 'Avaliar a UpDown no Google',
-                  url: config().URL_AVALIACAO_GOOGLE,
+                  url: urlAvaliacao,
                   abrirNoNavegadorDoSistema: true as const,
                 },
               ]

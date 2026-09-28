@@ -241,14 +241,24 @@ class _CompositorState extends State<Compositor> {
         color: cores.surface,
         border: Border(top: BorderSide(color: cores.outline)),
       ),
+      // O botão do microfone fica no mesmo lugar da árvore durante a gravação. Se ele
+      // sumisse junto com a barra normal, o GestureDetector seria descartado no meio
+      // do gesto e o `onLongPressEnd` nunca chegaria: o áudio gravava e não enviava.
       child: SafeArea(
         top: false,
-        child: _gravando ? _barraDeGravacao(cores) : _barraNormal(cores, temTexto),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: _gravando ? _barraDeGravacao(cores) : _camposDeTexto()),
+            const SizedBox(width: 6),
+            if (temTexto && !_gravando) _botaoDeEnviar() else _botaoDeAudio(cores),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _barraNormal(ColorScheme cores, bool temTexto) {
+  Widget _camposDeTexto() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -287,34 +297,35 @@ class _CompositorState extends State<Compositor> {
             ),
           ),
         ),
-        const SizedBox(width: 6),
-        if (temTexto)
-          Semantics(
-            button: true,
-            label: 'Enviar mensagem',
-            onTap: widget.habilitado ? _enviarTexto : null,
-            excludeSemantics: true,
-            child: SizedBox(
-              width: NocTokens.alvoMinimo,
-              height: NocTokens.alvoMinimo,
-              child: FilledButton(
-                onPressed: widget.habilitado ? _enviarTexto : null,
-                style: FilledButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  shape: const CircleBorder(),
-                ),
-                child: const Icon(Icons.send_rounded, size: 20),
-              ),
-            ),
-          )
-        else
-          _botaoDeAudio(cores),
       ],
+    );
+  }
+
+  Widget _botaoDeEnviar() {
+    return Semantics(
+      key: const ValueKey('enviar'),
+      button: true,
+      label: 'Enviar mensagem',
+      onTap: widget.habilitado ? _enviarTexto : null,
+      excludeSemantics: true,
+      child: SizedBox(
+        width: NocTokens.alvoMinimo,
+        height: NocTokens.alvoMinimo,
+        child: FilledButton(
+          onPressed: widget.habilitado ? _enviarTexto : null,
+          style: FilledButton.styleFrom(
+            padding: EdgeInsets.zero,
+            shape: const CircleBorder(),
+          ),
+          child: const Icon(Icons.send_rounded, size: 20),
+        ),
+      ),
     );
   }
 
   Widget _botaoDeAudio(ColorScheme cores) {
     return Semantics(
+      key: const ValueKey('microfone'),
       button: true,
       label: 'Gravar mensagem de voz. Segure para gravar, arraste para o lado para cancelar.',
       onLongPress: widget.habilitado ? _comecarAGravar : null,
@@ -334,7 +345,10 @@ class _CompositorState extends State<Compositor> {
         child: Container(
           width: NocTokens.alvoMinimo,
           height: NocTokens.alvoMinimo,
-          decoration: BoxDecoration(color: cores.primary, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: _vaiCancelar ? cores.error : cores.primary,
+            shape: BoxShape.circle,
+          ),
           child: const Icon(Icons.mic_rounded, color: Colors.white, size: 22),
         ),
       ),

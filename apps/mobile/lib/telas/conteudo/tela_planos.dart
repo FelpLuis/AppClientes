@@ -197,11 +197,7 @@ class _TelaPlanosState extends State<TelaPlanos> {
                         ),
                       ),
                     const SizedBox(height: 8),
-                    Text(
-                      'Ao pedir, abrimos um chamado em Vendas com o seu protocolo. Você acompanha '
-                      'a conversa na aba Atendimento, como qualquer outro atendimento.',
-                      style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant),
-                    ),
+                    
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: () => _abrirSite(v.urlDoSite),

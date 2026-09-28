@@ -221,12 +221,6 @@ class AbaPerfil extends StatelessWidget {
             padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Em breve', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 10),
-                _Linha(texto: 'Indicar amigos e acompanhar o crédito na fatura.'),
-                _Linha(texto: 'Cupons dos comércios do seu bairro.'),
-              ],
             ),
           ),
         ),
