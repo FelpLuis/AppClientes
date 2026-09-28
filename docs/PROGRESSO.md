@@ -1019,8 +1019,8 @@ Swagger em http://localhost:3000/docs · Mailpit em http://localhost:8025
 ```bash
 cd apps/mobile
 flutter build apk --release \
-  --dart-define=API_URL=http://192.168.1.80:3000 \
-  --dart-define=WS_URL=ws://192.168.1.80:3001/ws
+  --dart-define=API_URL=https://api.updown.com.br \
+  --dart-define=WS_URL=wss://api.updown.com.br/ws
 ```
 
 Troque `192.168.1.80` pelo IP da máquina que sobe a API na rede local (`ipconfig`).
