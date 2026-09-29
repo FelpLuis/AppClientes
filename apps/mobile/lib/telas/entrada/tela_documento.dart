@@ -210,17 +210,6 @@ class _TelaDocumentoState extends State<TelaDocumento> {
                                     Icon(Icons.lock_outline_rounded,
                                         size: 15, color: Colors.white.withValues(alpha: 0.6)),
                                     const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'Sua senha não é guardada no aparelho. O documento fica '
-                                        'criptografado e nunca aparece inteiro para o atendente.',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          height: 1.4,
-                                          color: Colors.white.withValues(alpha: 0.6),
-                                        ),
-                                      ),
-                                    ),
                                   ],
                                 ),
                                 const Spacer(flex: 3),
