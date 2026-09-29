@@ -1488,7 +1488,15 @@ localmente:** NOC real (banco em arquivo) + instância da API ligada a ele — c
 na fila do HELPDESK, atendente pegou e respondeu pela tela, o cliente viu com o nome dele,
 a resposta do cliente voltou ao NOC e "Encerrar" no NOC fechou o chamado no app.
 
-**Para ligar no servidor (não feito):**
+**Ligado no servidor (29/09/2026, 10:52).** Segredo gerado no servidor e gravado em
+`/etc/noc.env` (`UPDOWN_APP_*`) e `/etc/updown/api.env` (`NOC_*`), backups `.bak-202609291048`
+ao lado. NOC reiniciado (já estava no commit com a ponte); API instalada do pacote
+`/root/updown-deploy-2026-09-29` (commit `fa618d4`). O `instalar.sh` agora herda `NOC_URL`/`NOC_SEGREDO`
+do `api.env` do servidor quando o pacote não traz — o segredo não passa pelo PC. Fumaça assinada
+nos dois sentidos ok (chamado inexistente → 404, sem assinatura → 403, evento inválido → 400).
+**Falta:** um chamado de verdade aberto pelo app e respondido no chat do NOC.
+
+Como foi ligado:
 1. Gerar o segredo: `openssl rand -hex 32`.
 2. `/etc/noc.env`: `UPDOWN_APP_URL=http://127.0.0.1:3000` e `UPDOWN_APP_SEGREDO=<segredo>`;
    deploy do NOC com o commit `2513e0f` e reiniciar o serviço.
