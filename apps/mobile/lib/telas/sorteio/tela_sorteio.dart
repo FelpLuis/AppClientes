@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
 import '../../dados/erros.dart';
+import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 
 /// A tela do sorteio (§9.4).
@@ -138,58 +139,65 @@ class _Premio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(sorteio.titulo, style: TextStyle(color: cores.onSurfaceVariant)),
-                ),
-                // O selo nunca some enquanto `valendo` for falso. Um diretor não
-                // pode confundir simulação com campanha no ar.
-                if (!sorteio.valendo) const SeloDemo(),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              sorteio.premio,
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            if (!sorteio.valendo) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: cores.tertiaryContainer,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline, size: 18, color: cores.onTertiaryContainer),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Simulação: nenhum prêmio está sendo distribuído. A campanha só vai '
-                        'ao ar com a autorização da Secretaria de Prêmios e Apostas.',
-                        style: TextStyle(fontSize: 12, color: cores.onTertiaryContainer),
-                      ),
-                    ),
-                  ],
+    // Destaque roxo, a cor dos sorteios no app (atalho da home, cartão do Início).
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF3B1E7A), NocTokens.atalhoVioleta],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(NocTokens.raio),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  sorteio.titulo,
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
                 ),
               ),
+              // O selo nunca some enquanto `valendo` for falso. Um diretor não
+              // pode confundir simulação com campanha no ar.
+              if (!sorteio.valendo) const SeloDemo(),
             ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            sorteio.premio,
+            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+          ),
+          if (!sorteio.valendo) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, size: 18, color: Colors.white),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Simulação: nenhum prêmio está sendo distribuído. A campanha só vai '
+                      'ao ar com a autorização da Secretaria de Prêmios e Apostas.',
+                      style: TextStyle(fontSize: 12, color: Colors.white, height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

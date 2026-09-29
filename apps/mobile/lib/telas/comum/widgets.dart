@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../nucleo/tema.dart';
 
@@ -17,8 +18,10 @@ class SeloDemo extends StatelessWidget {
       label: 'Dado de demonstração',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        // Fundo opaco: o selo aparece sobre branco, navy e roxo, e tem de ser lido em
+        // todos (4.7:1). O translúcido de antes sumia nos cabeçalhos escuros.
         decoration: BoxDecoration(
-          color: NocTokens.atencaoBg,
+          color: const Color(0xFFFFF1D6),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -68,6 +71,210 @@ class SeloEmpresarial extends StatelessWidget {
       ),
     );
   }
+}
+
+/// O topo navy das abas (Atendimento, Clube, Vídeos, Perfil), igual ao da home.
+///
+/// Vai por baixo da barra de status — o casco não põe SafeArea em cima — e o recuo
+/// do entalhe vem daqui. `rodape` fica dentro do navy (selos, abas, busca).
+class CabecalhoDaAba extends StatelessWidget {
+  const CabecalhoDaAba({
+    super.key,
+    required this.titulo,
+    this.subtitulo,
+    this.acao,
+    this.rodape,
+  });
+
+  final String titulo;
+  final String? subtitulo;
+  final Widget? acao;
+  final Widget? rodape;
+
+  @override
+  Widget build(BuildContext context) {
+    final topo = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.fromLTRB(20, topo + 18, 16, 20),
+        decoration: const BoxDecoration(
+          gradient: NocTokens.gradienteMarca,
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          titulo,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                      if (subtitulo != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitulo!,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            fontSize: 13.5,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (acao != null) ...[const SizedBox(width: 12), acao!],
+              ],
+            ),
+            if (rodape != null) ...[const SizedBox(height: 14), rodape!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Cartão branco tocável, com sombra macia e canto 16 — o cartão do modelo.
+///
+/// O toque desenha a onda no próprio cartão (o `Material` é o cartão), coisa que o
+/// "Container com borda dentro de um InkWell" que existia antes escondia.
+class CartaoTocavel extends StatelessWidget {
+  const CartaoTocavel({
+    super.key,
+    required this.child,
+    this.aoTocar,
+    this.padding = const EdgeInsets.all(16),
+    this.borda,
+    this.cor,
+    this.canto = NocTokens.raio,
+  });
+
+  final Widget child;
+  final VoidCallback? aoTocar;
+  final EdgeInsetsGeometry padding;
+
+  /// Contorno de destaque (alerta, novidade). Sem ele, o contorno é quase invisível.
+  final Color? borda;
+  final Color? cor;
+  final double canto;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final escuro = cores.brightness == Brightness.dark;
+    final forma = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(canto),
+      side: BorderSide(
+        color: borda ?? (escuro ? cores.outline : const Color(0x0F0E3052)),
+        width: borda == null ? 1 : 1.4,
+      ),
+    );
+    return Material(
+      color: cor ?? cores.surface,
+      shape: forma,
+      elevation: escuro ? 0 : 2,
+      shadowColor: const Color(0x330B2A6F),
+      clipBehavior: Clip.antiAlias,
+      child: aoTocar == null
+          ? Padding(padding: padding, child: child)
+          : InkWell(
+              onTap: aoTocar,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
+                child: Padding(padding: padding, child: child),
+              ),
+            ),
+    );
+  }
+}
+
+/// Quadrado colorido com ícone, à esquerda das linhas de lista (o ícone azul do
+/// modelo). `cor` muda o matiz; o fundo é sempre a versão clara dela.
+class IconeEmCaixa extends StatelessWidget {
+  const IconeEmCaixa(this.icone, {super.key, this.cor, this.tamanho = 42});
+
+  final IconData icone;
+  final Color? cor;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final c = cor ?? cores.primary;
+    return Container(
+      width: tamanho,
+      height: tamanho,
+      decoration: BoxDecoration(
+        color: cor == null ? cores.primaryContainer : c.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(tamanho * 0.3),
+      ),
+      child: Icon(icone, size: tamanho * 0.52, color: c),
+    );
+  }
+}
+
+/// Selo de situação em pílula ("Ativo", "Aberta", "Em atendimento").
+class SeloDeSituacao extends StatelessWidget {
+  const SeloDeSituacao(this.texto, {super.key, required this.cor});
+
+  final String texto;
+  final Color cor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: cor.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          texto,
+          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: cor),
+        ),
+      );
+}
+
+/// Título de seção dentro das telas ("Outros produtos", "Histórico").
+class TituloDeSecao extends StatelessWidget {
+  const TituloDeSecao(this.texto, {super.key, this.acao});
+
+  final String texto;
+  final Widget? acao;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 2, bottom: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  texto,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+            ?acao,
+          ],
+        ),
+      );
 }
 
 /// Atalho colorido da grade da home: ícone em cima, nome embaixo, fundo sólido.
@@ -173,7 +380,6 @@ class GrupoDeMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -185,23 +391,15 @@ class GrupoDeMenu extends StatelessWidget {
               style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
-        Material(
-          color: cores.surface,
-          borderRadius: BorderRadius.circular(NocTokens.raio),
-          clipBehavior: Clip.antiAlias,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(NocTokens.raio),
-              border: Border.all(color: cores.outline),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < itens.length; i++) ...[
-                  if (i > 0) const Divider(indent: 64),
-                  itens[i],
-                ],
+        CartaoTocavel(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < itens.length; i++) ...[
+                if (i > 0) const Divider(indent: 64),
+                itens[i],
               ],
-            ),
+            ],
           ),
         ),
       ],

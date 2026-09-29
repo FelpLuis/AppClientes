@@ -126,16 +126,34 @@ class _ConteudoState extends State<_Conteudo> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        centerTitle: false,
+        titleSpacing: 0,
+        // O "Atendimento Online" do modelo: avatar da UpDown, assunto e o protocolo
+        // (copiável) no lugar do "online", que o app não tem como garantir.
+        title: Row(
           children: [
-            Text(
-              widget.chamado.assunto ?? 'Atendimento',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ExcludeSemantics(
+              child: CircleAvatar(
+                radius: 19,
+                backgroundColor: Colors.white.withValues(alpha: 0.16),
+                child: const Icon(Icons.support_agent_rounded, color: Colors.white, size: 22),
+              ),
             ),
-            _Protocolo(protocolo: widget.chamado.protocolo),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.chamado.assunto ?? 'Atendimento',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  _Protocolo(protocolo: widget.chamado.protocolo),
+                ],
+              ),
+            ),
           ],
         ),
         actions: [
@@ -166,7 +184,7 @@ class _ConteudoState extends State<_Conteudo> {
                       )
                     : ListView.builder(
                         controller: _rolagem,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         itemCount: itens.length,
                         itemBuilder: (_, i) => Bolha(
                           item: itens[i],

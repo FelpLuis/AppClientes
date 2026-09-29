@@ -119,9 +119,12 @@ class _TelaVelocidadeState extends State<TelaVelocidade> {
     return Scaffold(
       appBar: AppBar(title: const Text('Teste de velocidade')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          Semantics(
+          Container(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            decoration: NocTokens.cartao(cores),
+            child: Semantics(
             liveRegion: true,
             label: numero == null ? rotulo : '$rotulo: ${_mbps(numero)} megabits por segundo',
             excludeSemantics: true,
@@ -132,7 +135,8 @@ class _TelaVelocidadeState extends State<TelaVelocidade> {
                   fracao: numero == null ? 0 : min(1, numero / escala),
                   progressoDaFase: _medindo ? (p?.fracao ?? 0) : 0,
                   cor: cores.primary,
-                  trilho: cores.surfaceContainerHighest,
+                  // Azul-claro, e não cinza: dentro do cartão branco o cinza sumia.
+                  trilho: cores.primaryContainer,
                 ),
                 child: Center(
                   child: Column(
@@ -156,7 +160,8 @@ class _TelaVelocidadeState extends State<TelaVelocidade> {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -249,11 +254,7 @@ class _Medida extends StatelessWidget {
     final cores = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-      decoration: BoxDecoration(
-        color: cores.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cores.outline),
-      ),
+      decoration: NocTokens.cartao(cores, canto: 14),
       child: Column(
         children: [
           Row(
@@ -341,11 +342,7 @@ class _Comparacao extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cores.surface,
-        borderRadius: BorderRadius.circular(NocTokens.raio),
-        border: Border.all(color: cores.outline),
-      ),
+      decoration: NocTokens.cartao(cores),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

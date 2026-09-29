@@ -12,8 +12,11 @@
  *     envio não duplica;
  *   - o que veio do NOC não volta para o NOC (sem eco);
  *   - chamada sem assinatura ou com assinatura errada é recusada;
- *   - "encerrar" no NOC fecha o chamado no app e deixa elo no audit_log.
+ *   - "encerrar" no NOC fecha o chamado no app e deixa elo no audit_log;
+ *   - anexo do atendente no NOC (áudio gravado, foto) é baixado do NOC com a chave
+ *     assinada, conferido pelos magic bytes e liberado como mídia da conversa.
  */
+import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
@@ -39,6 +42,11 @@ let noc: Server;
 let cliente: ClienteDeTeste;
 let sessao: SessaoDeTeste;
 const recebidos: Recebido[] = [];
+/** Arquivos que o NOC de mentira serve em GET /api/updown-app/midia, e quem pediu. */
+const arquivosDoNoc = new Map<string, Buffer>();
+const downloads: Array<{ chave: string; assinatura: string }> = [];
+// Começo de um Ogg de verdade: "OggS" é o que a conferência de magic bytes procura.
+const OGG = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(200, 1)]);
 let chamadoId: string;
 
 function doNoc(corpo: object, segredo = SEGREDO) {
@@ -54,6 +62,19 @@ function doNoc(corpo: object, segredo = SEGREDO) {
 
 beforeAll(async () => {
   noc = createServer((req, res) => {
+    if (req.method === 'GET' && req.url?.startsWith('/api/updown-app/midia')) {
+      const chave = new URL(req.url, 'http://noc').searchParams.get('chave') ?? '';
+      const assinatura = conferir(
+        SEGREDO,
+        req.headers['x-updown-timestamp'] as string | undefined,
+        req.headers['x-updown-assinatura'] as string | undefined,
+        Buffer.from(chave),
+      );
+      downloads.push({ chave, assinatura });
+      const arquivo = arquivosDoNoc.get(chave);
+      if (assinatura !== 'ok' || !arquivo) return res.writeHead(assinatura === 'ok' ? 404 : 403).end();
+      return res.writeHead(200, { 'content-type': 'application/octet-stream' }).end(arquivo);
+    }
     const partes: Buffer[] = [];
     req.on('data', (p: Buffer) => partes.push(p));
     req.on('end', () => {
@@ -155,6 +176,53 @@ describe('NOC → app', () => {
 
     await app.get(OutboxRelay).aguardarVazia(20_000);
     expect(recebidos.length).toBe(antes);
+  });
+
+  it('áudio anexado no NOC chega ao app como mídia conferida, uma vez só', async () => {
+    const chave = `staff/7/${randomUUID()}.ogg`;
+    arquivosDoNoc.set(chave, OGG);
+    const evento = {
+      evento: 'mensagem.nova',
+      chamadoId,
+      mensagemId: 'noc-audio-1',
+      anexos: [{ chave, mime: 'audio/ogg', nome: 'audio.ogg' }],
+      atendente: 'Ana',
+    };
+    expect((await doNoc(evento).expect(200)).body.resultado).toBe('aplicado');
+    expect((await doNoc(evento).expect(200)).body.resultado).toBe('repetido');
+    // A repetição do NOC não baixa o arquivo de novo.
+    expect(downloads.filter((d) => d.chave === chave)).toEqual([{ chave, assinatura: 'ok' }]);
+
+    await app.get(OutboxRelay).aguardarVazia(20_000);
+    const r = await request(app.getHttpServer())
+      .get(`/tickets/${chamadoId}/messages`)
+      .set(comToken(sessao))
+      .expect(200);
+    const audio = (r.body as Array<{ tipo: string; remetenteNome: string | null; midias: Array<Record<string, unknown>> }>).filter(
+      (m) => m.tipo === 'midia',
+    );
+    expect(audio).toEqual([
+      expect.objectContaining({
+        remetenteNome: 'Ana',
+        midias: [expect.objectContaining({ mime: 'audio/ogg', liberada: true, url: expect.any(String) })],
+      }),
+    ]);
+  });
+
+  it('anexo que não é do tipo declarado é recusado e não vira mensagem', async () => {
+    const chave = `staff/7/${randomUUID()}.ogg`;
+    arquivosDoNoc.set(chave, Buffer.concat([Buffer.from('MZ'), Buffer.alloc(100)]));
+    await doNoc({
+      evento: 'mensagem.nova',
+      chamadoId,
+      mensagemId: 'noc-falso-1',
+      anexos: [{ chave, mime: 'audio/ogg', nome: 'nao-e-audio.ogg' }],
+    }).expect(400);
+    expect(await db.message.count({ where: { clientMsgId: 'noc:noc-falso-1' } })).toBe(0);
+  });
+
+  it('mensagem sem texto e sem anexo é recusada', async () => {
+    await doNoc({ evento: 'mensagem.nova', chamadoId, mensagemId: 'noc-vazia', texto: '' }).expect(400);
   });
 
   it('chamado que não existe devolve 404', async () => {

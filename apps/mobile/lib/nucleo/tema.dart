@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Design system do app do assinante.
@@ -64,6 +65,33 @@ class NocTokens {
   static const Color surface1Dark = Color(0xFF08192B);
   static const Color surface2Dark = Color(0xFF0C2438);
 
+  /// Sombra dos cartões brancos (tema claro). No escuro, a superfície já se destaca
+  /// do fundo e a sombra não aparece — por isso ela vem de `cartao`, que decide.
+  static const List<BoxShadow> sombraSuave = [
+    BoxShadow(color: Color(0x1A0B2A6F), blurRadius: 16, offset: Offset(0, 4)),
+  ];
+
+  /// Contorno dos cartões: quase invisível no claro (a sombra separa), o `outline`
+  /// no escuro (onde a sombra não aparece).
+  static Color borda(ColorScheme cores) =>
+      cores.brightness == Brightness.dark ? cores.outline : const Color(0x0F0E3052);
+
+  /// Elevação dos cartões tocáveis (`Material`): sombra no claro, nada no escuro.
+  static double elevacao(ColorScheme cores) => cores.brightness == Brightness.dark ? 0 : 2;
+  static const Color corDaSombra = Color(0x330B2A6F);
+
+  /// A caixa do cartão branco do modelo: superfície, canto 16, sombra macia e um
+  /// contorno quase invisível (que no escuro é o que separa o cartão do fundo).
+  static BoxDecoration cartao(ColorScheme cores, {Color? borda, double canto = raio}) {
+    final escuro = cores.brightness == Brightness.dark;
+    return BoxDecoration(
+      color: cores.surface,
+      borderRadius: BorderRadius.circular(canto),
+      border: Border.all(color: borda ?? (escuro ? cores.outline : const Color(0x0F0E3052))),
+      boxShadow: escuro ? null : sombraSuave,
+    );
+  }
+
   /// Alvo mínimo de toque (WCAG 2.2 AA e Material). Não é sugestão.
   static const double alvoMinimo = 48;
   static const double raio = 16;
@@ -107,34 +135,110 @@ ThemeData nocTema({required bool escuro}) {
     colorScheme: esquema,
     textTheme: tipografia,
     scaffoldBackgroundColor: escuro ? NocTokens.bgDark : NocTokens.bgLight,
+    // Barra das telas internas como no modelo: navy, título centralizado e a seta
+    // "<" de voltar.
     appBarTheme: AppBarTheme(
       backgroundColor: NocTokens.navyTopo,
       foregroundColor: Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
-      centerTitle: false,
-      titleTextStyle: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
+      centerTitle: true,
+      toolbarHeight: 60,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+      titleTextStyle: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white),
       iconTheme: const IconThemeData(color: Colors.white),
       actionsIconTheme: const IconThemeData(color: Colors.white),
+    ),
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: escuro ? NocTokens.brandUp : NocTokens.azulAcao,
         foregroundColor: escuro ? NocTokens.bgDark : Colors.white,
         minimumSize: const Size(0, NocTokens.alvoMinimo),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
+        textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15.5),
       ),
     ),
+    // Contorno azul e texto azul: o "Gerar boleto" do modelo.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        foregroundColor: esquema.primary,
         minimumSize: const Size(0, NocTokens.alvoMinimo),
+        side: BorderSide(color: esquema.primary.withValues(alpha: 0.7), width: 1.4),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(minimumSize: const Size(0, NocTokens.alvoMinimo)),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, NocTokens.alvoMinimo),
+        textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14.5),
+      ),
     ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: escuro ? NocTokens.brandUp : NocTokens.azulAcao,
+      foregroundColor: escuro ? NocTokens.bgDark : Colors.white,
+      elevation: 3,
+      extendedTextStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15),
+      shape: const StadiumBorder(),
+    ),
+    // Filtros em pílula: azul cheio quando escolhido, branco com contorno quando não.
+    chipTheme: ChipThemeData(
+      backgroundColor: escuro ? NocTokens.surface1Dark : Colors.white,
+      selectedColor: escuro ? NocTokens.brandUp : NocTokens.azulAcao,
+      secondarySelectedColor: escuro ? NocTokens.brandUp : NocTokens.azulAcao,
+      side: BorderSide(color: esquema.outline),
+      shape: const StadiumBorder(),
+      showCheckmark: false,
+      // A cor do rótulo segue o estado (branco no azul escolhido). Só a cor: mexer no
+      // tamanho da fonte aqui fazia o chip medir o rótulo com uma fonte e desenhar com
+      // outra, e o texto saía cortado.
+      labelStyle: TextStyle(
+        fontWeight: FontWeight.w600,
+        color: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? (escuro ? NocTokens.bgDark : Colors.white)
+              : esquema.onSurface,
+        ),
+      ),
+      iconTheme: IconThemeData(size: 18, color: esquema.primary),
+    ),
+    // As abas "Atual | Histórico" do modelo: trilho claro e a aba ativa em azul.
+    tabBarTheme: TabBarThemeData(
+      labelColor: escuro ? NocTokens.bgDark : Colors.white,
+      unselectedLabelColor: esquema.onSurfaceVariant,
+      labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14),
+      unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
+      indicatorSize: TabBarIndicatorSize.tab,
+      dividerColor: Colors.transparent,
+      indicator: BoxDecoration(
+        color: escuro ? NocTokens.brandUp : NocTokens.azulAcao,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      splashBorderRadius: BorderRadius.circular(10),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: escuro ? NocTokens.surface1Dark : Colors.white,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      dragHandleColor: esquema.outline,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: escuro ? NocTokens.surface1Dark : Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      titleTextStyle: GoogleFonts.inter(fontSize: 19, fontWeight: FontWeight.w800, color: esquema.onSurface),
+    ),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? esquema.primary : null,
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: esquema.primary),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: escuro ? NocTokens.surface2Dark : Colors.white,
@@ -152,8 +256,11 @@ ThemeData nocTema({required bool escuro}) {
         borderSide: BorderSide(color: esquema.primary, width: 2),
       ),
     ),
+    // Cartão branco com sombra macia, sem contorno — o cartão do modelo.
     cardTheme: CardThemeData(
-      elevation: 0,
+      elevation: escuro ? 0 : 2,
+      shadowColor: const Color(0x260B2A6F),
+      surfaceTintColor: Colors.transparent,
       color: escuro ? NocTokens.surface1Dark : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(NocTokens.raio)),
       margin: EdgeInsets.zero,

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
 import '../../dados/erros.dart';
+import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 
 /// Planos e serviços (§11).
@@ -99,73 +100,101 @@ class _TelaPlanosState extends State<TelaPlanos> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   children: [
-                    if (v.meuPlano != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          'Seu plano hoje: ${v.meuPlano}',
-                          style: TextStyle(color: cores.onSurfaceVariant),
+                    if (v.meuPlano != null) ...[
+                      CartaoTocavel(
+                        child: Row(
+                          children: [
+                            const IconeEmCaixa(Icons.wifi_rounded, tamanho: 46),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Seu plano hoje',
+                                    style: TextStyle(fontSize: 12.5, color: cores.onSurfaceVariant),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    v.meuPlano!,
+                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SeloDeSituacao('Ativo', cor: NocTokens.sucesso),
+                          ],
                         ),
                       ),
-                    for (final p in v.planos)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(18),
+                      const SizedBox(height: 22),
+                    ],
+                    const TituloDeSecao('Internet que acompanha o seu ritmo'),
+                    for (final (i, p) in v.planos.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: CartaoTocavel(
+                          borda: p.ehOMeu ? cores.primary : null,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
+                                  IconeEmCaixa(
+                                    Icons.trending_up_rounded,
+                                    cor: _corDoPlano[i % _corDoPlano.length],
+                                    tamanho: 46,
+                                  ),
+                                  const SizedBox(width: 14),
                                   Expanded(
-                                    child: Text(
-                                      p.nome,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 18,
-                                      ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          p.nome,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 18,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text.rich(
+                                          TextSpan(
+                                            children: [
+                                              TextSpan(
+                                                text: _reais(p.mensalidadeCentavos),
+                                                style: TextStyle(
+                                                  fontSize: 17,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: cores.primary,
+                                                ),
+                                              ),
+                                              TextSpan(
+                                                text: '/mês',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  color: cores.onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  if (p.ehOMeu)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: cores.secondaryContainer,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        'seu plano',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: cores.onSecondaryContainer,
-                                        ),
-                                      ),
-                                    ),
+                                  if (p.ehOMeu) const SeloDeSituacao('seu plano', cor: NocTokens.sucesso),
                                 ],
                               ),
                               if (p.subtitulo != null)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 2),
+                                  padding: const EdgeInsets.only(top: 10),
                                   child: Text(p.subtitulo!, style: const TextStyle(fontSize: 13)),
                                 ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 8),
                               Text(
                                 '${velocidade(p.descidaMbps)} de descida · ${velocidade(p.subidaMbps)} de subida',
                                 style: TextStyle(color: cores.onSurfaceVariant, fontSize: 13),
                               ),
                               const SizedBox(height: 10),
-                              Text(
-                                _reais(p.mensalidadeCentavos),
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: cores.primary,
-                                ),
-                              ),
-                              Text('por mês', style: TextStyle(color: cores.onSurfaceVariant)),
-                              const SizedBox(height: 12),
                               for (final d in p.destaques)
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 4),
@@ -209,6 +238,10 @@ class _TelaPlanosState extends State<TelaPlanos> {
     );
   }
 }
+
+/// Um matiz por plano, como os gráficos coloridos do modelo. Só enfeite: o nome e o
+/// preço é que dizem qual é qual.
+const _corDoPlano = [NocTokens.atalhoAzul, NocTokens.atalhoVerde, NocTokens.atalhoLaranja, NocTokens.atalhoRoxo];
 
 /// "600 Mega", "1 Giga" — como o site escreve. "1000 Mega" parece erro de digitação.
 String velocidade(int mbps) {

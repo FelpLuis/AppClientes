@@ -145,21 +145,35 @@ class _TelaNovaConversaState extends State<TelaNovaConversa> {
       children: [
         // O assunto escolhido, trocável. Errar o assunto manda a conversa para a fila
         // errada, e o atendente teria de transferir.
-        Material(
-          color: cores.primaryContainer,
-          borderRadius: BorderRadius.circular(NocTokens.raio),
-          child: ListTile(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(NocTokens.raio)),
-            leading: Icon(assunto.icone, color: cores.onPrimaryContainer),
-            title: Text(
-              assunto.titulo,
-              style: TextStyle(fontWeight: FontWeight.w700, color: cores.onPrimaryContainer),
-            ),
-            subtitle: Text(assunto.descricao, style: TextStyle(color: cores.onPrimaryContainer)),
-            trailing: TextButton(
-              onPressed: _enviando ? null : () => _escolher(null),
-              child: const Text('Trocar'),
-            ),
+        CartaoTocavel(
+          cor: cores.primaryContainer,
+          borda: cores.primary.withValues(alpha: 0.25),
+          padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+          child: Row(
+            children: [
+              IconeEmCaixa(assunto.icone, tamanho: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      assunto.titulo,
+                      style: TextStyle(fontWeight: FontWeight.w800, color: cores.onPrimaryContainer),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      assunto.descricao,
+                      style: TextStyle(fontSize: 12.5, color: cores.onPrimaryContainer),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: _enviando ? null : () => _escolher(null),
+                child: const Text('Trocar'),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -216,7 +230,6 @@ class _TelaNovaConversaState extends State<TelaNovaConversa> {
             decoration: const InputDecoration(
               labelText: 'Por que você quer cancelar?',
               hintText: 'Ex.: vou me mudar para outra cidade.',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),
@@ -235,7 +248,6 @@ class _TelaNovaConversaState extends State<TelaNovaConversa> {
             labelText: assunto.pergunta,
             hintText: assunto.exemplo,
             alignLabelWithHint: true,
-            border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 4),
@@ -296,55 +308,18 @@ class _EscolhaDoAssunto extends StatelessWidget {
           'Assim a conversa já chega para quem resolve.',
           style: TextStyle(color: cores.onSurfaceVariant),
         ),
-        const SizedBox(height: 16),
-        for (final a in assuntos)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: cores.surface,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => aoEscolher(a),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: cores.outline),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: cores.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(a.icone, size: 20, color: cores.onPrimaryContainer),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(a.titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 2),
-                            Text(
-                              a.descricao,
-                              style: TextStyle(fontSize: 12.5, color: cores.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.chevron_right_rounded, color: cores.onSurfaceVariant),
-                    ],
-                  ),
-                ),
+        const SizedBox(height: 18),
+        GrupoDeMenu(
+          itens: [
+            for (final a in assuntos)
+              ItemDeMenu(
+                icone: a.icone,
+                titulo: a.titulo,
+                subtitulo: a.descricao,
+                aoTocar: () => aoEscolher(a),
               ),
-            ),
-          ),
+          ],
+        ),
       ],
     );
   }
@@ -359,15 +334,11 @@ class _DicaDoAutoatendimento extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cores = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: cores.outline),
-      ),
+    return CartaoTocavel(
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       child: Row(
         children: [
-          Icon(Icons.restart_alt_rounded, color: cores.primary),
+          const IconeEmCaixa(Icons.restart_alt_rounded, tamanho: 36),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

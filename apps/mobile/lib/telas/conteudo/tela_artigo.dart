@@ -185,7 +185,6 @@ class _PerguntaOQueFaltouState extends State<_PerguntaOQueFaltou> {
         autofocus: true,
         decoration: const InputDecoration(
           hintText: 'Conte com suas palavras — é o que a gente usa para reescrever.',
-          border: OutlineInputBorder(),
         ),
       ),
       actions: [

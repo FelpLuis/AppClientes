@@ -236,10 +236,11 @@ class _CompositorState extends State<Compositor> {
     final temTexto = _texto.text.trim().isNotEmpty;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+      padding: const EdgeInsets.fromLTRB(8, 8, 10, 10),
       decoration: BoxDecoration(
         color: cores.surface,
         border: Border(top: BorderSide(color: cores.outline)),
+        boxShadow: const [BoxShadow(color: Color(0x140B2A6F), blurRadius: 12, offset: Offset(0, -2))],
       ),
       // O botão do microfone fica no mesmo lugar da árvore durante a gravação. Se ele
       // sumisse junto com a barra normal, o GestureDetector seria descartado no meio
@@ -291,9 +292,24 @@ class _CompositorState extends State<Compositor> {
             textCapitalization: TextCapitalization.sentences,
             onChanged: _aoMudarTexto,
             onSubmitted: (_) => _enviarTexto(),
-            decoration: const InputDecoration(
-              hintText: 'Escreva sua mensagem',
-              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            // Campo em pílula, como o "Digite sua mensagem…" do modelo.
+            decoration: InputDecoration(
+              // Curto: com os dois botões de foto ao lado, o campo tem ~150 dp.
+              hintText: 'Mensagem…',
+              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
+              ),
             ),
           ),
         ),

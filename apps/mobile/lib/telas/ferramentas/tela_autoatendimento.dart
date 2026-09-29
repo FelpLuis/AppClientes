@@ -176,6 +176,7 @@ class _TelaAutoatendimentoState extends State<TelaAutoatendimento> {
                         const SizedBox(height: 14),
                         _CartaoDeAcao(
                           icone: Icons.restart_alt_rounded,
+                          cor: NocTokens.atalhoVerde,
                           titulo: 'Reiniciar o aparelho',
                           descricao: 'Resolve a maior parte das quedas e da lentidão. '
                               'A internet cai por cerca de dois minutos.',
@@ -186,6 +187,7 @@ class _TelaAutoatendimentoState extends State<TelaAutoatendimento> {
                         const SizedBox(height: 12),
                         _CartaoDeAcao(
                           icone: Icons.wifi_password_rounded,
+                          cor: NocTokens.atalhoRoxo,
                           titulo: 'Nome e senha do Wi-Fi',
                           descricao: 'Veja o nome e a senha atuais e troque os dois. Os '
                               'aparelhos conectados vão precisar entrar de novo.',
@@ -196,6 +198,7 @@ class _TelaAutoatendimentoState extends State<TelaAutoatendimento> {
                         const SizedBox(height: 12),
                         _CartaoDeAcao(
                           icone: Icons.receipt_long_rounded,
+                          cor: NocTokens.atalhoAzul,
                           titulo: 'Faturas e pagamento',
                           descricao: '2ª via do boleto e PIX para pagar agora.',
                           aoTocar: () => Navigator.of(context).push(
@@ -445,13 +448,8 @@ class _CartaoDeProgresso extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       label: '$titulo. $texto',
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: cores.surface,
-          borderRadius: BorderRadius.circular(NocTokens.raio),
-          border: Border.all(color: cor.withValues(alpha: 0.5)),
-        ),
+      child: CartaoTocavel(
+        borda: cor.withValues(alpha: 0.5),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -514,6 +512,7 @@ class _CartaoDeAcao extends StatelessWidget {
     required this.titulo,
     required this.descricao,
     required this.aoTocar,
+    required this.cor,
     this.impedimento,
   });
 
@@ -521,6 +520,9 @@ class _CartaoDeAcao extends StatelessWidget {
   final String titulo;
   final String descricao;
   final VoidCallback? aoTocar;
+
+  /// O matiz do ícone — cada ferramenta tem o seu, como os blocos do modelo.
+  final Color cor;
 
   /// Por que o botão está desligado. Botão cinza sem explicação vira chamado no SAC.
   final String? impedimento;
@@ -534,33 +536,14 @@ class _CartaoDeAcao extends StatelessWidget {
       button: true,
       enabled: ligado,
       label: '$titulo. $descricao${impedimento == null ? '' : ' $impedimento'}',
-      child: Material(
-        color: cores.surface,
-        borderRadius: BorderRadius.circular(NocTokens.raio),
-        child: InkWell(
-          onTap: aoTocar,
-          borderRadius: BorderRadius.circular(NocTokens.raio),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(NocTokens.raio),
-              border: Border.all(color: cores.outline),
-            ),
+      child: CartaoTocavel(
+          aoTocar: aoTocar,
             child: Opacity(
               opacity: ligado ? 1 : 0.55,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: cores.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(icone, color: cores.onPrimaryContainer),
-                  ),
+                  IconeEmCaixa(icone, cor: cor, tamanho: 46),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -596,8 +579,6 @@ class _CartaoDeAcao extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-        ),
       ),
     );
   }
@@ -622,28 +603,14 @@ class _CartaoDeLiberacao extends StatelessWidget {
 
     final ativa = saldo.ativaAte != null && saldo.ativaAte!.isAfter(DateTime.now());
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cores.surface,
-        borderRadius: BorderRadius.circular(NocTokens.raio),
-        border: Border.all(color: cores.outline),
-      ),
+    return CartaoTocavel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: cores.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(Icons.hourglass_bottom_rounded, color: cores.onPrimaryContainer),
-              ),
+              const IconeEmCaixa(Icons.hourglass_bottom_rounded, cor: NocTokens.atalhoLaranja, tamanho: 46),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

@@ -32,25 +32,25 @@ class Bolha extends StatelessWidget {
     // Quem responde pelo chat do NOC vem com nome: o cliente sabe com quem fala.
     final nome = meu ? null : item.mensagem?.remetenteNome;
 
-    return Align(
-      alignment: meu ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-        margin: const EdgeInsets.symmetric(vertical: 3, horizontal: 12),
+    // Como no modelo: a mensagem do cliente em azul-claro à direita; a do atendente
+    // em branco à esquerda, com o avatar da UpDown ao lado.
+    final bolha = Container(
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.74),
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
         decoration: BoxDecoration(
           color: falhou
               ? cores.errorContainer
               : meu
-                  ? cores.primary
+                  ? cores.primaryContainer
                   : cores.surface,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(meu ? 16 : 4),
-            bottomRight: Radius.circular(meu ? 4 : 16),
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(meu ? 18 : 4),
+            bottomRight: Radius.circular(meu ? 4 : 18),
           ),
-          border: meu ? null : Border.all(color: cores.outline),
+          boxShadow: cores.brightness == Brightness.light ? NocTokens.sombraSuave : null,
+          border: meu || cores.brightness == Brightness.light ? null : Border.all(color: cores.outline),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +76,7 @@ class Bolha extends StatelessWidget {
                   color: falhou
                       ? cores.onErrorContainer
                       : meu
-                          ? Colors.white
+                          ? cores.onPrimaryContainer
                           : cores.onSurface,
                   height: 1.4,
                   fontSize: 15,
@@ -91,11 +91,7 @@ class Bolha extends StatelessWidget {
                   Formatos.hora(item.quando),
                   style: TextStyle(
                     fontSize: 11,
-                    color: falhou
-                        ? cores.onErrorContainer
-                        : meu
-                            ? Colors.white.withValues(alpha: 0.75)
-                            : cores.onSurfaceVariant,
+                    color: falhou ? cores.onErrorContainer : cores.onSurfaceVariant,
                   ),
                 ),
                 if (meu) ...[
@@ -127,6 +123,26 @@ class Bolha extends StatelessWidget {
             ],
           ],
         ),
+      );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+      child: Row(
+        mainAxisAlignment: meu ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!meu) ...[
+            ExcludeSemantics(
+              child: CircleAvatar(
+                radius: 15,
+                backgroundColor: cores.primary,
+                child: Icon(Icons.support_agent_rounded, size: 17, color: cores.onPrimary),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Flexible(child: bolha),
+        ],
       ),
     );
   }
@@ -139,12 +155,14 @@ class _MarcaDeEstado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final neutra = cores.onSurfaceVariant;
     final (icone, cor, rotulo) = switch (estado) {
-      EstadoDeEnvio.pendente => (Icons.schedule_rounded, Colors.white70, 'aguardando rede'),
-      EstadoDeEnvio.enviando => (Icons.more_horiz_rounded, Colors.white70, 'enviando'),
-      EstadoDeEnvio.enviada => (Icons.check_rounded, Colors.white70, 'enviada'),
-      EstadoDeEnvio.entregue => (Icons.done_all_rounded, Colors.white70, 'entregue'),
-      EstadoDeEnvio.lida => (Icons.done_all_rounded, NocTokens.brandUp, 'lida'),
+      EstadoDeEnvio.pendente => (Icons.schedule_rounded, neutra, 'aguardando rede'),
+      EstadoDeEnvio.enviando => (Icons.more_horiz_rounded, neutra, 'enviando'),
+      EstadoDeEnvio.enviada => (Icons.check_rounded, neutra, 'enviada'),
+      EstadoDeEnvio.entregue => (Icons.done_all_rounded, neutra, 'entregue'),
+      EstadoDeEnvio.lida => (Icons.done_all_rounded, cores.primary, 'lida'),
       EstadoDeEnvio.falhou => (
           Icons.error_outline_rounded,
           Theme.of(context).colorScheme.onErrorContainer,
@@ -172,7 +190,7 @@ class _BolhaDoSistema extends StatelessWidget {
       decoration: BoxDecoration(
         color: cores.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: cores.outline),
+        border: Border.all(color: NocTokens.borda(cores)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -486,12 +504,14 @@ class _AnexoPendente extends StatelessWidget {
     final pendente = item.pendente!;
     final ehAudio = pendente.anexoMime?.startsWith('audio/') ?? false;
     final tamanho = (pendente.anexoBytes!.length / 1024).round();
+    // Fica dentro da bolha do cliente (azul-claro): a cor acompanha o texto dela.
+    final cor = Theme.of(context).colorScheme.onPrimaryContainer;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
+        color: cor.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -500,18 +520,18 @@ class _AnexoPendente extends StatelessWidget {
           Icon(
             ehAudio ? Icons.mic_rounded : Icons.photo_rounded,
             size: 18,
-            color: Colors.white,
+            color: cor,
           ),
           const SizedBox(width: 8),
           Text(
             ehAudio && pendente.duracaoSegundos != null
                 ? 'Áudio · ${Formatos.duracao(pendente.duracaoSegundos!)}'
                 : 'Foto · $tamanho KB',
-            style: const TextStyle(fontSize: 12, color: Colors.white),
+            style: TextStyle(fontSize: 12, color: cor),
           ),
           if (tamanho * 1024 > Ambiente.limiteAutomaticoDeBytes) ...[
             const SizedBox(width: 8),
-            const Icon(Icons.cloud_upload_outlined, size: 14, color: Colors.white70),
+            Icon(Icons.cloud_upload_outlined, size: 14, color: cor.withValues(alpha: 0.7)),
           ],
         ],
       ),

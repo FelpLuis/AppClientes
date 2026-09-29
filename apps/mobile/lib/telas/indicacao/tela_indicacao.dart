@@ -77,8 +77,15 @@ class _TelaIndicacaoState extends State<TelaIndicacao> {
                       if (p.indicacoes.isNotEmpty) _Lista(indicacoes: p.indicacoes),
                       const SizedBox(height: 16),
                       Card(
+                        clipBehavior: Clip.antiAlias,
                         child: ExpansionTile(
-                          title: const Text('Como funciona'),
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          leading: const IconeEmCaixa(Icons.help_outline_rounded, tamanho: 36),
+                          title: const Text(
+                            'Como funciona',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
                           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           children: [
                             Align(alignment: Alignment.centerLeft, child: Text(p.regrasMd)),
@@ -367,7 +374,6 @@ class _FolhaDeIndicacaoState extends State<_FolhaDeIndicacao> {
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
                 labelText: 'CPF ou CNPJ de quem você indica',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -376,7 +382,6 @@ class _FolhaDeIndicacaoState extends State<_FolhaDeIndicacao> {
               decoration: const InputDecoration(
                 labelText: 'Endereço (opcional)',
                 helperText: 'Ajuda o time de vendas a checar se a rua tem cobertura.',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),

@@ -26,7 +26,7 @@ type LinhaDeMidia = {
   messageId: string | null;
 };
 
-function limiteDe(mime: string): number {
+export function limiteDe(mime: string): number {
   if (mime.startsWith('image/')) return LIMITES.imagem.bytes;
   if (mime.startsWith('video/')) return LIMITES.video.bytes;
   if (mime.startsWith('audio/')) return LIMITES.audio.bytes;

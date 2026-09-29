@@ -8,6 +8,7 @@ import '../../nucleo/formatos.dart';
 import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 import '../conversa/tela_conversa.dart';
+import '../ferramentas/tela_autoatendimento.dart';
 import 'assuntos.dart';
 import 'tela_nova_conversa.dart';
 
@@ -30,117 +31,174 @@ class AbaAtendimento extends StatelessWidget {
     final encerrados = estado.encerrados;
     final vazio = abertos.isEmpty && encerrados.isEmpty;
 
-    return Scaffold(
-      floatingActionButton: vazio
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _novaConversa(context),
-              icon: const Icon(Icons.add_comment_rounded),
-              label: const Text('Nova conversa'),
+    final empresa = context.watch<SessaoEstado>().ehEmpresa;
+
+    return RefreshIndicator(
+      onRefresh: estado.carregar,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          CabecalhoDaAba(
+            titulo: 'Atendimento',
+            subtitulo: empresa
+                ? 'Converse com a UpDown por aqui. Sua conta empresarial tem prioridade na fila.'
+                : 'Converse com a UpDown por aqui. Respondemos na ordem de chegada.',
+            rodape: empresa ? const SeloEmpresarial() : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (estado.erro != null) ...[
+                  FaixaDeErro(mensagem: estado.erro!, aoTentar: estado.carregar),
+                  const SizedBox(height: 16),
+                ],
+                if (vazio && estado.carregando)
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (vazio)
+                  // Altura fixa: o EstadoVazio centraliza com rolagem própria, e dentro
+                  // de uma ListView ele receberia altura infinita.
+                  SizedBox(
+                    height: 400,
+                    child: EstadoVazio(
+                      icone: Icons.forum_outlined,
+                      titulo: 'Nenhuma conversa ainda',
+                      descricao: 'Escreva para a gente por aqui. Você acompanha a resposta '
+                          'nesta tela, com o número de protocolo.',
+                      acao: FilledButton.icon(
+                        onPressed: () => _novaConversa(context),
+                        icon: const Icon(Icons.add_comment_rounded),
+                        label: const Text('Começar uma conversa'),
+                      ),
+                    ),
+                  )
+                else ...[
+                  _FalarComAtendente(aoTocar: () => _novaConversa(context)),
+                  const SizedBox(height: 22),
+                  if (abertos.isNotEmpty) ...[
+                    TituloDeSecao(
+                        abertos.length == 1 ? 'Em andamento' : 'Em andamento (${abertos.length})'),
+                    for (final c in abertos) _ItemDaConversa(chamado: c),
+                    const SizedBox(height: 14),
+                  ],
+                  if (encerrados.isNotEmpty) ...[
+                    const TituloDeSecao('Encerradas'),
+                    for (final c in encerrados) _ItemDaConversa(chamado: c),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Mostramos as conversas dos últimos 90 dias.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 22),
+                // O "Suporte" do modelo: antes de esperar na fila, o que se resolve
+                // sozinho em um minuto.
+                GrupoDeMenu(
+                  titulo: 'Resolva sem esperar',
+                  itens: [
+                    ItemDeMenu(
+                      icone: Icons.power_settings_new_rounded,
+                      titulo: 'Reiniciar meu aparelho',
+                      aoTocar: () => _abrirAutoatendimento(context),
+                    ),
+                    ItemDeMenu(
+                      icone: Icons.wifi_rounded,
+                      titulo: 'Alterar nome e senha do Wi-Fi',
+                      aoTocar: () => _abrirAutoatendimento(context),
+                    ),
+                    ItemDeMenu(
+                      icone: Icons.lock_open_rounded,
+                      titulo: 'Desbloquear o sinal',
+                      aoTocar: () => _abrirAutoatendimento(context),
+                    ),
+                  ],
+                ),
+              ],
             ),
-      body: RefreshIndicator(
-        onRefresh: estado.carregar,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _abrirAutoatendimento(BuildContext context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const TelaAutoatendimento()),
+      );
+}
+
+/// O cartão de destaque do modelo: "Falar com um atendente — chat em tempo real".
+///
+/// Não diz "online agora": o app não sabe se há atendente no turno, e prometer
+/// resposta imediata que não vem é pior que não prometer.
+class _FalarComAtendente extends StatelessWidget {
+  const _FalarComAtendente({required this.aoTocar});
+
+  final VoidCallback aoTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Nova conversa. Falar com um atendente pelo chat.',
+      excludeSemantics: true,
+      child: CartaoTocavel(
+        aoTocar: aoTocar,
+        cor: cores.primaryContainer,
+        borda: cores.primary.withValues(alpha: 0.25),
+        child: Row(
           children: [
-            const _Cabecalho(),
-            const SizedBox(height: 16),
-            if (estado.erro != null) ...[
-              FaixaDeErro(mensagem: estado.erro!, aoTentar: estado.carregar),
-              const SizedBox(height: 16),
-            ],
-            if (vazio && estado.carregando)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (vazio)
-              // Altura fixa: o EstadoVazio centraliza com rolagem própria, e dentro de
-              // uma ListView ele receberia altura infinita.
-              SizedBox(
-                height: 440,
-                child: EstadoVazio(
-                  icone: Icons.forum_outlined,
-                  titulo: 'Nenhuma conversa ainda',
-                  descricao: 'Escreva para a gente por aqui. Você acompanha a resposta '
-                      'nesta tela, com o número de protocolo.',
-                  acao: FilledButton.icon(
-                    onPressed: () => _novaConversa(context),
-                    icon: const Icon(Icons.add_comment_rounded),
-                    label: const Text('Começar uma conversa'),
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: cores.primary,
+              child: Icon(Icons.support_agent_rounded, color: cores.onPrimary, size: 26),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Falar com um atendente',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                      color: cores.onPrimaryContainer,
+                    ),
                   ),
-                ),
-              )
-            else ...[
-              if (abertos.isNotEmpty) ...[
-                _Titulo(abertos.length == 1 ? 'Em andamento' : 'Em andamento (${abertos.length})'),
-                for (final c in abertos) _ItemDaConversa(chamado: c),
-                const SizedBox(height: 16),
-              ],
-              if (encerrados.isNotEmpty) ...[
-                const _Titulo('Encerradas'),
-                for (final c in encerrados) _ItemDaConversa(chamado: c),
-                const SizedBox(height: 8),
-                Text(
-                  'Mostramos as conversas dos últimos 90 dias.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  const SizedBox(height: 3),
+                  Text(
+                    'Chat com a UpDown, com fotos, vídeos e áudios.',
+                    style: TextStyle(fontSize: 12.5, color: cores.onPrimaryContainer),
                   ),
-                ),
-              ],
-            ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: cores.primary,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Nova',
+                style: TextStyle(color: cores.onPrimary, fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _Cabecalho extends StatelessWidget {
-  const _Cabecalho();
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
-    final empresa = context.watch<SessaoEstado>().ehEmpresa;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Atendimento',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          empresa
-              ? 'Converse com a UpDown por aqui. Sua conta empresarial tem prioridade na fila.'
-              : 'Converse com a UpDown por aqui. Respondemos na ordem de chegada.',
-          style: TextStyle(color: cores.onSurfaceVariant, height: 1.4),
-        ),
-        if (empresa) ...[
-          const SizedBox(height: 10),
-          const SeloEmpresarial(),
-        ],
-      ],
-    );
-  }
-}
-
-class _Titulo extends StatelessWidget {
-  const _Titulo(this.texto);
-
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Text(
-          texto,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-        ),
-      );
 }
 
 class _ItemDaConversa extends StatelessWidget {
@@ -156,41 +214,24 @@ class _ItemDaConversa extends StatelessWidget {
     final temNovidade = chamado.naoLidas > 0;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Semantics(
         button: true,
         label: '${chamado.assunto ?? assunto.titulo}. ${rotuloDoStatus(chamado.status)}. '
             '${temNovidade ? '${chamado.naoLidas} mensagens novas.' : ''}',
         excludeSemantics: true,
-        child: Material(
-          color: cores.surface,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => Navigator.of(context).push(
+        child: CartaoTocavel(
+            aoTocar: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => TelaConversa(chamado: chamado)),
             ),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: temNovidade ? cores.primary : cores.outline),
-              ),
+            padding: const EdgeInsets.all(14),
+            borda: temNovidade ? cores.primary : null,
               child: Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: fechado ? cores.surfaceContainerHighest : cores.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      assunto.icone,
-                      size: 20,
-                      color: fechado ? cores.onSurfaceVariant : cores.onPrimaryContainer,
-                    ),
+                  IconeEmCaixa(
+                    assunto.icone,
+                    tamanho: 42,
+                    cor: fechado ? cores.onSurfaceVariant : null,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -252,8 +293,6 @@ class _ItemDaConversa extends StatelessWidget {
                   ],
                 ],
               ),
-            ),
-          ),
         ),
       ),
     );

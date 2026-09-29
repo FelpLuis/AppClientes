@@ -148,16 +148,32 @@ class _TelaFaturasState extends State<TelaFaturas> {
               Icon(Icons.check_circle_rounded, size: 48, color: NocTokens.sucesso),
               const SizedBox(height: 12),
               const Text('Nenhuma fatura por aqui.', textAlign: TextAlign.center),
-            ] else
-              for (final f in lista.faturas) ...[
+            ] else ...[
+              // Como no modelo: primeiro o que falta pagar, em destaque; depois o
+              // histórico, compacto. As duas partes na mesma tela — quem paga quer
+              // conferir na hora que a do mês passado baixou.
+              for (final f in lista.faturas.where((f) => f.situacao != FaturaSituacao.paga)) ...[
                 _CartaoDaFatura(
                   fatura: f,
                   aoCopiar: () => _copiarCodigo(f),
                   aoVerBoleto: () => _verBoleto(f),
                   aoPagarComPix: () => _pagarComPix(f),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
               ],
+              if (lista.faturas.every((f) => f.situacao == FaturaSituacao.paga)) ...[
+                const _TudoEmDia(),
+                const SizedBox(height: 14),
+              ],
+              if (lista.faturas.any((f) => f.situacao == FaturaSituacao.paga)) ...[
+                const SizedBox(height: 8),
+                const TituloDeSecao('Histórico de pagamentos'),
+                for (final f in lista.faturas.where((f) => f.situacao == FaturaSituacao.paga)) ...[
+                  _LinhaDaFaturaPaga(fatura: f),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            ],
           ],
         ),
       ),
@@ -184,55 +200,49 @@ class _CartaoDaFatura extends StatelessWidget {
     final f = fatura;
     final (rotulo, cor) = switch (f.situacao) {
       FaturaSituacao.vencida => ('Vencida', cores.error),
-      FaturaSituacao.aberta => ('Em aberto', cores.primary),
+      FaturaSituacao.aberta => ('Em aberto', NocTokens.sucesso),
       FaturaSituacao.paga => ('Paga', NocTokens.sucesso),
     };
     final paga = f.situacao == FaturaSituacao.paga;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cores.surface,
-        borderRadius: BorderRadius.circular(NocTokens.raio),
-        border: Border.all(
-          color: f.situacao == FaturaSituacao.vencida ? cores.error.withValues(alpha: 0.5) : cores.outline,
-        ),
-      ),
+    return CartaoTocavel(
+      padding: const EdgeInsets.all(18),
+      borda: f.situacao == FaturaSituacao.vencida ? cores.error.withValues(alpha: 0.5) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      Formatos.reais(paga ? f.valorCentavos : f.valorEmAbertoCentavos),
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      paga && f.pagaEm != null
-                          ? 'Paga em ${Formatos.data(f.pagaEm!)}'
-                          : 'Vence em ${Formatos.data(f.vencimento)}',
-                      style: TextStyle(fontSize: 13, color: cores.onSurfaceVariant),
-                    ),
-                  ],
+                child: Text(
+                  'Fatura de ${_mesPorExtenso(f.vencimento)}',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: cor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(rotulo, style: TextStyle(color: cor, fontWeight: FontWeight.w700, fontSize: 12)),
+              SeloDeSituacao(rotulo, cor: cor),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text('Valor', style: TextStyle(fontSize: 12.5, color: cores.onSurfaceVariant)),
+          Text(
+            Formatos.reais(paga ? f.valorCentavos : f.valorEmAbertoCentavos),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 30, height: 1.2),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(Icons.event_rounded, size: 16, color: cores.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text(
+                paga && f.pagaEm != null
+                    ? 'Paga em ${Formatos.data(f.pagaEm!)}'
+                    : 'Vence em ${Formatos.data(f.vencimento)}',
+                style: TextStyle(fontSize: 13.5, color: cores.onSurfaceVariant),
               ),
             ],
           ),
           if (!paga) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -247,7 +257,8 @@ class _CartaoDaFatura extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: aoVerBoleto,
-                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
                     label: const Text('Ver boleto'),
                   ),
                 ),
@@ -256,8 +267,9 @@ class _CartaoDaFatura extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: aoCopiar,
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
                       icon: const Icon(Icons.copy_rounded, size: 18),
-                      label: const Text('Copiar código'),
+                      label: const FittedBox(child: Text('Copiar código')),
                     ),
                   ),
                 ],
@@ -268,6 +280,94 @@ class _CartaoDaFatura extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Fatura paga, no histórico: uma linha, como a lista do modelo.
+class _LinhaDaFaturaPaga extends StatelessWidget {
+  const _LinhaDaFaturaPaga({required this.fatura});
+
+  final Fatura fatura;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final f = fatura;
+    return CartaoTocavel(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          const IconeEmCaixa(Icons.check_rounded, cor: NocTokens.sucesso, tamanho: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  Formatos.reais(f.valorCentavos),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  f.pagaEm != null
+                      ? 'Paga em ${Formatos.data(f.pagaEm!)}'
+                      : 'Fatura de ${_mesPorExtenso(f.vencimento)}',
+                  style: TextStyle(fontSize: 12.5, color: cores.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          const SeloDeSituacao('Paga', cor: NocTokens.sucesso),
+        ],
+      ),
+    );
+  }
+}
+
+class _TudoEmDia extends StatelessWidget {
+  const _TudoEmDia();
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    return CartaoTocavel(
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          const IconeEmCaixa(Icons.verified_rounded, cor: NocTokens.sucesso, tamanho: 46),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Tudo em dia!', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 2),
+                Text(
+                  'Nenhuma fatura em aberto agora.',
+                  style: TextStyle(fontSize: 13, color: cores.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "setembro/2026". Escrito à mão, e não com `DateFormat('MMMM', 'pt_BR')`: isso
+/// depende de os dados de localidade estarem carregados, e esta tela não pode quebrar
+/// por causa de um nome de mês.
+///
+/// Recebe a data como vem do IXC (`aaaa-mm-dd`); fora disso devolve o texto como veio.
+String _mesPorExtenso(String aaaaMmDd) {
+  const meses = [
+    'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+  ];
+  final m = RegExp(r'^(\d{4})-(\d{2})-\d{2}$').firstMatch(aaaaMmDd);
+  final mes = m == null ? null : int.tryParse(m[2]!);
+  if (mes == null || mes < 1 || mes > 12) return aaaaMmDd;
+  return '${meses[mes - 1]}/${m![1]}';
 }
 
 /// QR Code e "copia e cola". O QR é desenhado no aparelho a partir do código, para

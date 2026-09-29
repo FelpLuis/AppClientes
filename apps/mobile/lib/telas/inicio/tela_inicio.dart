@@ -449,6 +449,8 @@ class _ConversasEmAndamento extends StatelessWidget {
             child: Material(
               color: cores.surface,
               borderRadius: BorderRadius.circular(14),
+              elevation: NocTokens.elevacao(cores),
+              shadowColor: NocTokens.corDaSombra,
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => Navigator.of(context).push(
@@ -459,7 +461,7 @@ class _ConversasEmAndamento extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: cores.outline),
+                    border: Border.all(color: NocTokens.borda(cores)),
                   ),
                   child: Row(
                     children: [
@@ -541,7 +543,7 @@ class _CartaoDeSorteio extends StatelessWidget {
         decoration: BoxDecoration(
           color: cores.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(NocTokens.raio),
-          border: Border.all(color: cores.outline),
+          border: Border.all(color: NocTokens.borda(cores)),
         ),
         child: Row(
           children: [

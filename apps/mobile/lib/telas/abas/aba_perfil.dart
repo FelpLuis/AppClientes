@@ -6,7 +6,6 @@ import '../../dados/api.dart';
 import '../../estado/autoatendimento_estado.dart';
 import '../../estado/sessao_estado.dart';
 import '../../nucleo/ambiente.dart';
-import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 import '../conteudo/cartao_links.dart';
 import '../conteudo/tela_planos.dart';
@@ -29,15 +28,11 @@ class AbaPerfil extends StatelessWidget {
     final cliente = sessao.sessao?.cliente;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: NocTokens.gradienteMarca,
-            borderRadius: BorderRadius.circular(NocTokens.raio),
-          ),
-          child: Column(
+        CabecalhoDaAba(
+          titulo: 'Minha conta',
+          rodape: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -80,7 +75,11 @@ class AbaPerfil extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
 
         Card(
           child: Padding(
@@ -209,6 +208,9 @@ class AbaPerfil extends StatelessWidget {
           child: Text(
             'UpDown Internet · versão ${Ambiente.versaoApp}',
             style: TextStyle(fontSize: 11, color: cores.onSurfaceVariant),
+          ),
+        ),
+            ],
           ),
         ),
       ],

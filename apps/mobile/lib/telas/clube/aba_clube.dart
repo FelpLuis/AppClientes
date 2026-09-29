@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../dados/contratos.g.dart';
 import '../../estado/clube_estado.dart';
+import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 import 'folha_cupom.dart';
 
@@ -67,28 +68,26 @@ class _AbaClubeState extends State<AbaClube> with SingleTickerProviderStateMixin
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Clube de vantagens',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-              ),
-              const SeloDemo(),
-            ],
+        CabecalhoDaAba(
+          titulo: 'Clube de Cupons',
+          subtitulo: 'Descontos no comércio da cidade para quem é UpDown.',
+          acao: const SeloDemo(),
+          // As abas em pílula dentro do navy, como o "Atual | Histórico" do modelo.
+          rodape: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: TabBar(
+              controller: _abas,
+              unselectedLabelColor: Colors.white.withValues(alpha: 0.8),
+              tabs: [
+                const Tab(text: 'Ofertas', height: 40),
+                Tab(text: validos > 0 ? 'Meus cupons ($validos)' : 'Meus cupons', height: 40),
+              ],
+            ),
           ),
-        ),
-        TabBar(
-          controller: _abas,
-          tabs: [
-            const Tab(text: 'Ofertas'),
-            Tab(text: validos > 0 ? 'Meus cupons ($validos)' : 'Meus cupons'),
-          ],
         ),
         Expanded(
           child: TabBarView(
@@ -116,8 +115,10 @@ class _Ofertas extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: estado.carregar,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
+          const _FaixaDeVantagens(),
+          const SizedBox(height: 16),
           TextField(
             controller: busca,
             onSubmitted: estado.buscar,
@@ -134,7 +135,6 @@ class _Ofertas extends StatelessWidget {
                         estado.buscar('');
                       },
                     ),
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
           ),
@@ -182,6 +182,60 @@ class _Ofertas extends StatelessWidget {
   }
 }
 
+/// A faixa roxa do modelo: "Mais vantagens para você!".
+class _FaixaDeVantagens extends StatelessWidget {
+  const _FaixaDeVantagens();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF5B2BC9), Color(0xFF8A3FD1)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(NocTokens.raio),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Mais vantagens para você!',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Descontos e benefícios exclusivos nos parceiros da UpDown.',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12.5,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.confirmation_number_rounded, color: Colors.white, size: 30),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Chip extends StatelessWidget {
   const _Chip({
     required this.rotulo,
@@ -202,7 +256,11 @@ class _Chip extends StatelessWidget {
       child: FilterChip(
         selected: ativa,
         onSelected: (_) => onTap(),
-        avatar: Icon(icone, size: 18),
+        avatar: Icon(
+          icone,
+          size: 18,
+          color: ativa ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.primary,
+        ),
         label: Text(rotulo),
       ),
     );
@@ -220,22 +278,20 @@ class _CartaoDeOferta extends StatelessWidget {
     final estado = context.watch<ClubeEstado>();
     final resgatando = estado.resgatando == oferta.id;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: CartaoTocavel(
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: cores.primaryContainer,
-                  child: Icon(
-                    _iconeDaCategoria[ConsultaDoClubeCategoria.deJson(oferta.categoria.valor)] ??
-                        Icons.local_offer_outlined,
-                    color: cores.onPrimaryContainer,
-                  ),
+                IconeEmCaixa(
+                  _iconeDaCategoria[ConsultaDoClubeCategoria.deJson(oferta.categoria.valor)] ??
+                      Icons.local_offer_outlined,
+                  cor: NocTokens.atalhoLaranja,
+                  tamanho: 46,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -253,16 +309,17 @@ class _CartaoDeOferta extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: cores.primary,
-                    borderRadius: BorderRadius.circular(8),
+                    color: NocTokens.atalhoLaranja.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     oferta.selo,
-                    style: TextStyle(
-                      color: cores.onPrimary,
+                    style: const TextStyle(
+                      color: NocTokens.atalhoLaranja,
                       fontWeight: FontWeight.w800,
                       fontSize: 13,
                     ),
@@ -433,14 +490,12 @@ class _MeusCupons extends StatelessWidget {
           final usado = c.resgatadoEm != null;
           return Card(
             margin: const EdgeInsets.only(bottom: 10),
+            clipBehavior: Clip.antiAlias,
             child: ListTile(
               onTap: () => mostrarCupom(context, c),
-              leading: Icon(
+              leading: IconeEmCaixa(
                 usado ? Icons.check_circle : Icons.qr_code_2,
-                color: usado
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : Theme.of(context).colorScheme.primary,
-                size: 32,
+                cor: usado ? Theme.of(context).colorScheme.onSurfaceVariant : null,
               ),
               title: Text(
                 c.parceiro,

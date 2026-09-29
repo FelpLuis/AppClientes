@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
 import '../../dados/erros.dart';
+import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 import 'tela_video.dart';
 import 'tela_artigo.dart';
@@ -66,33 +67,45 @@ class _AbaVideosState extends State<AbaVideos> {
 
   @override
   Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
+    const cabecalho = CabecalhoDaAba(
+      titulo: 'Vídeos e manual',
+      subtitulo: 'Aprenda a usar sua internet e o app, no seu tempo.',
+    );
 
-    if (_carregando) return const Center(child: CircularProgressIndicator());
+    if (_carregando) {
+      return const Column(
+        children: [cabecalho, Expanded(child: Center(child: CircularProgressIndicator()))],
+      );
+    }
 
     return RefreshIndicator(
       onRefresh: _carregar,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
-          Text(
-            'Vídeos e manual',
-            style: Theme.of(context)
-                .textTheme
-                .headlineSmall
-                ?.copyWith(fontWeight: FontWeight.bold),
+          cabecalho,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: _conteudo(context),
           ),
-          const SizedBox(height: 12),
+        ],
+      ),
+    );
+  }
+
+  Widget _conteudo(BuildContext context) {
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           if (_erro != null) ...[
             FaixaDeErro(mensagem: _erro!, aoTentar: _carregar),
             const SizedBox(height: 12),
           ],
 
           if (_videos.isNotEmpty) ...[
-            const Text('Em vídeo', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
+            const TituloDeSecao('Em vídeo'),
             SizedBox(
-              height: 168,
+              height: 176,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _videos.length,
@@ -103,8 +116,7 @@ class _AbaVideosState extends State<AbaVideos> {
             const SizedBox(height: 20),
           ],
 
-          const Text('Manual do assinante', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
+          const TituloDeSecao('Manual do assinante'),
           TextField(
             controller: _busca,
             onSubmitted: (_) => _carregar(),
@@ -121,7 +133,6 @@ class _AbaVideosState extends State<AbaVideos> {
                         _carregar();
                       },
                     ),
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
           ),
@@ -138,22 +149,23 @@ class _AbaVideosState extends State<AbaVideos> {
                         'pelo chat, que a gente responde e escreve o artigo depois.',
               ),
             ),
-          for (final a in _artigos)
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                title: Text(a.titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(a.resumo, style: TextStyle(color: cores.onSurfaceVariant)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => TelaArtigo(api: context.read<Api>(), slug: a.slug),
+          if (_artigos.isNotEmpty)
+            GrupoDeMenu(
+              itens: [
+                for (final a in _artigos)
+                  ItemDeMenu(
+                    icone: Icons.menu_book_rounded,
+                    titulo: a.titulo,
+                    subtitulo: a.resumo,
+                    aoTocar: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TelaArtigo(api: context.read<Api>(), slug: a.slug),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+              ],
             ),
         ],
-      ),
     );
   }
 }
@@ -177,9 +189,10 @@ class _CartaoDeVideo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                height: 90,
+                height: 96,
                 width: double.infinity,
-                color: cores.primaryContainer,
+                // Sem capa, o fundo é o degradê da marca — nunca um bloco cinza.
+                decoration: const BoxDecoration(gradient: NocTokens.gradienteMarca),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -194,7 +207,7 @@ class _CartaoDeVideo extends StatelessWidget {
                       child: Icon(
                         video.liberado ? Icons.play_circle_fill : Icons.lock_outline,
                         size: 40,
-                        color: video.capaUrl != null ? Colors.white : cores.onPrimaryContainer,
+                        color: Colors.white,
                       ),
                     ),
                   ],

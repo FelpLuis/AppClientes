@@ -22,11 +22,13 @@ class CartaoMeuWifi extends StatelessWidget {
     return Material(
       color: cores.surface,
       borderRadius: BorderRadius.circular(NocTokens.raio),
+      elevation: NocTokens.elevacao(cores),
+      shadowColor: NocTokens.corDaSombra,
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(NocTokens.raio),
-          border: Border.all(color: s.alerta ? s.cor : cores.outline),
+          border: Border.all(color: s.alerta ? s.cor : NocTokens.borda(cores)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

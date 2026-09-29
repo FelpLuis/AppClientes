@@ -46,6 +46,26 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 - Verificado: `flutter analyze` limpo, **107** testes (2 atualizados para o layout
   novo), home, entrada e Perfil conferidos no navegador a 375 px. **Falta ver no
   aparelho** (barra de status clara sobre o topo navy).
+- **Segunda passada (mesmo dia): o modelo em todas as telas.**
+  - Tema: barra superior com título centralizado e "<", botões contornados em azul,
+    filtros em pílula, abas em pílula, folhas de baixo e diálogos arredondados, `Card`
+    com sombra macia. Componentes novos em `comum/widgets.dart`: `CabecalhoDaAba`,
+    `CartaoTocavel`, `IconeEmCaixa`, `SeloDeSituacao`, `TituloDeSecao`.
+  - Abas Atendimento, Clube, Vídeos e Perfil abrem com o topo navy, como a home
+    (o casco não põe mais SafeArea em cima).
+  - Atendimento: cartão "Falar com um atendente" e "Resolva sem esperar" (reiniciar,
+    Wi-Fi, desbloqueio). **Sem "online agora"**: o app não sabe se há atendente.
+  - Conversa: avatar da UpDown no topo e ao lado das mensagens do atendente; as do
+    cliente em azul-claro; campo em pílula.
+  - Faturas: a fatura em aberto em destaque ("Fatura de outubro/2026", valor grande,
+    PIX e boleto) e as pagas em "Histórico de pagamentos", na mesma tela.
+  - Planos: "Seu plano hoje" com selo Ativo, planos com ícone colorido e preço/mês.
+  - Clube: faixa roxa "Mais vantagens para você!", abas e filtros em pílula.
+  - Selo DEMO agora opaco: o translúcido sumia sobre o navy.
+  - Conferido no navegador (claro e escuro) com dados de mentira: Início, Atendimento,
+    Conversa, Nova conversa, Clube, Vídeos, Perfil, Faturas, Planos, Ferramentas,
+    Velocidade e a folha do Wi-Fi. Não conferidas na tela (só herdam o tema): Sorteio,
+    Indicação, Trocar senha, Artigo, Vídeo, cupom e liberação de 48 h.
 
 **Mudança fora de sessão (25/09/2026) — campanhas da home e console novo:**
 
@@ -1532,3 +1552,9 @@ A bolha do atendente mostra o nome de quem respondeu (`remetenteNome`, que a API
 para respostas vindas do chat do NOC). Versão `0.3.8+11`, build para
 `https://api.updown.com.br`: `C:\projetoNOC\updown-assinante-0.3.8.apk` (55,9 MB, chave de
 depuração). `flutter analyze` limpo na tela. **Falta testar no aparelho** junto com a ponte.
+
+**APK com o visual novo (29/09/2026):** o `app-release.apk` das 15:59 saiu sem
+`--dart-define` e apontava para `http://localhost:3000` — no celular, o login dava "Você
+está sem conexão". Refeito com `API_URL=https://api.updown.com.br` e
+`WS_URL=wss://api.updown.com.br/ws` (conferido dentro do `libapp.so`):
+`C:\projetoNOC\updown-assinante-0.3.8-visual-novo.apk`.

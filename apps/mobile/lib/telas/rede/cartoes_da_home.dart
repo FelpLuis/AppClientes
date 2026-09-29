@@ -65,11 +65,13 @@ class CartaoDoDowndetector extends StatelessWidget {
     return Material(
       color: cores.surface,
       borderRadius: BorderRadius.circular(NocTokens.raio),
+      elevation: NocTokens.elevacao(cores),
+      shadowColor: NocTokens.corDaSombra,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(NocTokens.raio),
-          border: Border.all(color: cores.outline),
+          border: Border.all(color: NocTokens.borda(cores)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,6 +170,8 @@ class CartaoDeVelocidade extends StatelessWidget {
       child: Material(
         color: cores.surface,
         borderRadius: BorderRadius.circular(NocTokens.raio),
+        elevation: NocTokens.elevacao(cores),
+        shadowColor: NocTokens.corDaSombra,
         child: InkWell(
           borderRadius: BorderRadius.circular(NocTokens.raio),
           onTap: () => Navigator.of(context).push(
@@ -178,7 +182,7 @@ class CartaoDeVelocidade extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(NocTokens.raio),
-              border: Border.all(color: cores.outline),
+              border: Border.all(color: NocTokens.borda(cores)),
             ),
             child: Row(
               children: [

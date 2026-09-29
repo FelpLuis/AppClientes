@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MIMES_ACEITOS } from './midia';
 
 /**
  * Ponte com o chat do NOC (`whatsapp.html` do sistema do NOC).
@@ -40,13 +41,31 @@ export interface SincronizacaoParaNoc {
   }>;
 }
 
+/**
+ * Arquivo que o atendente anexou no NOC (foto, áudio gravado, PDF...). Os bytes não
+ * vêm no evento: o app baixa de `GET {NOC_URL}/api/updown-app/midia?chave=<chave>`,
+ * assinando a `chave` no lugar do corpo (mesmo esquema de sempre), e passa o arquivo
+ * pela mesma conferência de tipo de um upload do console antes de ele virar mídia.
+ */
+export const anexoDoNoc = z.object({
+  chave: z
+    .string()
+    .max(200)
+    .regex(/^staff\/\d+\/[0-9a-f-]{36}\.[a-z0-9]+$/),
+  mime: z.enum(MIMES_ACEITOS as unknown as [string, ...string[]]),
+  nome: z.string().trim().max(200).default(''),
+});
+export type AnexoDoNoc = z.infer<typeof anexoDoNoc>;
+
 /** NOC → app. O que o atendente fez na tela do NOC. */
 export const eventoDoNoc = z.discriminatedUnion('evento', [
   z.object({
     evento: z.literal('mensagem.nova'),
     chamadoId: z.string().uuid(),
     mensagemId: z.string().min(1).max(100),
-    texto: z.string().trim().min(1).max(4096),
+    /** Vazio só quando a mensagem é só anexo (um áudio, por exemplo). */
+    texto: z.string().trim().max(4096).default(''),
+    anexos: z.array(anexoDoNoc).max(5).default([]),
     atendente: z.string().trim().max(200).default(''),
   }),
   z.object({
@@ -59,5 +78,10 @@ export const eventoDoNoc = z.discriminatedUnion('evento', [
     chamadoId: z.string().uuid(),
     atendente: z.string().trim().max(200).default(''),
   }),
-]);
+]).superRefine((e, ctx) => {
+  // Fora do z.object porque discriminatedUnion não aceita membro com refine.
+  if (e.evento === 'mensagem.nova' && !e.texto && e.anexos.length === 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['texto'], message: 'Mensagem sem texto e sem anexo.' });
+  }
+});
 export type EventoDoNoc = z.infer<typeof eventoDoNoc>;

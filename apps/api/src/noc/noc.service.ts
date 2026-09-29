@@ -1,8 +1,15 @@
-import { Injectable } from '@nestjs/common';
-import type { EventoDoNoc, Mensagem } from '@updown/contracts';
+import { createHash, randomUUID } from 'node:crypto';
+import { BadGatewayException, BadRequestException, Injectable } from '@nestjs/common';
+import type { AnexoDoNoc, EventoDoNoc, Mensagem } from '@updown/contracts';
+import { paraBytes } from '@updown/db';
 import { ATOR_SISTEMA } from '../comum/contexto';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
+import { config } from '../config/config';
 import { EventosService } from '../eventos/eventos.service';
+import { ArmazenamentoService } from '../midia/armazenamento.service';
+import { TAMANHO_PARA_SNIFF, detectarMime, mimeCompativel, mimeFinal } from '../midia/magic-bytes';
+import { limiteDe } from '../midia/midia.service';
+import { assinar, CABECALHO_ASSINATURA, CABECALHO_TIMESTAMP } from './assinatura';
 
 export type ResultadoDoNoc = 'aplicado' | 'repetido' | 'chamado_desconhecido' | 'chamado_fechado';
 
@@ -12,6 +19,17 @@ interface Aviso {
   mensagem: Mensagem | null;
   status: string | null;
 }
+
+/** Anexo do NOC já baixado, conferido e gravado no bucket, esperando a mensagem. */
+interface AnexoTrazido {
+  midiaId: string;
+  chave: string;
+  mime: string;
+  tamanho: number;
+  sha256: Buffer;
+}
+
+const TEMPO_PARA_BAIXAR_MS = 20_000;
 
 /**
  * O que o atendente fez no chat do NOC, aplicado ao chamado do app.
@@ -24,11 +42,21 @@ export class NocService {
   constructor(
     private readonly uow: UnidadeDeTrabalho,
     private readonly eventos: EventosService,
+    private readonly armazenamento: ArmazenamentoService,
   ) {}
 
   async aplicar(evento: EventoDoNoc): Promise<ResultadoDoNoc> {
     let aviso: Aviso | null = null;
 
+    // Anexo é baixado ANTES da transação: segurar uma transação aberta esperando 16 MB
+    // atravessarem a rede prenderia a conexão do banco. Se a transação desistir
+    // (repetido, chamado fechado), o que subiu para o bucket é removido no fim.
+    const anexos =
+      evento.evento === 'mensagem.nova' && evento.anexos.length > 0
+        ? await this.trazerAnexosSeForPreciso(evento.chamadoId, `noc:${evento.mensagemId}`, evento.anexos)
+        : [];
+
+    const descartarAnexos = () => Promise.all(anexos.map((x) => this.armazenamento.remover(x.chave)));
     const resultado = await this.uow.executar(ATOR_SISTEMA, async (tx, auditar) => {
       const chamado = await tx.ticket.findUnique({
         where: { id: evento.chamadoId },
@@ -53,18 +81,25 @@ export class NocService {
             data: {
               ticketId: chamado.id,
               senderKind: 'staff',
-              kind: 'texto',
-              body: evento.texto,
+              kind: anexos.length > 0 ? 'midia' : 'texto',
+              body: evento.texto || null,
               clientMsgId: idNoApp,
               metadata: { origem: 'noc', atendente: nome },
             },
           });
+          await this.registrarAnexos(tx, chamado.customerId, criada.id, anexos);
           const status = await this.marcarEmAtendimento(tx, chamado);
           await auditar({
             action: 'message.send',
             entity: 'ticket',
             entityId: chamado.id,
-            after: { mensagem: criada.id, origem: 'noc', atendente: nome, tem_texto: true, midias: 0 },
+            after: {
+              mensagem: criada.id,
+              origem: 'noc',
+              atendente: nome,
+              tem_texto: Boolean(evento.texto),
+              midias: anexos.length,
+            },
           });
           aviso = {
             customerId: chamado.customerId,
@@ -73,11 +108,20 @@ export class NocService {
             mensagem: {
               id: criada.id,
               chamadoId: chamado.id,
-              tipo: 'texto',
+              tipo: criada.kind as Mensagem['tipo'],
               remetente: 'staff',
               remetenteNome: nome,
               texto: criada.body,
-              midias: [],
+              // Sem URL ainda: o arquivo só fica visível depois do worker de mídia,
+              // que então republica a mensagem com o link (MensagensService.republicar).
+              midias: anexos.map((a) => ({
+                id: a.midiaId,
+                mime: a.mime,
+                tamanhoBytes: a.tamanho,
+                url: null,
+                urlMiniatura: null,
+                liberada: false,
+              })),
               idNoApp,
               criadaEm: criada.createdAt.toISOString(),
               lidaEm: null,
@@ -120,7 +164,11 @@ export class NocService {
           return 'aplicado' as const;
         }
       }
+    }).catch(async (erro: unknown) => {
+      await descartarAnexos();
+      throw erro;
     });
+    if (resultado !== 'aplicado') await descartarAnexos();
 
     // Depois do commit, como no resto do atendimento (ver EventosService).
     const a = aviso as Aviso | null;
@@ -129,6 +177,113 @@ export class NocService {
       if (a.status) await this.eventos.chamadoAtualizado(a.customerId, evento.chamadoId, a.status, a.canal);
     }
     return resultado;
+  }
+
+  /**
+   * Baixa os anexos do NOC e grava no bucket do cliente — só se a mensagem ainda vai
+   * ser criada. O NOC repete o envio quando perde a resposta; sem esta olhada, cada
+   * repetição baixaria e gravaria o áudio de novo só para jogar fora.
+   */
+  private async trazerAnexosSeForPreciso(
+    chamadoId: string,
+    idNoApp: string,
+    anexos: AnexoDoNoc[],
+  ): Promise<AnexoTrazido[]> {
+    const situacao = await this.uow.executar(ATOR_SISTEMA, async (tx) => {
+      const chamado = await tx.ticket.findUnique({
+        where: { id: chamadoId },
+        select: { status: true, customerId: true },
+      });
+      if (!chamado || chamado.status === 'fechado') return null;
+      const jaExiste = await tx.message.findFirst({
+        where: { ticketId: chamadoId, clientMsgId: idNoApp },
+        select: { id: true },
+      });
+      return jaExiste ? null : chamado.customerId;
+    });
+    if (!situacao) return [];
+
+    const trazidos: AnexoTrazido[] = [];
+    try {
+      for (const anexo of anexos) trazidos.push(await this.trazerAnexo(situacao, anexo));
+    } catch (erro) {
+      await Promise.all(trazidos.map((x) => this.armazenamento.remover(x.chave)));
+      throw erro;
+    }
+    return trazidos;
+  }
+
+  /**
+   * Mesma conferência de um upload do console (MidiaService.confirmar): o MIME que o
+   * NOC declarou é pedido, não prova — vale o que os primeiros bytes dizem.
+   */
+  private async trazerAnexo(customerId: string, anexo: AnexoDoNoc): Promise<AnexoTrazido> {
+    const conteudo = await this.baixarDoNoc(anexo.chave);
+    const rotulo = anexo.nome || 'O anexo';
+    if (conteudo.length === 0 || conteudo.length > limiteDe(anexo.mime)) {
+      throw new BadRequestException({ mensagem: `${rotulo} passa do limite de tamanho do app.` });
+    }
+    const detectado = detectarMime(conteudo.subarray(0, TAMANHO_PARA_SNIFF));
+    if (!detectado || !mimeCompativel(anexo.mime, detectado)) {
+      throw new BadRequestException({ mensagem: `${rotulo} não é de um tipo que o app aceita.` });
+    }
+    const midiaId = randomUUID();
+    const chave = `clientes/${customerId}/${midiaId}`;
+    const mime = mimeFinal(anexo.mime, detectado);
+    await this.armazenamento.enviar(chave, conteudo, mime);
+    return { midiaId, chave, mime, tamanho: conteudo.length, sha256: createHash('sha256').update(conteudo).digest() };
+  }
+
+  /** O NOC só entrega o arquivo para quem assina a chave com o segredo compartilhado. */
+  private async baixarDoNoc(chaveNoNoc: string): Promise<Buffer> {
+    const { NOC_URL, NOC_SEGREDO } = config();
+    if (!NOC_URL || !NOC_SEGREDO) {
+      throw new BadGatewayException({ mensagem: 'Integração com o NOC desligada nesta instância.' });
+    }
+    const timestamp = Math.floor(Date.now() / 1000);
+    const resposta = await fetch(`${NOC_URL}/api/updown-app/midia?chave=${encodeURIComponent(chaveNoNoc)}`, {
+      headers: {
+        [CABECALHO_TIMESTAMP]: String(timestamp),
+        [CABECALHO_ASSINATURA]: assinar(NOC_SEGREDO, timestamp, chaveNoNoc),
+      },
+      signal: AbortSignal.timeout(TEMPO_PARA_BAIXAR_MS),
+    }).catch(() => null);
+    if (!resposta?.ok) {
+      throw new BadGatewayException({
+        mensagem: `Não consegui baixar o anexo do NOC (${resposta ? resposta.status : 'sem resposta'}).`,
+      });
+    }
+    return Buffer.from(await resposta.arrayBuffer());
+  }
+
+  /**
+   * Liga os anexos à mensagem e manda para o mesmo pós-processamento de um upload
+   * (varredura, EXIF, miniatura). Até o worker terminar, o arquivo fica `pending`.
+   */
+  private async registrarAnexos(tx: Tx, customerId: string, mensagemId: string, anexos: AnexoTrazido[]) {
+    const retencao = new Date(Date.now() + config().CUSTOMER_HISTORY_DAYS * 86400000);
+    for (const a of anexos) {
+      await tx.mediaObject.create({
+        data: {
+          id: a.midiaId,
+          messageId: mensagemId,
+          customerId,
+          bucketKey: a.chave,
+          mime: a.mime,
+          sizeBytes: BigInt(a.tamanho),
+          sha256: paraBytes(a.sha256),
+          scanStatus: 'pending',
+          retentionUntil: retencao,
+        },
+      });
+      await tx.outbox.create({
+        data: {
+          topic: 'midia.processar',
+          payload: { midiaId: a.midiaId, mime: a.mime, chave: a.chave },
+          idempotencyKey: `midia.processar:${a.midiaId}`,
+        },
+      });
+    }
   }
 
   /** Primeira resposta carimba o SLA, como a do console (MensagensService.enviar). */

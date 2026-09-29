@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../dados/api.dart';
 import '../../dados/contratos.g.dart';
+import '../comum/widgets.dart';
 
 /// Links que saem do app (§11).
 ///
@@ -49,17 +50,19 @@ class _CartaoDeLinksState extends State<CartaoDeLinks> {
     final cores = Theme.of(context).colorScheme;
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           for (final link in l.links)
             ListTile(
-              leading: Icon(
+              shape: const RoundedRectangleBorder(),
+              leading: IconeEmCaixa(
                 link.tipo == LinkExternoTipo.avaliacaoGoogle
                     ? Icons.star_outline_rounded
                     : Icons.public_rounded,
-                color: cores.primary,
+                tamanho: 36,
               ),
-              title: Text(link.rotulo),
+              title: Text(link.rotulo, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(
                 'Abre no seu navegador',
                 style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant),
