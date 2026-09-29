@@ -7,6 +7,10 @@ import 'package:google_fonts/google_fonts.dart';
 /// down=índigo, navy no topo, Inter como fonte). Unificado de propósito — atendente e
 /// cliente olhando telas com a mesma linguagem erram menos ao se falarem.
 ///
+/// Por cima disso, o app do assinante tem a própria cara (29/09/2026): cabeçalho e
+/// barra inferior em navy, atalhos coloridos na home e o azul de ação `azulAcao` no
+/// lugar do índigo nos botões — referência visual aprovada pelo negócio.
+///
 /// Acessibilidade (§13.5) embutida no tema, não deixada para cada tela lembrar:
 /// alvo mínimo de 48 dp nos botões, contraste conferido em claro e escuro.
 class NocTokens {
@@ -29,6 +33,31 @@ class NocTokens {
   static const Color atencao = Color(0xFFB45309);
   static const Color atencaoBg = Color(0x1FF59E0B);
 
+  /// Azul de ação do app (botões, links, ícones de lista). Contraste 5.1:1 com
+  /// branco — serve de fundo de botão e de texto sobre superfície clara.
+  static const Color azulAcao = Color(0xFF1463F3);
+  static const Color azulAcaoFundo = Color(0xFFE6EEFF);
+  static const Color azulAcaoEscuro = Color(0xFF0B3A9E);
+
+  /// O navy do cabeçalho da home e da barra inferior: o "fundo de marca" do app.
+  static const Color navyTopo = Color(0xFF06154A);
+  static const Color navyBase = Color(0xFF0B3BA6);
+  static const LinearGradient gradienteMarca = LinearGradient(
+    colors: [navyTopo, navyBase],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  /// Cores dos atalhos da home. Todas passam em 4.5:1 com texto branco em negrito.
+  static const Color atalhoVerde = Color(0xFF0C7F44);
+  static const Color atalhoAzul = Color(0xFF1463F3);
+  static const Color atalhoAzulMedio = Color(0xFF1D4FC4);
+  static const Color atalhoRoxo = Color(0xFF6D35D8);
+  static const Color atalhoVioleta = Color(0xFF8A3FD1);
+  static const Color atalhoLaranja = Color(0xFFC2560C);
+  static const Color atalhoVermelho = Color(0xFFD1344A);
+  static const Color atalhoMarinho = Color(0xFF1F3A8A);
+
   static const Color bgLight = Color(0xFFEEF3F9);
   static const Color surface2Light = Color(0xFFF5F8FC);
   static const Color bgDark = Color(0xFF050D17);
@@ -43,10 +72,10 @@ class NocTokens {
 
 ColorScheme _esquema({required bool escuro}) => ColorScheme(
       brightness: escuro ? Brightness.dark : Brightness.light,
-      primary: escuro ? NocTokens.brandUp : NocTokens.acaoTextoLight,
+      primary: escuro ? NocTokens.brandUp : NocTokens.azulAcao,
       onPrimary: Colors.white,
-      primaryContainer: escuro ? NocTokens.surface2Dark : const Color(0xFFDFF4FB),
-      onPrimaryContainer: escuro ? Colors.white : const Color(0xFF00394A),
+      primaryContainer: escuro ? NocTokens.surface2Dark : NocTokens.azulAcaoFundo,
+      onPrimaryContainer: escuro ? Colors.white : NocTokens.azulAcaoEscuro,
       secondary: escuro ? NocTokens.brandPurple : NocTokens.brandVivid,
       onSecondary: Colors.white,
       secondaryContainer: escuro ? NocTokens.surface2Dark : NocTokens.surface2Light,
@@ -61,7 +90,7 @@ ColorScheme _esquema({required bool escuro}) => ColorScheme(
       onSurface: escuro ? Colors.white : const Color(0xFF0A1C2E),
       surfaceContainerHighest: escuro ? NocTokens.surface2Dark : NocTokens.surface2Light,
       onSurfaceVariant: escuro ? const Color(0xFF9FBED2) : const Color(0xFF4A6377),
-      outline: escuro ? const Color(0x447ABEF0) : const Color(0x330E3052),
+      outline: escuro ? const Color(0x447ABEF0) : const Color(0x240E3052),
     );
 
 ThemeData nocTema({required bool escuro}) {
@@ -79,7 +108,7 @@ ThemeData nocTema({required bool escuro}) {
     textTheme: tipografia,
     scaffoldBackgroundColor: escuro ? NocTokens.bgDark : NocTokens.bgLight,
     appBarTheme: AppBarTheme(
-      backgroundColor: NocTokens.brandNavy,
+      backgroundColor: NocTokens.navyTopo,
       foregroundColor: Colors.white,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -90,8 +119,8 @@ ThemeData nocTema({required bool escuro}) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: escuro ? NocTokens.brandUp : NocTokens.brandVivid,
-        foregroundColor: Colors.white,
+        backgroundColor: escuro ? NocTokens.brandUp : NocTokens.azulAcao,
+        foregroundColor: escuro ? NocTokens.bgDark : Colors.white,
         minimumSize: const Size(0, NocTokens.alvoMinimo),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16),
@@ -129,12 +158,33 @@ ThemeData nocTema({required bool escuro}) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(NocTokens.raio)),
       margin: EdgeInsets.zero,
     ),
+    // Barra inferior navy nos dois temas, como o cabeçalho da home: o app tem um
+    // "chão" de marca, e o conteúdo claro fica entre ele e o topo.
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: escuro ? NocTokens.surface1Dark : Colors.white,
-      indicatorColor: esquema.primaryContainer,
+      backgroundColor: NocTokens.navyTopo,
+      indicatorColor: Colors.white.withValues(alpha: 0.16),
       height: 68,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (s) => IconThemeData(
+          color: s.contains(WidgetState.selected) ? Colors.white : Colors.white.withValues(alpha: 0.72),
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        // 11 e não 12: "Atendimento" quebrava em duas linhas num celular de 360 dp.
+        (s) => GoogleFonts.inter(
+          fontSize: 11,
+          fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          color: s.contains(WidgetState.selected) ? Colors.white : Colors.white.withValues(alpha: 0.72),
+        ),
+      ),
     ),
+    listTileTheme: ListTileThemeData(
+      iconColor: esquema.primary,
+      minVerticalPadding: 12,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(NocTokens.raio)),
+    ),
+    dividerTheme: DividerThemeData(color: esquema.outline, space: 1, thickness: 1),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

@@ -70,6 +70,187 @@ class SeloEmpresarial extends StatelessWidget {
   }
 }
 
+/// Atalho colorido da grade da home: ícone em cima, nome embaixo, fundo sólido.
+///
+/// A cor diferencia os destinos de relance; o nome é quem diz o que é — por isso
+/// ele nunca é cortado (duas linhas) e o leitor de tela ouve o nome e a descrição.
+class AtalhoColorido extends StatelessWidget {
+  const AtalhoColorido({
+    super.key,
+    required this.icone,
+    required this.rotulo,
+    required this.cor,
+    required this.aoTocar,
+    this.descricao,
+    this.contador = 0,
+  });
+
+  final IconData icone;
+  final String rotulo;
+  final Color cor;
+  final VoidCallback aoTocar;
+
+  /// O que o atalho faz, para o leitor de tela. A tela não mostra: o espaço é curto.
+  final String? descricao;
+
+  /// Selo numérico no canto (ex.: mensagens não lidas). Zero esconde.
+  final int contador;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: [rotulo, ?descricao, if (contador > 0) '$contador novas']
+          .join('. '),
+      excludeSemantics: true,
+      child: Material(
+        color: cor,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: aoTocar,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 78),
+            padding: const EdgeInsets.fromLTRB(12, 11, 10, 10),
+            decoration: BoxDecoration(
+              // Brilho discreto no alto: dá volume sem mudar a cor que identifica.
+              gradient: LinearGradient(
+                colors: [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(icone, color: Colors.white, size: 26),
+                    const Spacer(),
+                    if (contador > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$contador',
+                          style: TextStyle(color: cor, fontSize: 11.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  rotulo,
+                  maxLines: 2,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Uma lista de itens dentro de um único cartão branco, com divisórias — o padrão
+/// dos menus das telas internas (ícone azul, título, seta).
+class GrupoDeMenu extends StatelessWidget {
+  const GrupoDeMenu({super.key, required this.itens, this.titulo});
+
+  final String? titulo;
+  final List<Widget> itens;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (titulo != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              titulo!,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+        Material(
+          color: cores.surface,
+          borderRadius: BorderRadius.circular(NocTokens.raio),
+          clipBehavior: Clip.antiAlias,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(NocTokens.raio),
+              border: Border.all(color: cores.outline),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < itens.length; i++) ...[
+                  if (i > 0) const Divider(indent: 64),
+                  itens[i],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ItemDeMenu extends StatelessWidget {
+  const ItemDeMenu({
+    super.key,
+    required this.icone,
+    required this.titulo,
+    required this.aoTocar,
+    this.subtitulo,
+  });
+
+  final IconData icone;
+  final String titulo;
+  final String? subtitulo;
+  final VoidCallback aoTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      shape: const RoundedRectangleBorder(),
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: cores.primaryContainer,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icone, size: 20, color: cores.primary),
+      ),
+      title: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+      subtitle: subtitulo == null
+          ? null
+          : Text(
+              subtitulo!,
+              style: TextStyle(fontSize: 12.5, height: 1.35, color: cores.onSurfaceVariant),
+            ),
+      trailing: Icon(Icons.chevron_right_rounded, color: cores.onSurfaceVariant),
+      onTap: aoTocar,
+    );
+  }
+}
+
 /// Estado vazio com alguma dignidade — nunca tela branca.
 class EstadoVazio extends StatelessWidget {
   const EstadoVazio({

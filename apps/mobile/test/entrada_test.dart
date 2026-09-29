@@ -40,8 +40,8 @@ void main() {
   testWidgets('a tela pede documento e senha, e diz de onde vem a senha', (tester) async {
     await montarEntrada(tester);
 
-    expect(find.text('CPF ou CNPJ'), findsOneWidget);
-    expect(find.text('Senha'), findsOneWidget);
+    expect(find.text('CPF OU CNPJ'), findsOneWidget);
+    expect(find.text('SENHA'), findsOneWidget);
     expect(find.text('A mesma da Central do Assinante'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Entrar'), findsOneWidget);
   });

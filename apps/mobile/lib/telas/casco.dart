@@ -39,6 +39,8 @@ class _CascoState extends State<Casco> {
 
     return Scaffold(
       body: SafeArea(
+        // No Início, o topo navy vai por baixo da barra de status e cuida do recuo.
+        top: _aba != Casco.abaInicio,
         // IndexedStack e nao um switch: ele preserva o estado de cada aba. Sem isso,
         // voltar para Inicio recarregaria a lista de chamados e perderia a rolagem.
         child: IndexedStack(

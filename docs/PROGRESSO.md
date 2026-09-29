@@ -25,6 +25,28 @@ O app não abre conversa nova pela home; conversas já abertas seguem acessívei
 "Suas conversas em aberto". O backend (`POST /tickets`) não mudou. Indique e ganhe
 continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 
+**Mudança fora de sessão (29/09/2026) — visual novo do app, a partir das referências do negócio:**
+
+- **Home**: topo navy de ponta a ponta (saudação, situação da conexão, plano) com
+  **grade de 8 atalhos coloridos** — Resolver sozinho, Faturas e pagamento,
+  Atendimento (com contador de não lidas), Clube de Cupons, Velocidade, Planos e
+  serviços, Sorteios, Indique e ganhe. Nenhum atalho abre conversa nova (a decisão de
+  25/09 continua valendo): "Atendimento" leva à aba. Os cartões "Resolver sozinho" e
+  "Faturas" viraram atalhos; abaixo ficam "Sua conexão" (Meu Wi-Fi, Downdetector,
+  velocidade) e "Vantagens" (sorteio).
+- **Entrada**: fundo azul da marca com os "U" do logo em traço neon, **desenhado em
+  código** (`fundo_da_entrada.dart`, sem imagem no pacote), "Seja bem-vindo(a)!",
+  rótulos acima dos campos, "MOSTRAR" na senha e botão em pílula ciano. Sem o ícone
+  redondo, como pedido. O rodapé do modelo dizia "ONLINE"; saiu, porque a tela não
+  confere nada e o indicador seria falso.
+- **Tema**: azul de ação `#1463F3` no lugar do índigo nos botões e ícones do tema claro,
+  barra superior e barra inferior em navy nos dois temas, `GrupoDeMenu`/`ItemDeMenu`
+  para listas (o Perfil já usa). Cores dos atalhos conferidas para texto branco
+  (≥ 4.5:1).
+- Verificado: `flutter analyze` limpo, **107** testes (2 atualizados para o layout
+  novo), home, entrada e Perfil conferidos no navegador a 375 px. **Falta ver no
+  aparelho** (barra de status clara sobre o topo navy).
+
 **Mudança fora de sessão (25/09/2026) — campanhas da home e console novo:**
 
 - **Cartão "Campanhas ativas" na home do app**, logo abaixo da saudação: carrossel de

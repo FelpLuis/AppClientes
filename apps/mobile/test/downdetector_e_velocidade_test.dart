@@ -113,7 +113,7 @@ ResultadoDoTeste _resultado({double down = 290, double up = 140}) => ResultadoDo
 
 void main() {
   group('home', () {
-    testWidgets('abre na ordem pedida: Meu Wi-Fi, Downdetector, velocidade, resolver, faturas, sorteio', (tester) async {
+    testWidgets('abre na ordem pedida: atalhos (resolver, faturas), Meu Wi-Fi, Downdetector, velocidade, sorteio', (tester) async {
       await _montar(tester, (_) => const Scaffold(body: TelaInicio()), extras: {
         'GET /raffles/current': {
           'id': '55555555-5555-4555-8555-555555555555',
@@ -127,11 +127,10 @@ void main() {
       });
 
       final y = [
+        find.text('Resolver sozinho'),
         find.text('MEU WI-FI'),
         find.text('Caiu para todo mundo?'),
         find.text('Teste de velocidade'),
-        find.text('Resolver sozinho'),
-        find.text('Faturas e pagamento'),
         find.text('Sorteio de setembro'),
       ].map((f) {
         expect(f, findsOneWidget);

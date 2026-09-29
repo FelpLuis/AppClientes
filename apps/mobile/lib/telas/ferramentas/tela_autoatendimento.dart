@@ -247,11 +247,7 @@ class _CartaoDoAparelho extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [NocTokens.brandNavy, NocTokens.brandVivid],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: NocTokens.gradienteMarca,
         borderRadius: BorderRadius.circular(NocTokens.raio),
       ),
       child: Column(

@@ -6,6 +6,7 @@ import '../../dados/api.dart';
 import '../../estado/autoatendimento_estado.dart';
 import '../../estado/sessao_estado.dart';
 import '../../nucleo/ambiente.dart';
+import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 import '../conteudo/cartao_links.dart';
 import '../conteudo/tela_planos.dart';
@@ -30,47 +31,53 @@ class AbaPerfil extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 26,
-                      backgroundColor: cores.primaryContainer,
-                      child: Icon(
-                        sessao.ehEmpresa ? Icons.storefront_rounded : Icons.person_rounded,
-                        color: cores.onPrimaryContainer,
-                      ),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: NocTokens.gradienteMarca,
+            borderRadius: BorderRadius.circular(NocTokens.raio),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: Colors.white.withValues(alpha: 0.14),
+                    child: Icon(
+                      sessao.ehEmpresa ? Icons.storefront_rounded : Icons.person_rounded,
+                      color: Colors.white,
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            cliente?.nome ?? '',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          cliente?.nome ?? '',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: Colors.white,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            cliente?.documentoMascarado ?? '',
-                            style: TextStyle(color: cores.onSurfaceVariant, fontSize: 13),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          cliente?.documentoMascarado ?? '',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                if (sessao.ehEmpresa) ...[
-                  const SizedBox(height: 14),
-                  const SeloEmpresarial(),
+                  ),
                 ],
+              ),
+              if (sessao.ehEmpresa) ...[
+                const SizedBox(height: 14),
+                const SeloEmpresarial(),
               ],
-            ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -108,122 +115,62 @@ class AbaPerfil extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            leading: CircleAvatar(
-              backgroundColor: cores.primaryContainer,
-              child: Icon(Icons.build_rounded, color: cores.onPrimaryContainer),
-            ),
-            title: const Text(
-              'Resolver sozinho',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              'Reiniciar o aparelho, trocar a senha do Wi-Fi e liberar o sinal por 48 h.',
-              style: TextStyle(fontSize: 12.5, height: 1.4, color: cores.onSurfaceVariant),
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const TelaAutoatendimento()),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Indique e ganhe (§12). Fica no Perfil, e não numa aba própria: o cliente
-        // indica algumas vezes por ano, não toda semana. Uma aba fixa para algo raro
-        // rouba espaço do que ele usa sempre.
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            leading: CircleAvatar(
-              backgroundColor: cores.primaryContainer,
-              child: Icon(Icons.card_giftcard_rounded, color: cores.onPrimaryContainer),
-            ),
-            title: const Text(
-              'Indique e ganhe',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              'Seu código, quem já indicou e quanto crédito entrou.',
-              style: TextStyle(fontSize: 12.5, height: 1.4, color: cores.onSurfaceVariant),
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => TelaIndicacao(api: context.read<Api>()),
+        // Um cartão só, com divisórias, como os menus do modelo aprovado. Indique e
+        // ganhe (§12) fica aqui e não numa aba própria: o cliente indica algumas vezes
+        // por ano, e uma aba fixa para algo raro rouba espaço do que ele usa sempre.
+        GrupoDeMenu(
+          titulo: 'Serviços',
+          itens: [
+            ItemDeMenu(
+              icone: Icons.build_rounded,
+              titulo: 'Resolver sozinho',
+              subtitulo: 'Reiniciar o aparelho, trocar a senha do Wi-Fi e liberar o sinal por 48 h.',
+              aoTocar: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const TelaAutoatendimento()),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            leading: CircleAvatar(
-              backgroundColor: cores.primaryContainer,
-              child: Icon(Icons.speed_rounded, color: cores.onPrimaryContainer),
-            ),
-            title: const Text(
-              'Planos e serviços',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              'Compare velocidades e fale com vendas sem sair do app.',
-              style: TextStyle(fontSize: 12.5, height: 1.4, color: cores.onSurfaceVariant),
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => TelaPlanos(api: context.read<Api>()),
+            ItemDeMenu(
+              icone: Icons.volunteer_activism_rounded,
+              titulo: 'Indique e ganhe',
+              subtitulo: 'Seu código, quem já indicou e quanto crédito entrou.',
+              aoTocar: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TelaIndicacao(api: context.read<Api>()),
+                ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            leading: CircleAvatar(
-              backgroundColor: cores.primaryContainer,
-              child: Icon(Icons.lock_reset_rounded, color: cores.onPrimaryContainer),
-            ),
-            title: const Text(
-              'Trocar senha',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              'A senha de entrada no app, a mesma da Central do Assinante.',
-              style: TextStyle(fontSize: 12.5, height: 1.4, color: cores.onSurfaceVariant),
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => TelaTrocarSenha(api: context.read<Api>()),
+            ItemDeMenu(
+              icone: Icons.dashboard_customize_rounded,
+              titulo: 'Planos e serviços',
+              subtitulo: 'Compare velocidades e fale com vendas sem sair do app.',
+              aoTocar: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TelaPlanos(api: context.read<Api>()),
+                ),
               ),
             ),
-          ),
+          ],
+        ),
+        const SizedBox(height: 16),
+
+        GrupoDeMenu(
+          titulo: 'Conta',
+          itens: [
+            ItemDeMenu(
+              icone: Icons.lock_reset_rounded,
+              titulo: 'Trocar senha',
+              subtitulo: 'A senha de entrada no app, a mesma da Central do Assinante.',
+              aoTocar: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TelaTrocarSenha(api: context.read<Api>()),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
 
         CartaoDeLinks(api: context.read<Api>()),
-        const SizedBox(height: 16),
-
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-            ),
-          ),
-        ),
         const SizedBox(height: 24),
 
         OutlinedButton.icon(
