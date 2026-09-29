@@ -1443,3 +1443,8 @@ em forma cheia para continuar legível a 16 px. Console: `apps/admin/public/favi
 App web: `web/favicon.png` refeito e `favicon.svg`. Swagger (`/docs`): o mesmo SVG
 embutido em `main.ts` como data URI, porque a API não serve estático. O mesmo arquivo foi
 aplicado no NOC (Topologia), `chat`, `chatbot`, IANOC e no ACS (GenieACS e noc-portal).
+
+**Deploy (29/09/2026):** só o console. `layout.tsx` e `public/favicon.*` copiados para
+`/opt/updown/app/apps/admin`, build do admin (`NEXT_PUBLIC_API_URL=https://api.updown.com.br`)
+e `updown-admin` reiniciado; backup em `/opt/updown/admin-backup-202609290808`. O Swagger
+com o favicon entra no próximo deploy completo (a API não foi recompilada).
