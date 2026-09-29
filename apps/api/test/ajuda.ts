@@ -20,7 +20,7 @@ export async function subirApi(
 ): Promise<INestApplication> {
   carregarConfig();
   const modulo = await ajustar(Test.createTestingModule({ imports: [AppModule] })).compile();
-  const app = modulo.createNestApplication({ logger: ['error', 'warn'] });
+  const app = modulo.createNestApplication({ logger: ['error', 'warn'], rawBody: true });
   // O AppModule registra os middlewares por NestModule.configure(); o TestingModule
   // honra isso, mas deixamos explicito para o teste nao depender dessa ordem.
   app.use(new RequestIdMiddleware().use.bind(new RequestIdMiddleware()));

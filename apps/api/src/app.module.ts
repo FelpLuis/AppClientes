@@ -14,6 +14,7 @@ import { MidiaModule } from './midia/midia.module';
 import { VelocidadeModule } from './velocidade/velocidade.module';
 import { SorteioModule } from './sorteio/sorteio.module';
 import { AdministracaoModule } from './administracao/administracao.module';
+import { NocModule } from './noc/noc.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { WorkersModule } from './workers/workers.module';
 import { ContextoMiddleware } from './comum/contexto.middleware';
@@ -82,6 +83,7 @@ import { SaudeService } from './saude/saude.service';
     IndicacaoModule,
     ConteudoModule,
     VelocidadeModule,
+    NocModule,
     WorkersModule,
   ],
   controllers: [SaudeController],

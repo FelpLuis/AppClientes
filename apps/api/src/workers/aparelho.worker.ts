@@ -5,6 +5,7 @@ import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { EventosService } from '../eventos/eventos.service';
 import { GENIE_ACS } from '../integracoes/integracoes.module';
 import { FalhaDeIntegracao, type GenieAcsPort, type MudancaDeWifi } from '../integracoes/portas';
+import { espelharNoNoc } from '../noc/espelho';
 
 export interface TarefaDeAparelho {
   acaoId: string;
@@ -156,7 +157,7 @@ export class AparelhoWorker {
     const mensagem = await this.uow.executar(ATOR_SISTEMA, async (tx) => {
       const chamado = await tx.ticket.findUnique({ where: { id: chamadoId }, select: { id: true } });
       if (!chamado) return null;
-      return tx.message.create({
+      const criada = await tx.message.create({
         data: {
           ticketId: chamadoId,
           senderKind: 'system',
@@ -165,6 +166,8 @@ export class AparelhoWorker {
           metadata: { acao: tarefa.acao, acao_id: tarefa.acaoId },
         },
       });
+      await espelharNoNoc(tx, { ticketId: chamadoId, mensagemIds: [criada.id] });
+      return criada;
     });
 
     if (!mensagem) return;

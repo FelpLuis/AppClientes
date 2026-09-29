@@ -12,6 +12,7 @@ import { exigirCanalPermitido, filtroDeCanal } from '../comum/escopo-de-canal';
 import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { EventosService } from '../eventos/eventos.service';
+import { espelharNoNoc } from '../noc/espelho';
 import { calcularPrioridade, calcularSla } from './politica-prioridade';
 
 @Injectable()
@@ -69,11 +70,13 @@ export class TicketsService {
         },
       });
 
+      const mensagensDoNoc: string[] = [];
+
       // Fluxo de retencao: o motivo do cancelamento e registrado ANTES de o chamado
       // existir para o atendente. Quem for atender ja abre a conversa sabendo o porque —
       // perguntar de novo "por que quer cancelar?" e o que faz o cliente desistir de vez.
       if (dados.canal === 'cancelamento' && dados.motivoCancelamento) {
-        await tx.message.create({
+        const motivo = await tx.message.create({
           data: {
             ticketId: chamado.id,
             senderKind: 'system',
@@ -82,10 +85,11 @@ export class TicketsService {
             metadata: { motivo_cancelamento: dados.motivoCancelamento },
           },
         });
+        mensagensDoNoc.push(motivo.id);
       }
 
       if (dados.primeiraMensagem) {
-        await tx.message.create({
+        const primeira = await tx.message.create({
           data: {
             ticketId: chamado.id,
             senderKind: 'customer',
@@ -94,7 +98,11 @@ export class TicketsService {
             body: dados.primeiraMensagem,
           },
         });
+        mensagensDoNoc.push(primeira.id);
       }
+
+      // O chamado entra na fila do setor no chat do NOC. Pelo outbox, nunca aqui dentro.
+      await espelharNoNoc(tx, { ticketId: chamado.id, mensagemIds: mensagensDoNoc });
 
       await auditar({
         action: 'ticket.open',
@@ -221,22 +229,25 @@ export class TicketsService {
       }
       aviso = { customerId: antes.customerId, canal: antes.channel };
 
-      if (dados.notaDeEncerramento) {
-        await tx.message.create({
-          data: {
-            ticketId: id,
-            senderKind: ator.kind === 'staff' ? 'staff' : 'customer',
-            senderId: ator.id,
-            kind: 'sistema',
-            body: dados.notaDeEncerramento,
-          },
-        });
-      }
+      const nota = dados.notaDeEncerramento
+        ? await tx.message.create({
+            data: {
+              ticketId: id,
+              senderKind: ator.kind === 'staff' ? 'staff' : 'customer',
+              senderId: ator.id,
+              kind: 'sistema',
+              body: dados.notaDeEncerramento,
+            },
+          })
+        : null;
 
       const fechado = await tx.ticket.update({
         where: { id },
         data: { status: 'fechado', closedAt: new Date() },
       });
+
+      // Encerra também a conversa no chat do NOC, para ela sair da fila de lá.
+      await espelharNoNoc(tx, { ticketId: id, mensagemIds: nota ? [nota.id] : [] });
 
       // A geracao do PDF vai para o outbox, nao para dentro do request (invariante 4):
       // montar PDF e falar com SMTP sao chamadas externas e lentas.

@@ -16,3 +16,4 @@ export * from './velocidade';
 export * from './administracao';
 export * from './registro';
 export * from './permissoes';
+export * from './noc';

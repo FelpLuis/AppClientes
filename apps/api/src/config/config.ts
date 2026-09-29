@@ -203,6 +203,21 @@ export const esquemaConfig = z.object({
   IXC_FIBRA_TABELA: z.string().default('radpop_radio_cliente_fibra'),
   IXC_FIBRA_CAMPO_STATUS: z.string().default(''),
 
+  // Chat do NOC (whatsapp.html do sistema do NOC): os chamados do app entram lá como
+  // o canal `updown_app`, e o atendente responde de lá. Os dois vazios = desligado, e
+  // o app atende só pelo console próprio. O segredo é o mesmo UPDOWN_APP_SEGREDO do
+  // `noc.env`; gere com: openssl rand -hex 32
+  NOC_URL: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || /^https?:\/\//.test(v), 'NOC_URL precisa começar com http(s)://')
+    .transform((v) => v.replace(/\/+$/, '')),
+  NOC_SEGREDO: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || v.length >= 32, 'NOC_SEGREDO curto demais (mínimo 32 caracteres)'),
+  NOC_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+
   // --- Regras da liberacao de 48 h (§4.3) ---
   // TODO(negocio): numeros sugeridos, pendentes de confirmacao do Financeiro.
   TRUST_RELEASE_HOURS: z.coerce.number().int().positive().default(48),
@@ -243,6 +258,15 @@ export const esquemaConfig = z.object({
       if (!c[chave]) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [chave], message: 'obrigatorio' });
       }
+    }
+    // Metade configurada é o pior caso: ou o app manda e o NOC recusa a assinatura,
+    // ou o NOC responde para um endereço que ninguém escuta.
+    if (Boolean(c.NOC_URL) !== Boolean(c.NOC_SEGREDO)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [c.NOC_URL ? 'NOC_SEGREDO' : 'NOC_URL'],
+        message: 'NOC_URL e NOC_SEGREDO andam juntos: preencha os dois ou nenhum',
+      });
     }
   });
 

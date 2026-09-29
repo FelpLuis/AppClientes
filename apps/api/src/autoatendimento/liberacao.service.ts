@@ -6,6 +6,7 @@ import { config } from '../config/config';
 import { EventosService } from '../eventos/eventos.service';
 import { IXC } from '../integracoes/integracoes.module';
 import { FalhaDeIntegracao, type IxcPort, type SituacaoFinanceira } from '../integracoes/portas';
+import { espelharNoNoc } from '../noc/espelho';
 import { avaliarLiberacao, type SituacaoDoContrato } from './politica-liberacao';
 
 /** Liberação que chegou ao fim do prazo: sai do índice de "ativa", mas conta no ano. */
@@ -291,7 +292,7 @@ export class LiberacaoService {
     const mensagem = await this.uow.executar(ator, async (tx) => {
       const chamado = await tx.ticket.findFirst({ where: { id: chamadoId }, select: { id: true } });
       if (!chamado) return null;
-      return tx.message.create({
+      const criada = await tx.message.create({
         data: {
           ticketId: chamadoId,
           senderKind: 'system',
@@ -300,6 +301,8 @@ export class LiberacaoService {
           metadata: { evento: 'trust_release.grant', expira_em: expiraEm },
         },
       });
+      await espelharNoNoc(tx, { ticketId: chamadoId, mensagemIds: [criada.id] });
+      return criada;
     });
 
     if (!mensagem) return;

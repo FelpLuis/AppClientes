@@ -1,0 +1,12 @@
+import { Module } from '@nestjs/common';
+import { AssinaturaDoNocGuard, NocController } from './noc.controller';
+import { NocService } from './noc.service';
+import { NocWorker } from './noc.worker';
+
+/** Ponte com o chat do NOC. Ver `packages/contracts/src/noc.ts`. */
+@Module({
+  controllers: [NocController],
+  providers: [NocService, NocWorker, AssinaturaDoNocGuard],
+  exports: [NocWorker],
+})
+export class NocModule {}

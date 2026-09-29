@@ -17,7 +17,12 @@ async function iniciar(): Promise<void> {
   // que subir pela metade e quebrar no primeiro cliente.
   const cfg = carregarConfig();
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  // rawBody: o NOC assina o corpo exato que mandou, e o JSON já reparseado não serve
+  // para conferir (ver noc/assinatura.ts).
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
   app.useLogger(app.get(PinoLogger));
   app.enableShutdownHooks();
 

@@ -43,6 +43,7 @@ const RESUMO: Record<string, string> = {
   'staff.user_removed': 'Removeu uma conta do console',
   'ticket.open': 'Abriu um chamado',
   'ticket.close': 'Encerrou o chamado',
+  'ticket.assign': 'Assumiu o chamado',
   'ticket.transcript_sent': 'Recebeu a conversa por e-mail',
   'message.send': 'Enviou mensagem',
   'media.confirmed': 'Enviou um arquivo',

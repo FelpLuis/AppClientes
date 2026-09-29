@@ -5,6 +5,7 @@ import { filtroDeCanal } from '../comum/escopo-de-canal';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { EventosService } from '../eventos/eventos.service';
 import { MidiaService } from '../midia/midia.service';
+import { espelharNoNoc } from '../noc/espelho';
 
 @Injectable()
 export class MensagensService {
@@ -60,6 +61,10 @@ export class MensagensService {
         where: { id: { in: midias.map((m) => m.id) } },
         data: { messageId: criada.id },
       });
+
+      // Cliente escrevendo no app ou atendente no console daqui: o chat do NOC recebe
+      // igual, para quem atende por lá ver a conversa inteira.
+      await espelharNoNoc(tx, { ticketId: chamadoId, mensagemIds: [criada.id] });
 
       // Primeira resposta do atendente carimba o SLA. So a primeira: depois disso a
       // metrica ja foi decidida e reescrever mascararia atraso.
@@ -198,6 +203,7 @@ export class MensagensService {
       kind: string;
       senderKind: string;
       body: string | null;
+      metadata?: unknown;
       clientMsgId: string | null;
       createdAt: Date;
       readAt: Date | null;
@@ -209,7 +215,7 @@ export class MensagensService {
       chamadoId: m.ticketId,
       tipo: m.kind as Mensagem['tipo'],
       remetente: m.senderKind as Mensagem['remetente'],
-      remetenteNome: null,
+      remetenteNome: nomeDoAtendenteDoNoc(m.metadata),
       texto: m.body,
       midias,
       idNoApp: m.clientMsgId,
@@ -217,4 +223,11 @@ export class MensagensService {
       lidaEm: m.readAt?.toISOString() ?? null,
     };
   }
+}
+
+/** Resposta que veio do chat do NOC traz quem respondeu (ver NocService). */
+function nomeDoAtendenteDoNoc(metadata: unknown): string | null {
+  if (typeof metadata !== 'object' || metadata === null) return null;
+  const { origem, atendente } = metadata as { origem?: unknown; atendente?: unknown };
+  return origem === 'noc' && typeof atendente === 'string' && atendente ? atendente : null;
 }

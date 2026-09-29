@@ -3,6 +3,8 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 import { Queue, Worker, type Job } from 'bullmq';
 import { config } from '../config/config';
 import { PrismaService } from '../comum/prisma.service';
+import { nocLigado, TOPICO_ESPELHO_NOC, type TarefaDeEspelho } from '../noc/espelho';
+import { NocWorker } from '../noc/noc.worker';
 import { AparelhoWorker, type TarefaDeAparelho } from './aparelho.worker';
 import { ConversaWorker } from './conversa.worker';
 import { MidiaWorker, type TarefaDeMidia } from './midia.worker';
@@ -12,6 +14,18 @@ const FILA = 'updown-trabalhos';
 const INTERVALO_MS = 500;
 const LOTE = 20;
 const MAX_TENTATIVAS = 5;
+
+/**
+ * O espelho no chat do NOC tem fila própria, consumida só pela instância que tem o NOC
+ * configurado. Na fila comum, uma instância sem NOC_URL (a de desenvolvimento de outra
+ * pessoa, por exemplo) pegava o trabalho, falhava e gastava as tentativas.
+ *
+ * Com nova tentativa, porque repetir é inofensivo (o NOC descarta mensagem que já tem) e
+ * o NOC pode estar reiniciando. Os trabalhos da fila comum NÃO repetem: reiniciar o
+ * roteador duas vezes sozinho derrubaria a conexão do cliente duas vezes.
+ */
+const FILA_NOC = 'updown-noc';
+const OPCOES_NOC = { attempts: 8, backoff: { type: 'exponential' as const, delay: 2000 } };
 
 interface LinhaDoOutbox {
   id: string;
@@ -39,6 +53,8 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('outbox');
   private fila?: Queue;
   private trabalhador?: Worker;
+  private filaNoc?: Queue;
+  private trabalhadorNoc?: Worker;
   private timer?: NodeJS.Timeout;
   private rodando = false;
 
@@ -47,6 +63,7 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     private readonly midia: MidiaWorker,
     private readonly conversa: ConversaWorker,
     private readonly aparelho: AparelhoWorker,
+    private readonly noc: NocWorker,
   ) {}
 
   onModuleInit(): void {
@@ -59,6 +76,25 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     this.trabalhador.on('failed', (job, erro) =>
       this.logger.error({ job: job?.name, erro: erro.message }, 'trabalho falhou'),
     );
+    // A fila existe em toda instância (qualquer relay publica nela); o consumidor, só
+    // onde o NOC está configurado.
+    this.filaNoc = new Queue(FILA_NOC, { connection: conexao });
+    if (nocLigado()) {
+      this.trabalhadorNoc = new Worker(
+        FILA_NOC,
+        (job) => {
+          const requestId = (job.data as { requestId?: string }).requestId ?? randomUUID();
+          return this.noc.espelhar(job.data as TarefaDeEspelho, requestId);
+        },
+        { connection: conexao, concurrency: 2 },
+      );
+      this.trabalhadorNoc.on('failed', (job, erro) =>
+        this.logger.warn(
+          { chamado: (job?.data as TarefaDeEspelho | undefined)?.ticketId, tentativa: job?.attemptsMade, erro: erro.message },
+          'espelho no NOC falhou',
+        ),
+      );
+    }
     this.timer = setInterval(() => void this.bombear(), INTERVALO_MS);
     this.logger.log('relay do outbox no ar');
   }
@@ -98,10 +134,11 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
 
         for (const linha of linhas) {
           try {
-            await this.fila!.add(
+            const doNoc = linha.topic === TOPICO_ESPELHO_NOC;
+            await (doNoc ? this.filaNoc! : this.fila!).add(
               linha.topic,
               { ...(linha.payload as object), requestId: randomUUID() },
-              { jobId: linha.id, removeOnComplete: 100, removeOnFail: 500 },
+              { jobId: linha.id, removeOnComplete: 100, removeOnFail: 500, ...(doNoc ? OPCOES_NOC : {}) },
             );
             await tx.outbox.update({
               where: { id: linha.id },
@@ -138,9 +175,12 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     const fim = Date.now() + limiteMs;
     while (Date.now() < fim) {
       await this.bombear();
-      const contagem = await this.fila?.getJobCounts('active', 'waiting', 'delayed');
-      const pendentes =
-        (contagem?.active ?? 0) + (contagem?.waiting ?? 0) + (contagem?.delayed ?? 0);
+      let pendentes = 0;
+      // Sem consumidor aqui, a fila do NOC nunca esvazia por esta instância: não espera por ela.
+      for (const fila of [this.fila, this.trabalhadorNoc ? this.filaNoc : undefined]) {
+        const contagem = await fila?.getJobCounts('active', 'waiting', 'delayed');
+        pendentes += (contagem?.active ?? 0) + (contagem?.waiting ?? 0) + (contagem?.delayed ?? 0);
+      }
       if (pendentes === 0) {
         const naoProcessados = await this.prisma.outbox.count({ where: { processedAt: null } });
         if (naoProcessados === 0) return;
@@ -152,6 +192,8 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     await this.trabalhador?.close().catch(() => undefined);
+    await this.trabalhadorNoc?.close().catch(() => undefined);
     await this.fila?.close().catch(() => undefined);
+    await this.filaNoc?.close().catch(() => undefined);
   }
 }

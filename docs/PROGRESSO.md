@@ -1448,3 +1448,50 @@ aplicado no NOC (Topologia), `chat`, `chatbot`, IANOC e no ACS (GenieACS e noc-p
 `/opt/updown/app/apps/admin`, build do admin (`NEXT_PUBLIC_API_URL=https://api.updown.com.br`)
 e `updown-admin` reiniciado; backup em `/opt/updown/admin-backup-202609290808`. O Swagger
 com o favicon entra no próximo deploy completo (a API não foi recompilada).
+
+## Entrada: fila do app ligada ao chat do NOC (29/09/2026)
+
+Os chamados do app entram no chat do NOC (`whatsapp.html`, a mesma caixa do WhatsApp e
+do Opa!Suite) como o canal **`updown_app`**, com o selo "App UpDown". O atendente pega da
+fila do setor, responde e encerra por lá; o cliente vê tudo no app. O console próprio do
+app continua funcionando, e o que se escreve nele também vai para o NOC.
+
+- **App → NOC:** abrir chamado, mensagem do cliente, mensagem do console do app, avisos
+  de sistema (liberação de sinal, ações no aparelho) e encerramento pelo app. Tudo pelo
+  outbox (`noc.espelhar`), numa fila BullMQ própria (`updown-noc`) que só a instância com
+  o NOC configurado consome, com 8 tentativas e recuo. Cada envio leva o chamado inteiro
+  e o NOC descarta mensagem repetida pelo id. Vai nome, telefone e `ixcId` (o NOC vincula
+  ao `cliente_cadastro` por ele); **nunca o documento**.
+- **NOC → app:** `POST /integracoes/noc/eventos` — `mensagem.nova` (com o nome do
+  atendente, que aparece no app em `remetenteNome`), `conversa.assumida` e
+  `conversa.encerrada`. Idempotente pelo id da mensagem do NOC. Grava `message.send`,
+  `ticket.assign` e `ticket.close` no `audit_log` com `origem: noc`. O que vem do NOC não
+  volta para o NOC.
+- **Autenticação:** HMAC-SHA256 do corpo cru com segredo compartilhado e timestamp
+  (janela de 5 min), nos dois sentidos. Vetor fixo em `noc/assinatura.test.ts`, repetido no
+  comentário do `worker.js` do NOC.
+- **Setores** (`noc/espelho.ts`): suporte → HELPDESK (`atendimento`), financeiro →
+  financeiro, vendas e indicações → comercial, SAC e cancelamento → SAC.
+  `TODO(negócio)`: confirmar para onde vão indicações e cancelamento (retenção).
+- **Lado do NOC** (`Topologia-NOC.github.io`, já no commit `2513e0f`): `POST
+  /api/updown-app/eventos`, envio do atendente despachado para o app em `omniSendText`,
+  aviso ao app ao assumir/atribuir/encerrar, selo na lista e mensagens de erro na tela. As
+  rotas do app antigo (`/api/client/*`) não enxergam as conversas `updown_app`.
+- **Limitação:** anexos. Do app para o NOC chega só o aviso "📎 anexo — veja no console
+  do app"; do NOC para o app, imagem é recusada com mensagem clara
+  (`IMAGEM_NAO_CHEGA_AO_APP`). Se o app estiver fora do ar quando o atendente encerra no
+  NOC, a conversa fecha lá e o chamado fica aberto aqui (fica no log do NOC).
+
+Verificado: API **225** unitários, e2e novo `chat-do-noc.e2e-spec.ts` **6 de 6** (NOC de
+mentira só como servidor HTTP), `atendimento` e `fila-ao-vivo` sem regressão. **Ao vivo,
+localmente:** NOC real (banco em arquivo) + instância da API ligada a ele — chamado caiu
+na fila do HELPDESK, atendente pegou e respondeu pela tela, o cliente viu com o nome dele,
+a resposta do cliente voltou ao NOC e "Encerrar" no NOC fechou o chamado no app.
+
+**Para ligar no servidor (não feito):**
+1. Gerar o segredo: `openssl rand -hex 32`.
+2. `/etc/noc.env`: `UPDOWN_APP_URL=http://127.0.0.1:3000` e `UPDOWN_APP_SEGREDO=<segredo>`;
+   deploy do NOC com o commit `2513e0f` e reiniciar o serviço.
+3. `/etc/updown/api.env`: `NOC_URL=http://127.0.0.1:8787` e `NOC_SEGREDO=<o mesmo>`;
+   deploy da API e reiniciar `updown-api`. Sem os dois, a API sobe com a ponte desligada;
+   com só um, ela recusa subir.

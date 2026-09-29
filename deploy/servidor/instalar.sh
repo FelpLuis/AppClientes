@@ -32,6 +32,17 @@ done
 log "usuário, pastas e ambiente"
 id -u updown >/dev/null 2>&1 || useradd --system --home /opt/updown --shell /usr/sbin/nologin updown
 mkdir -p "$APP" "$ETC" /var/log/updown
+# A ponte com o chat do NOC é configurada só aqui no servidor: o segredo não passa
+# pelo PC de quem empacota. Pacote sem NOC_URL/NOC_SEGREDO herda os do api.env atual,
+# senão cada deploy desligaria a ponte sem avisar.
+if [[ -f "$ETC/api.env" ]]; then
+  for k in NOC_URL NOC_SEGREDO; do
+    if ! grep -q "^$k=." "$AQUI/api.env" && grep -q "^$k=." "$ETC/api.env"; then
+      sed -i "/^$k=/d" "$AQUI/api.env"
+      grep "^$k=" "$ETC/api.env" >> "$AQUI/api.env"
+    fi
+  done
+fi
 install -m 640 -o root -g updown "$AQUI/api.env" "$ETC/api.env"
 chown updown:updown /opt/updown /var/log/updown
 

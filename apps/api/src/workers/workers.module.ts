@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MidiaModule } from '../midia/midia.module';
+import { NocModule } from '../noc/noc.module';
 import { TicketsModule } from '../tickets/tickets.module';
 import { AparelhoWorker } from './aparelho.worker';
 import { ConversaWorker } from './conversa.worker';
@@ -9,7 +10,8 @@ import { VarreduraService } from './varredura.service';
 
 @Module({
   // TicketsModule: o worker de mídia reenvia a mensagem quando o anexo é liberado.
-  imports: [MidiaModule, TicketsModule],
+  // NocModule: o espelho dos chamados no chat do NOC.
+  imports: [MidiaModule, TicketsModule, NocModule],
   providers: [OutboxRelay, MidiaWorker, ConversaWorker, AparelhoWorker, VarreduraService],
   exports: [OutboxRelay],
 })
