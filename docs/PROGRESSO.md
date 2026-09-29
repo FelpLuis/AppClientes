@@ -1503,3 +1503,10 @@ Como foi ligado:
 3. `/etc/updown/api.env`: `NOC_URL=http://127.0.0.1:8787` e `NOC_SEGREDO=<o mesmo>`;
    deploy da API e reiniciar `updown-api`. Sem os dois, a API sobe com a ponte desligada;
    com só um, ela recusa subir.
+
+## Entrada: APK 0.3.8 com o nome do atendente (29/09/2026)
+
+A bolha do atendente mostra o nome de quem respondeu (`remetenteNome`, que a API preenche
+para respostas vindas do chat do NOC). Versão `0.3.8+11`, build para
+`https://api.updown.com.br`: `C:\projetoNOC\updown-assinante-0.3.8.apk` (55,9 MB, chave de
+depuração). `flutter analyze` limpo na tela. **Falta testar no aparelho** junto com a ponte.

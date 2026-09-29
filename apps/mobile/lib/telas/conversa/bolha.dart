@@ -29,6 +29,8 @@ class Bolha extends StatelessWidget {
     final cores = Theme.of(context).colorScheme;
     final meu = item.doCliente;
     final falhou = item.estado == EstadoDeEnvio.falhou;
+    // Quem responde pelo chat do NOC vem com nome: o cliente sabe com quem fala.
+    final nome = meu ? null : item.mensagem?.remetenteNome;
 
     return Align(
       alignment: meu ? Alignment.centerRight : Alignment.centerLeft,
@@ -53,6 +55,17 @@ class Bolha extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (nome != null && nome.isNotEmpty) ...[
+              Text(
+                nome,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: cores.primary,
+                ),
+              ),
+              const SizedBox(height: 2),
+            ],
             if (item.mensagem?.midias.isNotEmpty ?? false)
               _Anexos(midias: item.mensagem!.midias),
             if (item.pendente?.temAnexo ?? false) _AnexoPendente(item: item),
