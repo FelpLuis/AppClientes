@@ -50,13 +50,13 @@ export class NocWorker {
           })
         : [];
       const anexos = mensagens.length
-        ? await tx.mediaObject.groupBy({
-            by: ['messageId'],
+        ? await tx.mediaObject.findMany({
             where: { messageId: { in: mensagens.map((m) => m.id) } },
-            _count: { _all: true },
+            select: { id: true, messageId: true, mime: true, sizeBytes: true, scanStatus: true },
+            orderBy: { createdAt: 'asc' },
           })
         : [];
-      const anexosPorMensagem = new Map(anexos.map((a) => [a.messageId, a._count._all]));
+      const anexosDa = (id: string) => anexos.filter((a) => a.messageId === id);
 
       const telefone = decryptOptional(chamado.customer.phoneEnc as Buffer | null);
 
@@ -80,7 +80,12 @@ export class NocWorker {
           id: m.id,
           remetente: m.senderKind as SincronizacaoParaNoc['mensagens'][number]['remetente'],
           texto: m.body,
-          anexos: anexosPorMensagem.get(m.id) ?? 0,
+          anexos: anexosDa(m.id).length,
+          // Só o que o worker de mídia já liberou: foto ainda com EXIF (a localização
+          // da casa do cliente) não sai daqui. O resto vem quando for liberado.
+          midias: anexosDa(m.id)
+            .filter((a) => a.scanStatus === 'clean')
+            .map((a) => ({ id: a.id, mime: a.mime, tamanhoBytes: Number(a.sizeBytes) })),
           criadaEm: m.createdAt.toISOString(),
         })),
       } satisfies SincronizacaoParaNoc;

@@ -142,6 +142,61 @@ describe('app → NOC', () => {
     const ultimo = recebidos.filter((x) => x.corpo.chamado.id === chamadoId).at(-1)!;
     expect(ultimo.corpo.mensagens.map((m) => m.texto)).toEqual(['Consegue ver?']);
   });
+
+  it('áudio do cliente vai ao NOC já liberado, e o NOC baixa o arquivo assinando o id', async () => {
+    // presign -> PUT direto no MinIO -> confirm, como o app faz.
+    const presign = await request(app.getHttpServer())
+      .post('/media/presign')
+      .set(comToken(sessao))
+      .send({ mime: 'audio/ogg', tamanhoBytes: OGG.length, nomeOriginal: 'audio.ogg' })
+      .expect(200);
+    expect((await fetch(presign.body.url, { method: 'PUT', body: OGG })).ok).toBe(true);
+    await request(app.getHttpServer())
+      .post('/media/confirm')
+      .set(comToken(sessao))
+      .send({ midiaId: presign.body.midiaId })
+      .expect(200);
+    const enviada = await request(app.getHttpServer())
+      .post(`/tickets/${chamadoId}/messages`)
+      .set(comToken(sessao))
+      .send({ midiaIds: [presign.body.midiaId] })
+      .expect(201);
+
+    // A mensagem pode sair antes de o worker liberar o áudio; nesse caso o worker a
+    // manda de novo. De um jeito ou de outro, o último envio dela leva a mídia.
+    await app.get(OutboxRelay).aguardarVazia(20_000);
+    const envios = recebidos
+      .filter((x) => x.corpo.chamado.id === chamadoId)
+      .flatMap((x) => x.corpo.mensagens)
+      .filter((m) => m.id === enviada.body.id);
+    expect(envios.at(-1)).toMatchObject({
+      anexos: 1,
+      midias: [{ id: presign.body.midiaId, mime: 'audio/ogg', tamanhoBytes: OGG.length }],
+    });
+
+    const id = presign.body.midiaId as string;
+    const ts = Math.floor(Date.now() / 1000);
+    const baixado = await request(app.getHttpServer())
+      .get(`/integracoes/noc/midia/${id}`)
+      .set('x-updown-timestamp', String(ts))
+      .set('x-updown-assinatura', assinar(SEGREDO, ts, id))
+      .buffer(true)
+      .parse((res, feito) => {
+        const partes: Buffer[] = [];
+        res.on('data', (p: Buffer) => partes.push(p));
+        res.on('end', () => feito(null, Buffer.concat(partes)));
+      })
+      .expect(200);
+    expect(baixado.headers['content-type']).toContain('audio/ogg');
+    expect(Buffer.compare(baixado.body as Buffer, OGG)).toBe(0);
+
+    await request(app.getHttpServer()).get(`/integracoes/noc/midia/${id}`).expect(403);
+    await request(app.getHttpServer())
+      .get(`/integracoes/noc/midia/${id}`)
+      .set('x-updown-timestamp', String(ts))
+      .set('x-updown-assinatura', assinar('segredo-errado-com-mais-de-32-caracteres!!', ts, id))
+      .expect(403);
+  });
 });
 
 describe('NOC → app', () => {

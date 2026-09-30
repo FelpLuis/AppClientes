@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MidiaModule } from '../midia/midia.module';
-import { AssinaturaDoNocGuard, NocController } from './noc.controller';
+import { AssinaturaDaMidiaGuard, AssinaturaDoNocGuard, NocController } from './noc.controller';
 import { NocService } from './noc.service';
 import { NocWorker } from './noc.worker';
 
@@ -8,7 +8,7 @@ import { NocWorker } from './noc.worker';
 @Module({
   imports: [MidiaModule],
   controllers: [NocController],
-  providers: [NocService, NocWorker, AssinaturaDoNocGuard],
+  providers: [NocService, NocWorker, AssinaturaDoNocGuard, AssinaturaDaMidiaGuard],
   exports: [NocWorker],
 })
 export class NocModule {}

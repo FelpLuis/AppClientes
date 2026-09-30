@@ -180,6 +180,21 @@ export class NocService {
   }
 
   /**
+   * O arquivo de uma mídia para o NOC baixar. Só a liberada pelo worker (varrida, foto
+   * sem EXIF) e já presa a uma mensagem: nada de upload solto ou recusado.
+   */
+  async midiaParaONoc(id: string): Promise<{ mime: string; conteudo: Buffer } | null> {
+    const midia = await this.uow.executar(ATOR_SISTEMA, (tx) =>
+      tx.mediaObject.findFirst({
+        where: { id, scanStatus: 'clean', messageId: { not: null } },
+        select: { mime: true, bucketKey: true },
+      }),
+    );
+    if (!midia) return null;
+    return { mime: midia.mime, conteudo: await this.armazenamento.baixar(midia.bucketKey) };
+  }
+
+  /**
    * Baixa os anexos do NOC e grava no bucket do cliente — só se a mensagem ainda vai
    * ser criada. O NOC repete o envio quando perde a resposta; sem esta olhada, cada
    * repetição baixaria e gravaria o áudio de novo só para jogar fora.

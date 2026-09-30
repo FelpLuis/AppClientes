@@ -36,7 +36,14 @@ export interface SincronizacaoParaNoc {
     id: string;
     remetente: 'customer' | 'staff' | 'ai' | 'system';
     texto: string | null;
+    /** Total de anexos da mensagem, liberados ou não. */
     anexos: number;
+    /**
+     * Só os anexos já liberados pelo worker de mídia (varridos, sem EXIF). O NOC baixa
+     * cada um em `GET /integracoes/noc/midia/:id`, assinando o id. Anexo liberado
+     * depois reenvia a mensagem, agora com ele aqui.
+     */
+    midias?: Array<{ id: string; mime: string; tamanhoBytes: number }>;
     criadaEm: string;
   }>;
 }

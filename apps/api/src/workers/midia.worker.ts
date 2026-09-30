@@ -4,6 +4,7 @@ import { ATOR_SISTEMA, comContexto } from '../comum/contexto';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { MensagensService } from '../mensagens/mensagens.service';
 import { ArmazenamentoService } from '../midia/armazenamento.service';
+import { espelharNoNoc } from '../noc/espelho';
 import { VarreduraService } from './varredura.service';
 
 const LARGURA_DA_MINIATURA = 400;
@@ -91,6 +92,17 @@ export class MidiaWorker {
             entityId: tarefa.midiaId,
             after: { exif_removido: tarefa.mime.startsWith('image/'), miniatura: Boolean(thumbKey) },
           });
+          // O espelho da mensagem no NOC saiu sem este anexo (ainda não liberado):
+          // manda de novo, agora com ele. Mensagem que veio do NOC não volta para lá.
+          if (atualizada.messageId) {
+            const mensagem = await tx.message.findFirst({
+              where: { id: atualizada.messageId },
+              select: { ticketId: true, clientMsgId: true },
+            });
+            if (mensagem && !mensagem.clientMsgId?.startsWith('noc:')) {
+              await espelharNoNoc(tx, { ticketId: mensagem.ticketId, mensagemIds: [atualizada.messageId] });
+            }
+          }
           return atualizada;
         });
 
