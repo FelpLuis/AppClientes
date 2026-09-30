@@ -314,6 +314,14 @@ class _EscolhaDoAssunto extends StatelessWidget {
             for (final a in assuntos)
               ItemDeMenu(
                 icone: a.icone,
+                cor: switch (a.canal) {
+                  Canal.suporte => NocTokens.atalhoAzul,
+                  Canal.financeiro => NocTokens.atalhoVerde,
+                  Canal.vendas => NocTokens.atalhoRoxo,
+                  Canal.sac => NocTokens.atalhoLaranja,
+                  Canal.cancelamento => NocTokens.atalhoVermelho,
+                  Canal.indicacoes => NocTokens.atalhoVioleta,
+                },
                 titulo: a.titulo,
                 subtitulo: a.descricao,
                 aoTocar: () => aoEscolher(a),

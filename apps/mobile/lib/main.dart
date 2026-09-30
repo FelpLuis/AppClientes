@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 import 'dados/api.dart';
 import 'dados/armazenamento.dart';
 import 'dados/fila_local.dart';
+import 'dados/notificacoes.dart';
 import 'dados/ws.dart';
 import 'estado/autoatendimento_estado.dart';
 import 'estado/chamados_estado.dart';
 import 'estado/clube_estado.dart';
 import 'estado/conexao_estado.dart';
+import 'estado/servicos_estado.dart';
 import 'estado/sessao_estado.dart';
 import 'estado/velocidade_estado.dart';
 import 'nucleo/tema.dart';
@@ -42,10 +44,12 @@ class _AppDoAssinanteState extends State<AppDoAssinante> {
   late final Api _api = Api(armazenamento: _armazenamento);
   late final CanalDeEventos _canal = CanalDeEventos();
   late final FilaLocal _fila = FilaLocal();
+  late final Notificacoes _notificacoes = Notificacoes()..iniciar();
 
   @override
   void dispose() {
     _canal.descartar();
+    _notificacoes.descartar();
     super.dispose();
   }
 
@@ -56,15 +60,23 @@ class _AppDoAssinanteState extends State<AppDoAssinante> {
         Provider<Api>.value(value: _api),
         Provider<CanalDeEventos>.value(value: _canal),
         Provider<FilaLocal>.value(value: _fila),
+        Provider<Notificacoes>.value(value: _notificacoes),
         ChangeNotifierProvider(
-          create: (_) =>
-              SessaoEstado(api: _api, armazenamento: _armazenamento, canal: _canal)..iniciar(),
+          create: (_) => SessaoEstado(
+            api: _api,
+            armazenamento: _armazenamento,
+            canal: _canal,
+            notificacoes: _notificacoes,
+          )..iniciar(),
         ),
-        ChangeNotifierProvider(create: (_) => ChamadosEstado(api: _api, canal: _canal)),
+        ChangeNotifierProvider(
+          create: (_) => ChamadosEstado(api: _api, canal: _canal, notificacoes: _notificacoes),
+        ),
         ChangeNotifierProvider(create: (_) => AutoatendimentoEstado(api: _api)),
         ChangeNotifierProvider(create: (_) => ClubeEstado(api: _api)),
         ChangeNotifierProvider(create: (_) => VelocidadeEstado()),
         ChangeNotifierProvider(create: (_) => ConexaoEstado(api: _api)),
+        ChangeNotifierProvider(create: (_) => ServicosEstado(api: _api)),
       ],
       child: MaterialApp(
         title: 'UpDown Internet',

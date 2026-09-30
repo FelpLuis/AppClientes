@@ -12,6 +12,7 @@ import type { Ator } from '../comum/contexto';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { ArmazenamentoService } from '../midia/armazenamento.service';
 import { detectarMime } from '../midia/magic-bytes';
+import { agendarAvisoDeCampanha } from '../notificacoes/avisos';
 
 /** Dez minutos para o PUT: imagem de 5 MB sobe em segundos até em conexão ruim. */
 const SEGUNDOS_PARA_ENVIAR = 600;
@@ -42,6 +43,7 @@ interface LinhaDeCampanha {
   endsAt: Date | null;
   ordem: number;
   publishedAt: Date | null;
+  notifiedAt: Date | null;
   createdAt: Date;
 }
 
@@ -155,6 +157,8 @@ export class CampanhasService {
           updatedAt: new Date(),
         },
       });
+      // Publicada (ou com o começo mudado): o aviso no celular sai quando ela entrar no ar.
+      await agendarAvisoDeCampanha(tx, c);
       await auditar({
         action:
           dados.publicada === undefined
@@ -291,6 +295,7 @@ export class CampanhasService {
       ordem: c.ordem,
       publicada: c.publishedAt !== null,
       situacao: situacaoDaCampanha(c),
+      avisadaEm: c.notifiedAt?.toISOString() ?? null,
       criadaEm: c.createdAt.toISOString(),
     };
   }

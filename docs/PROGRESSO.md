@@ -25,6 +25,41 @@ O app não abre conversa nova pela home; conversas já abertas seguem acessívei
 "Suas conversas em aberto". O backend (`POST /tickets`) não mudou. Indique e ganhe
 continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 
+**Mudança fora de sessão (30/09/2026) — tela "Caiu para todo mundo?" com status real dos apps:**
+
+- Pedido: tela como o "Downdetector" do modelo, com os logos e o status de cada app.
+  **Não** lemos o Downdetector: sem API gratuita, com verificação anti-robô, e contornar
+  isso fere os termos de uso e republica dado da Ookla (decisão com o usuário em 30/09).
+- **Status real, de duas fontes**, montado por `ChecadorDeServicos` (`apps/api/src/
+  servicos/`) a cada minuto, fora do ciclo de request (invariante 4), com trava no Redis
+  para uma instância só verificar:
+  - `checagem`: GET em WhatsApp, Instagram, YouTube, Netflix, Google, Facebook, TikTok e
+    Steam, de dentro da nossa rede. Resposta < 500 = no ar. Fora do ar = 3 falhas
+    seguidas; instável = falhou agora, 2+ falhas em 10 min ou 4x mais lento que o normal
+    dele. Rodada em que ≥ 70% falha junto é descartada (é a nossa saída, não os apps) e a
+    tela diz isso.
+  - `oficial`: Statuspage público do Discord e da Epic Games (`/api/v2/status.json`).
+  - Conferido desta máquina em 30/09: os 8 sites responderam (71–479 ms) e as duas páginas
+    oficiais disseram `none`.
+- Rota `GET /services/status` só lê o painel do Redis (15 min de validade; sem ele, tudo
+  "sem dados"). Contratos `StatusDeServico`/`PainelDeServicos`; `sem_dados` é o primeiro
+  valor da enum para um valor novo nunca virar "online" num app antigo.
+  `CHECAGEM_DE_SERVICOS=false` desliga (servidor sem saída para a internet); em teste
+  fica desligado sempre. 16 testes unitários da regra (`avaliacao.test.ts`).
+- App: `TelaServicos` (resumo colorido, lista com os logos das marcas via `simple_icons`,
+  selo que pulsa em instável/fora, folha com o porquê e "Ver reclamações no
+  Downdetector" no navegador do sistema). O cartão da home mostra 6 logos com o ponto de
+  status e leva à tela; o Atendimento também tem o atalho.
+- TODO(conferir): caminhos do Downdetector de Facebook, Discord, Steam e Epic seguem o
+  padrão do site, mas não foram abertos (anti-robô). Conferir tocando no app.
+- **Ícones mais vivos no app todo**: `IconeEmCaixa` virou selo em degradê com ícone branco
+  e sombra da própria cor; cada ferramenta/assunto com o seu matiz; atalhos da home com o
+  ícone em bolha, ícone grande esmaecido no canto e leve afundar ao toque.
+- Verificado: API 266 testes, tipos e lint limpos; app `flutter analyze` limpo, 115
+  testes (5 novos da tela). Visual conferido no navegador a 375 px com painel de mentira.
+  **Para chegar ao celular:** deploy da API (o `.14` precisa de saída HTTPS para esses
+  domínios) e APK novo.
+
 **Mudança fora de sessão (29/09/2026) — visual novo do app, a partir das referências do negócio:**
 
 - **Home**: topo navy de ponta a ponta (saudação, situação da conexão, plano) com
@@ -1558,3 +1593,59 @@ depuração). `flutter analyze` limpo na tela. **Falta testar no aparelho** junt
 está sem conexão". Refeito com `API_URL=https://api.updown.com.br` e
 `WS_URL=wss://api.updown.com.br/ws` (conferido dentro do `libapp.so`):
 `C:\projetoNOC\updown-assinante-0.3.8-visual-novo.apk`.
+
+## Entrada: notificação no celular — atendimento e campanhas (30/09/2026)
+
+Pedido: "sempre que eu inserir uma campanha ou receber uma mensagem de atendimento no
+aplicativo deve notificar na aba de notificações do celular". É o requisito de MVP do
+risco 1 do plano (push via FCM), que até aqui não existia: `app_installs.push_token`
+era gravado vazio e nunca lido.
+
+**Quando toca.**
+- **Mensagem do atendimento:** resposta do console, resposta e encerramento vindos do
+  chat do NOC, e a nota do atendente ao encerrar. O que o próprio cliente escreve não
+  toca. Mensagem já lida (conversa aberta na tela) não toca. Uma notificação por
+  conversa (`tag`): a segunda resposta substitui a primeira na aba.
+- **Campanha:** uma vez, quando entra no ar — na hora de publicar, ou no começo agendado.
+  `campaigns.notified_at` (migration **021**) impede o segundo aviso: editar, tirar do
+  ar e publicar de novo não toca 8 mil celulares outra vez. O console mostra "Aviso
+  enviado aos celulares em …".
+
+**Como.** Invariante 4 inteira: o caso de uso grava no outbox na mesma transação
+(`push.mensagem`, `push.campanha`), e o `NotificacoesWorker` fala com o Google. O aviso
+agendado usa o próprio `available_at` do outbox — sem cron, sobrevive a reinício.
+Campanha vai para o tópico FCM `campanhas` (uma chamada, todos os celulares); mensagem
+vai para cada aparelho do cliente **com sessão viva** — quem saiu do app ou teve a sessão
+derrubada pela troca de senha não recebe a conversa na tela de bloqueio. Token morto
+(`UNREGISTERED`) é apagado. Cliente do FCM próprio (`notificacoes/fcm.ts`, JWT RS256
+com `node:crypto`), sem `firebase-admin`.
+
+- `PUT /auth/push` registra o token do aparelho; o mesmo token sai de qualquer outra
+  instalação (celular que trocou de assinante não mostra a conversa do anterior).
+  O logout apaga o token.
+- App: `lib/dados/notificacoes.dart`. Pede a permissão do Android 13+ depois do login,
+  assina o tópico, mostra o push com o app aberto (fora da conversa que está na tela) e
+  o toque abre a conversa certa — inclusive com o app fechado. **Sem Firebase no APK**,
+  a mensagem que chega pelo socket vira notificação local enquanto o app estiver vivo.
+- Canais Android: "Atendimento" (alta) e "Campanhas e avisos" (normal; manutenção vai
+  com prioridade alta) — o cliente pode silenciar só as campanhas.
+
+**O que falta para ligar (passo do negócio, não de código):**
+1. Criar o projeto no console do Firebase e adicionar o app Android
+   `br.com.updown.noc_cliente`.
+2. Baixar o `google-services.json` para `apps/mobile/android/app/` e gerar o APK. O
+   Gradle lê o arquivo (sem o plugin do Google); sem ele o APK compila e fica só com o
+   aviso pelo socket. O arquivo está no `.gitignore`.
+3. Em Contas de serviço, gerar a chave privada, copiar para o servidor
+   (`/etc/updown/firebase-conta-de-servico.json`, dono `root:updown`, 640) e pôr
+   `FCM_CREDENCIAL=` com esse caminho no `/etc/updown/api.env`. O `instalar.sh` herda a
+   variável em todo deploy. Arquivo errado **impede a API de subir**, com o motivo.
+4. No servidor: `pnpm db:migrate` (021).
+
+Verificado: API **266** unitários (31 novos em `notificacoes/`: montagem do aviso, token
+morto, reserva da campanha devolvida quando o Google falha, asserção JWT conferida com a
+chave pública), tipos de API e console limpos. App: `flutter analyze` limpo, **114**
+testes (7 novos em `notificacoes_test.dart`), `flutter build apk --release` ok (56,8 MB,
+sem Firebase) e os recursos do Firebase gerados certo a partir de um
+`google-services.json` de teste. **Não verificado:** e2e e a migration 021 (Docker parado
+nesta máquina) e o push chegando de verdade — depende do projeto Firebase.

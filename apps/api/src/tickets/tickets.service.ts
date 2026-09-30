@@ -13,6 +13,7 @@ import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { EventosService } from '../eventos/eventos.service';
 import { espelharNoNoc } from '../noc/espelho';
+import { avisarNoCelular } from '../notificacoes/avisos';
 import { calcularPrioridade, calcularSla } from './politica-prioridade';
 
 @Injectable()
@@ -248,6 +249,10 @@ export class TicketsService {
 
       // Encerra também a conversa no chat do NOC, para ela sair da fila de lá.
       await espelharNoNoc(tx, { ticketId: id, mensagemIds: nota ? [nota.id] : [] });
+      // A nota do atendente ao encerrar é a última mensagem da conversa: avisa como as outras.
+      if (nota && ator.kind === 'staff') {
+        await avisarNoCelular(tx, { ticketId: id, mensagemId: nota.id });
+      }
 
       // A geracao do PDF vai para o outbox, nao para dentro do request (invariante 4):
       // montar PDF e falar com SMTP sao chamadas externas e lentas.

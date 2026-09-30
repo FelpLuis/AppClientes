@@ -21,6 +21,11 @@ apps/mobile/.dart_tool/
 apps/mobile/build/
 apps/mobile/.flutter-plugins*
 apps/mobile/ios/Pods/
+# Firebase do app (notificação push): fica na máquina de quem gera o APK.
+apps/mobile/android/app/google-services.json
+# Conta de serviço do Firebase: é segredo do servidor (FCM_CREDENCIAL).
+*firebase-adminsdk*.json
+*conta-de-servico*.json
 
 # logs e temporarios
 logs/

@@ -218,6 +218,18 @@ export const esquemaConfig = z.object({
     .refine((v) => v === '' || v.length >= 32, 'NOC_SEGREDO curto demais (mínimo 32 caracteres)'),
   NOC_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 
+  // Notificação na aba do celular (Firebase Cloud Messaging, API HTTP v1). Caminho do
+  // JSON da conta de serviço do projeto Firebase (Configurações do projeto → Contas de
+  // serviço → Gerar nova chave privada). É segredo: fica no servidor, fora do git.
+  // Vazio = desligado; o app ainda avisa pelo socket enquanto estiver aberto.
+  FCM_CREDENCIAL: z.string().default(''),
+  FCM_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+
+  // Tela "Caiu para todo mundo?": o servidor verifica WhatsApp, Instagram, YouTube e
+  // outros a cada minuto, de dentro da rede. Desligue onde o servidor nao tem saida
+  // para a internet (a tela passa a mostrar "sem dados", com os links do Downdetector).
+  CHECAGEM_DE_SERVICOS: booleanoDeEnv(true),
+
   // --- Regras da liberacao de 48 h (§4.3) ---
   // TODO(negocio): numeros sugeridos, pendentes de confirmacao do Financeiro.
   TRUST_RELEASE_HOURS: z.coerce.number().int().positive().default(48),

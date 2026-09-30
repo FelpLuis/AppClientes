@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../dados/notificacoes.dart';
 import '../estado/chamados_estado.dart';
 import 'abas/aba_perfil.dart';
 import 'atendimento/aba_atendimento.dart';
 import 'clube/aba_clube.dart';
 import 'conteudo/aba_videos.dart';
+import 'conversa/tela_conversa.dart';
 import 'inicio/tela_inicio.dart';
 
 /// Barra inferior: Início · Atendimento · Clube · Vídeos · Perfil (§13.2).
@@ -30,8 +34,55 @@ class Casco extends StatefulWidget {
 
 class _CascoState extends State<Casco> {
   int _aba = Casco.abaInicio;
+  StreamSubscription<DestinoDoToque>? _toques;
 
   void _irPara(int aba) => setState(() => _aba = aba);
+
+  @override
+  void initState() {
+    super.initState();
+    // O casco é quem sabe trocar de aba e abrir a conversa, então é ele que atende o
+    // toque na notificação. Nos testes de widget não há `Notificacoes` na árvore.
+    final notificacoes = context.read<Notificacoes?>();
+    if (notificacoes == null) return;
+    _toques = notificacoes.toques.listen(_abrir);
+    // Toque que abriu o app fechado chegou antes deste casco existir.
+    final pendente = notificacoes.consumirPendente();
+    if (pendente != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _abrir(pendente));
+    }
+  }
+
+  @override
+  void dispose() {
+    _toques?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _abrir(DestinoDoToque destino) async {
+    if (!mounted) return;
+    // Fecha o que estiver aberto por cima (outra conversa, uma folha) antes de ir.
+    Navigator.of(context).popUntil((rota) => rota.isFirst);
+    final chamados = context.read<ChamadosEstado>();
+    switch (destino) {
+      case AbrirCampanhas():
+        _irPara(Casco.abaInicio);
+        unawaited(chamados.carregar());
+      case AbrirConversa(:final chamadoId):
+        _irPara(Casco.abaAtendimento);
+        // App que acabou de abrir ainda não tem a lista: busca antes de abrir.
+        var chamado = chamados.porId(chamadoId);
+        if (chamado == null) {
+          await chamados.carregar();
+          chamado = chamados.porId(chamadoId);
+        }
+        if (chamado == null || !mounted) return;
+        final alvo = chamado;
+        unawaited(Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => TelaConversa(chamado: alvo)),
+        ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

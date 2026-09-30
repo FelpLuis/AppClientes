@@ -30,6 +30,10 @@ dependencies:
   # a sessao do app e navega para fora e a porta mais barata para roubar sessao.
   url_launcher: ^6.3.1
   video_player: ^2.14.0
+  firebase_core: ^4.15.0
+  firebase_messaging: ^16.7.0
+  flutter_local_notifications: ^22.3.1
+  simple_icons: ^16.23.0
 
 dev_dependencies:
   flutter_test:

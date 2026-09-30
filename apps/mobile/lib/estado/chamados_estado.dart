@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../dados/api.dart';
 import '../dados/contratos.g.dart';
 import '../dados/erros.dart';
+import '../dados/notificacoes.dart';
 import '../dados/ws.dart';
 
 /// Os chamados do cliente na home.
@@ -12,12 +13,14 @@ import '../dados/ws.dart';
 /// A API já limita aos últimos 90 dias (§13.4) — o app não repete essa regra, só
 /// mostra o que vem. Duplicar a janela nos dois lados é como elas divergem.
 class ChamadosEstado extends ChangeNotifier {
-  ChamadosEstado({required this.api, required this.canal}) {
+  ChamadosEstado({required this.api, required this.canal, this.notificacoes}) {
     _assinatura = canal.eventos.listen(_aoReceberEvento);
+    notificacoes?.conversaNaTela = (id) => id == _naTela;
   }
 
   final Api api;
   final CanalDeEventos canal;
+  final Notificacoes? notificacoes;
   late final StreamSubscription<EventoWs> _assinatura;
 
   List<Chamado> chamados = [];
@@ -54,6 +57,7 @@ class ChamadosEstado extends ChangeNotifier {
 
   void entrouNaConversa(String id) {
     _naTela = id;
+    notificacoes?.conversaAberta(id);
     final i = chamados.indexWhere((c) => c.id == id);
     if (i >= 0 && chamados[i].naoLidas > 0) {
       chamados[i] = chamados[i].copiarCom(naoLidas: 0);
@@ -147,6 +151,14 @@ class ChamadosEstado extends ChangeNotifier {
         ultimaMensagem: evento.mensagem.texto ?? 'Anexo',
       );
       notifyListeners();
+      if (!doCliente) {
+        final nome = evento.mensagem.remetenteNome;
+        notificacoes?.mensagemPeloSocket(
+          chamadoId: evento.chamadoId,
+          titulo: nome != null && nome.isNotEmpty ? '$nome · Atendimento UpDown' : 'Atendimento UpDown',
+          texto: evento.mensagem.texto ?? 'Enviou um anexo. Toque para ver.',
+        );
+      }
     } else if (evento is EventoWsChamadoAtualizado) {
       unawaited(carregar());
     }

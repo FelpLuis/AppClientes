@@ -6,12 +6,21 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { entrarComSenha, pedirOtp, renovarSessao, trocarSenhaDoApp, verificarOtp } from '@updown/contracts';
+import {
+  entrarComSenha,
+  pedirOtp,
+  registrarPush,
+  renovarSessao,
+  trocarSenhaDoApp,
+  verificarOtp,
+} from '@updown/contracts';
 import type {
   EntrarComSenha,
   PedirOtp,
+  RegistrarPush,
   RenovarSessao,
   TrocarSenhaDoApp,
   VerificarOtp,
@@ -19,6 +28,7 @@ import type {
 import { AtorAtual, Publico } from '../comum/jwt.guard';
 import type { Ator } from '../comum/contexto';
 import { LimiteDeTaxa } from '../comum/limite-de-taxa';
+import { SoCliente } from '../comum/papel.guard';
 import { PipeZod } from '../comum/pipe-zod';
 import { config } from '../config/config';
 import { AuthService } from './auth.service';
@@ -105,6 +115,20 @@ export class AuthController {
       throw new BadRequestException({ mensagem: 'Esta operação precisa de uma chave de idempotência.' });
     }
     return this.auth.trocarSenha(ator, corpo);
+  }
+
+  @Put('push')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @SoCliente()
+  @LimiteDeTaxa({ limite: 60, janelaSegundos: 3600 })
+  @ApiOperation({
+    summary: 'Registra o token de notificação deste aparelho',
+    description:
+      'Token do Firebase Cloud Messaging. Com ele, mensagem do atendimento e campanha ' +
+      'chegam na aba de notificações com o app fechado. `null` desliga.',
+  })
+  async registrarPush(@AtorAtual() ator: Ator, @Body(new PipeZod(registrarPush)) corpo: RegistrarPush): Promise<void> {
+    await this.auth.registrarPush(ator, corpo.token);
   }
 
   @Post('logout')

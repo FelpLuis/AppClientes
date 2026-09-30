@@ -58,6 +58,16 @@ export const entrarComSenha = z.object({
 });
 export type EntrarComSenha = z.infer<typeof entrarComSenha>;
 
+/**
+ * Token do Firebase Cloud Messaging deste aparelho, para a notificação chegar com o app
+ * fechado. O app manda depois de entrar e sempre que o Firebase trocar o token; `null`
+ * desliga (o cliente negou a permissão de notificação).
+ */
+export const registrarPush = z.object({
+  token: z.string().min(20).max(500).nullable(),
+});
+export type RegistrarPush = z.infer<typeof registrarPush>;
+
 export const renovarSessao = z.object({
   refreshToken: z.string().min(20),
 });

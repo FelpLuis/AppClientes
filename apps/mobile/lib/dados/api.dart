@@ -109,6 +109,7 @@ class Api {
       resposta = switch (metodo) {
         'GET' => await _http.get(url, headers: cabecalhos),
         'POST' => await _http.post(url, headers: cabecalhos, body: json),
+        'PUT' => await _http.put(url, headers: cabecalhos, body: json),
         _ => throw ArgumentError('metodo $metodo nao suportado'),
       };
     } catch (e) {
@@ -212,6 +213,12 @@ extension RotasDeAtendimento on Api {
       // para sair e a tela tem que obedecer.
     }
     await encerrarSessao();
+  }
+
+  /// Token de notificação deste aparelho (Firebase). `null` desliga o aviso com o app
+  /// fechado — o cliente negou a permissão.
+  Future<void> registrarPush(String? token) async {
+    await _chamar('PUT', '/auth/push', corpo: RegistrarPush(token: token).paraJson());
   }
 
   /// Troca a senha de acesso — a mesma da Central do Assinante, gravada no IXC.
@@ -483,6 +490,12 @@ extension RotasDeEngajamento on Api {
         idempotencia: idempotencia,
         corpo: {'planoId': planoId, 'observacao': ?observacao});
     return Chamado.deJson(j as Map<String, dynamic>);
+  }
+
+  /// "Caiu para todo mundo?": o painel que o servidor monta a cada minuto.
+  Future<PainelDeServicos> statusDosServicos() async {
+    final j = await _chamar('GET', '/services/status');
+    return PainelDeServicos.deJson(j as Map<String, dynamic>);
   }
 
   Future<List<VideoDoApp>> videos() async {

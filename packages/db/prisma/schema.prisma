@@ -493,6 +493,8 @@ model Campaign {
   endsAt      DateTime? @map("ends_at") @db.Timestamptz(6)
   ordem       Int       @default(1) @db.SmallInt
   publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  /// Quando o aviso push saiu (migration 021). Uma vez só por campanha.
+  notifiedAt  DateTime? @map("notified_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)

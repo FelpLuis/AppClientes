@@ -331,6 +331,14 @@ export default function Campanhas() {
                           <Icone nome="relogio" tamanho={13} />
                           {dataCurta(c.comecaEm)} → {c.terminaEm ? dataCurta(c.terminaEm) : 'sem data para sair'}
                         </div>
+                        {/* O aviso sai uma vez, quando a campanha entra no ar. Só o fato:
+                            prometer "vai avisar" mentiria com o FCM desligado no servidor. */}
+                        {c.avisadaEm && (
+                          <div className="mt-1 flex items-center gap-1.5 text-xs" style={{ color: 'var(--texto-suave)' }}>
+                            <Icone nome="celular" tamanho={13} />
+                            Aviso enviado aos celulares em {dataCurta(c.avisadaEm)}
+                          </div>
+                        )}
 
                         <div className="mt-auto flex items-center gap-1.5 pt-4">
                           <button

@@ -13,6 +13,7 @@ export * from './atendente';
 export * from './autoatendimento';
 export * from './financeiro';
 export * from './velocidade';
+export * from './servicos';
 export * from './administracao';
 export * from './registro';
 export * from './permissoes';

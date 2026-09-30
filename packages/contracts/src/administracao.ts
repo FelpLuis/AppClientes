@@ -301,6 +301,8 @@ export const campanhaNoPainel = z.object({
   ordem: z.number().int(),
   publicada: z.boolean(),
   situacao: situacaoDaCampanha,
+  /** Quando o aviso saiu na aba de notificações dos celulares. Nulo = ainda não saiu. */
+  avisadaEm: z.string().datetime().nullable(),
   criadaEm: z.string().datetime(),
 });
 export type CampanhaNoPainel = z.infer<typeof campanhaNoPainel>;

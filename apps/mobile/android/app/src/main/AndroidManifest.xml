@@ -4,6 +4,9 @@
     <!-- Mensagem de voz no chat. Sem esta linha o Android nem mostra o pedido de
          permissão, e o gravador falha ao abrir o microfone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Android 13+: sem esta linha o pedido de permissão nem aparece e nenhuma
+         notificação (resposta do atendimento, campanha) chega à aba. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!--
          `usesCleartextTraffic`: na demonstração a API sobe em http na máquina de
          quem apresenta, sem certificado. Android 9+ bloqueia texto claro por
@@ -37,6 +40,18 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Push que chega com o app fechado é desenhado pelo próprio Android, sem o
+             Flutter: ícone, cor e canal padrão vêm daqui. O canal "atendimento" é
+             criado pelo app (lib/dados/notificacoes.dart) na primeira abertura. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notificacao" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/cor_da_notificacao" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="atendimento" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

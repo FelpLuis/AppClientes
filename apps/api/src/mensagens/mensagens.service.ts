@@ -6,6 +6,7 @@ import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { EventosService } from '../eventos/eventos.service';
 import { MidiaService } from '../midia/midia.service';
 import { espelharNoNoc } from '../noc/espelho';
+import { avisarNoCelular } from '../notificacoes/avisos';
 
 @Injectable()
 export class MensagensService {
@@ -65,6 +66,10 @@ export class MensagensService {
       // Cliente escrevendo no app ou atendente no console daqui: o chat do NOC recebe
       // igual, para quem atende por lá ver a conversa inteira.
       await espelharNoNoc(tx, { ticketId: chamadoId, mensagemIds: [criada.id] });
+      // Resposta do atendente toca no celular, mesmo com o app fechado.
+      if (ator.kind === 'staff') {
+        await avisarNoCelular(tx, { ticketId: chamadoId, mensagemId: criada.id });
+      }
 
       // Primeira resposta do atendente carimba o SLA. So a primeira: depois disso a
       // metrica ja foi decidida e reescrever mascararia atraso.

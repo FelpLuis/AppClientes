@@ -9,6 +9,7 @@ import 'package:updown_assinante/dados/ws.dart';
 import 'package:updown_assinante/estado/autoatendimento_estado.dart';
 import 'package:updown_assinante/estado/chamados_estado.dart';
 import 'package:updown_assinante/estado/conexao_estado.dart';
+import 'package:updown_assinante/estado/servicos_estado.dart';
 import 'package:updown_assinante/estado/velocidade_estado.dart';
 import 'package:updown_assinante/estado/sessao_estado.dart';
 import 'package:updown_assinante/nucleo/tema.dart';
@@ -74,6 +75,7 @@ Future<ApiDeMentira> montarHome(
         ChangeNotifierProvider(create: (_) => VelocidadeEstado()),
         ChangeNotifierProvider<ConexaoEstado>(create: (_) => conexaoDeTeste(api)),
         ChangeNotifierProvider(create: (_) => AutoatendimentoEstado(api: api)),
+        ChangeNotifierProvider(create: (_) => ServicosEstado(api: api)),
       ],
       child: MaterialApp(
         theme: nocTema(escuro: false),

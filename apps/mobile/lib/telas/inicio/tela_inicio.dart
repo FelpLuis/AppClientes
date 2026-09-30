@@ -7,6 +7,7 @@ import '../../dados/contratos.g.dart';
 import '../../estado/autoatendimento_estado.dart';
 import '../../estado/chamados_estado.dart';
 import '../../estado/conexao_estado.dart';
+import '../../estado/servicos_estado.dart';
 import '../../estado/velocidade_estado.dart';
 import '../../estado/sessao_estado.dart';
 import '../../nucleo/formatos.dart';
@@ -52,6 +53,8 @@ class _TelaInicioState extends State<TelaInicio> {
       context.read<ConexaoEstado>().iniciar();
       // Contrato (plano) e estado do aparelho, para o cabeçalho.
       context.read<AutoatendimentoEstado>().carregar();
+      // Os logos com status no cartão "Caiu para todo mundo?".
+      context.read<ServicosEstado>().carregar();
     });
   }
 
@@ -71,6 +74,7 @@ class _TelaInicioState extends State<TelaInicio> {
             chamados.carregar(),
             context.read<ConexaoEstado>().atualizar(),
             context.read<AutoatendimentoEstado>().carregar(),
+            context.read<ServicosEstado>().carregar(),
           ]);
         },
         child: ListView(

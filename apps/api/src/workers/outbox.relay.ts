@@ -5,6 +5,13 @@ import { config } from '../config/config';
 import { PrismaService } from '../comum/prisma.service';
 import { nocLigado, TOPICO_ESPELHO_NOC, type TarefaDeEspelho } from '../noc/espelho';
 import { NocWorker } from '../noc/noc.worker';
+import {
+  TOPICO_PUSH_CAMPANHA,
+  TOPICO_PUSH_MENSAGEM,
+  type TarefaDeAvisoDeCampanha,
+  type TarefaDeAvisoDeMensagem,
+} from '../notificacoes/avisos';
+import { NotificacoesWorker } from '../notificacoes/notificacoes.worker';
 import { AparelhoWorker, type TarefaDeAparelho } from './aparelho.worker';
 import { ConversaWorker } from './conversa.worker';
 import { MidiaWorker, type TarefaDeMidia } from './midia.worker';
@@ -26,6 +33,13 @@ const MAX_TENTATIVAS = 5;
  */
 const FILA_NOC = 'updown-noc';
 const OPCOES_NOC = { attempts: 8, backoff: { type: 'exponential' as const, delay: 2000 } };
+
+/**
+ * O aviso no celular também repete: o Google responde 503 de vez em quando, e o worker
+ * só lança quando nenhum aparelho recebeu (ver `NotificacoesWorker`).
+ */
+const OPCOES_PUSH = { attempts: 5, backoff: { type: 'exponential' as const, delay: 5000 } };
+const TOPICOS_PUSH = new Set([TOPICO_PUSH_MENSAGEM, TOPICO_PUSH_CAMPANHA]);
 
 interface LinhaDoOutbox {
   id: string;
@@ -64,6 +78,7 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     private readonly conversa: ConversaWorker,
     private readonly aparelho: AparelhoWorker,
     private readonly noc: NocWorker,
+    private readonly push: NotificacoesWorker,
   ) {}
 
   onModuleInit(): void {
@@ -111,6 +126,12 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
       case 'conversa.enviar_por_email':
         await this.conversa.enviar(job.data as { ticketId: string }, requestId);
         return;
+      case TOPICO_PUSH_MENSAGEM:
+        await this.push.mensagem(job.data as TarefaDeAvisoDeMensagem, requestId);
+        return;
+      case TOPICO_PUSH_CAMPANHA:
+        await this.push.campanha(job.data as TarefaDeAvisoDeCampanha, requestId);
+        return;
       default:
         this.logger.warn({ topico: job.name }, 'topico sem tratador; descartado');
     }
@@ -135,10 +156,11 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
         for (const linha of linhas) {
           try {
             const doNoc = linha.topic === TOPICO_ESPELHO_NOC;
+            const repete = doNoc ? OPCOES_NOC : TOPICOS_PUSH.has(linha.topic) ? OPCOES_PUSH : {};
             await (doNoc ? this.filaNoc! : this.fila!).add(
               linha.topic,
               { ...(linha.payload as object), requestId: randomUUID() },
-              { jobId: linha.id, removeOnComplete: 100, removeOnFail: 500, ...(doNoc ? OPCOES_NOC : {}) },
+              { jobId: linha.id, removeOnComplete: 100, removeOnFail: 500, ...repete },
             );
             await tx.outbox.update({
               where: { id: linha.id },

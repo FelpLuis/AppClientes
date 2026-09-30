@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../estado/conexao_estado.dart';
 import '../../nucleo/tema.dart';
+import '../comum/widgets.dart';
 import '../ferramentas/tela_autoatendimento.dart';
 
 /// "Meu Wi-Fi": o celular está mesmo no Wi-Fi de casa, ou caiu para o 4G?
@@ -35,15 +36,7 @@ class CartaoMeuWifi extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: s.cor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(s.icone, color: s.cor),
-                ),
+                IconeEmCaixa(s.icone, cor: s.cor, tamanho: 42),
                 const SizedBox(width: 12),
                 Expanded(
                   // liveRegion: quem usa leitor de tela ouve a troca de Wi-Fi para 4G

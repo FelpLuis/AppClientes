@@ -14,11 +14,14 @@ import 'package:updown_assinante/dados/ws.dart';
 import 'package:updown_assinante/estado/autoatendimento_estado.dart';
 import 'package:updown_assinante/estado/chamados_estado.dart';
 import 'package:updown_assinante/estado/conexao_estado.dart';
+import 'package:updown_assinante/estado/servicos_estado.dart';
 import 'package:updown_assinante/estado/sessao_estado.dart';
 import 'package:updown_assinante/estado/velocidade_estado.dart';
 import 'package:updown_assinante/nucleo/tema.dart';
 import 'package:updown_assinante/telas/inicio/tela_inicio.dart';
 import 'package:updown_assinante/telas/rede/cartoes_da_home.dart';
+import 'package:updown_assinante/telas/rede/servicos_conhecidos.dart';
+import 'package:updown_assinante/telas/rede/tela_servicos.dart';
 import 'package:updown_assinante/telas/rede/tela_velocidade.dart';
 
 import 'ajuda_de_teste.dart';
@@ -33,6 +36,8 @@ Future<void> _montar(
   WidgetTester tester,
   Widget Function(Api api) tela, {
   Map<String, Object> extras = const {},
+  // Status instável ou fora do ar pulsa sem parar: `pumpAndSettle` nunca terminaria.
+  bool assentar = true,
 }) async {
   tester.view.physicalSize = const Size(1000, 3600);
   tester.view.devicePixelRatio = 1;
@@ -63,11 +68,17 @@ Future<void> _montar(
         ChangeNotifierProvider(create: (_) => AutoatendimentoEstado(api: api)),
         ChangeNotifierProvider(create: (_) => VelocidadeEstado()),
         ChangeNotifierProvider<ConexaoEstado>(create: (_) => conexaoDeTeste(api)),
+        ChangeNotifierProvider(create: (_) => ServicosEstado(api: api)..carregar()),
       ],
       child: MaterialApp(theme: nocTema(escuro: false), home: tela(api)),
     ),
   );
-  await tester.pumpAndSettle();
+  if (assentar) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
 }
 
 /// O que o app pediu ao plugin de abrir link. No teste não há navegador: o canal do
@@ -143,19 +154,61 @@ void main() {
     });
   });
 
-  group('Downdetector', () {
-    testWidgets('mostra os atalhos dos serviços mais confundidos com queda de internet', (tester) async {
-      await _montar(tester, (_) => const Scaffold(body: CartaoDoDowndetector()));
-      for (final nome in ['WhatsApp', 'Instagram', 'YouTube', 'Netflix', 'Google', 'TikTok', 'Pix', 'Free Fire']) {
-        expect(find.widgetWithText(ActionChip, nome), findsOneWidget, reason: 'faltou $nome');
-      }
+  group('Caiu para todo mundo? (status dos apps)', () {
+    Map<String, Object?> status(String id, String nome, String situacao, {int? ms, String? detalhe}) => {
+          'id': id,
+          'nome': nome,
+          'situacao': situacao,
+          'fonte': 'checagem',
+          'detalhe': detalhe,
+          'latenciaMs': ms,
+          'verificadoEm': DateTime.now().toIso8601String(),
+        };
+
+    Map<String, Object> painel(List<Object> servicos) => {
+          'GET /services/status': {
+            'servicos': servicos,
+            'atualizadoEm': DateTime.now().toIso8601String(),
+            'checagemComProblema': false,
+          },
+        };
+
+    testWidgets('mostra cada app com o status que o servidor verificou', (tester) async {
+      await _montar(
+        tester,
+        (_) => const TelaServicos(),
+        extras: painel([
+          status('whatsapp', 'WhatsApp', 'online', ms: 120),
+          status('instagram', 'Instagram', 'fora', detalhe: 'Não respondeu nas últimas 3 verificações.'),
+        ]),
+        assentar: false,
+      );
+
+      expect(find.text('WhatsApp'), findsOneWidget);
+      expect(find.text('Respondendo em 120 ms'), findsOneWidget);
+      expect(find.text('Online'), findsOneWidget);
+      expect(find.text('Fora do ar'), findsOneWidget);
+      // O resumo do topo responde a pergunta antes da lista.
+      expect(find.text('Instagram está fora do ar'), findsOneWidget);
+      // Quem não veio no painel aparece como "sem dados", nunca como verde.
+      expect(find.text('Sem dados'), findsNWidgets(servicosConhecidos.length - 2));
     });
 
-    testWidgets('o atalho abre a página do serviço no navegador do sistema, nunca em WebView', (tester) async {
-      final pedidos = _interceptarNavegador();
-      await _montar(tester, (_) => const Scaffold(body: CartaoDoDowndetector()));
+    testWidgets('sem a API, a lista continua lá com o caminho para as reclamações', (tester) async {
+      await _montar(tester, (_) => const TelaServicos());
 
-      await tester.tap(find.widgetWithText(ActionChip, 'WhatsApp'));
+      expect(find.text('Status indisponível agora'), findsOneWidget);
+      expect(find.text('Online'), findsNothing);
+      expect(find.text('Sem dados'), findsNWidgets(servicosConhecidos.length));
+    });
+
+    testWidgets('"Ver reclamações" abre o Downdetector no navegador do sistema, nunca em WebView', (tester) async {
+      final pedidos = _interceptarNavegador();
+      await _montar(tester, (_) => const TelaServicos());
+
+      await tester.tap(find.text('WhatsApp'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver reclamações no Downdetector'));
       await tester.pumpAndSettle();
 
       expect(pedidos, hasLength(1));
@@ -165,21 +218,26 @@ void main() {
       expect(pedidos.single['useSafariVC'], isFalse);
     });
 
-    testWidgets('tocar no título abre a página inicial do Downdetector', (tester) async {
-      final pedidos = _interceptarNavegador();
-      await _montar(tester, (_) => const Scaffold(body: CartaoDoDowndetector()));
+    testWidgets('o cartão da home resume o problema e abre a tela completa', (tester) async {
+      await _montar(
+        tester,
+        (_) => const Scaffold(body: CartaoDoDowndetector()),
+        extras: painel([status('youtube', 'YouTube', 'instavel')]),
+        assentar: false,
+      );
 
-      await tester.tap(find.text('Caiu para todo mundo?'));
-      await tester.pumpAndSettle();
-
-      expect(pedidos.single['url'], 'https://downdetector.com.br/');
+      expect(find.bySemanticsLabel(RegExp('YouTube: com instabilidade')), findsOneWidget);
+      await tester.tap(find.byType(CartaoDoDowndetector));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(TelaServicos), findsOneWidget);
     });
 
-    test('todo atalho aponta para o downdetector.com.br, em https', () {
-      for (final s in CartaoDoDowndetector.servicos) {
-        expect(s.endereco.scheme, 'https');
-        expect(s.endereco.host, 'downdetector.com.br');
-        expect(s.endereco.path, '/fora-do-ar/${s.caminho}/');
+    test('todo link de reclamação aponta para o downdetector.com.br, em https', () {
+      for (final s in servicosConhecidos) {
+        expect(s.reclamacoes.scheme, 'https');
+        expect(s.reclamacoes.host, 'downdetector.com.br');
+        expect(s.reclamacoes.path, '/fora-do-ar/${s.caminho}/');
       }
     });
   });

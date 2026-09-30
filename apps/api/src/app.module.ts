@@ -12,6 +12,7 @@ import { EventosModule } from './eventos/eventos.module';
 import { IntegracoesModule } from './integracoes/integracoes.module';
 import { MidiaModule } from './midia/midia.module';
 import { VelocidadeModule } from './velocidade/velocidade.module';
+import { ServicosModule } from './servicos/servicos.module';
 import { SorteioModule } from './sorteio/sorteio.module';
 import { AdministracaoModule } from './administracao/administracao.module';
 import { NocModule } from './noc/noc.module';
@@ -83,6 +84,7 @@ import { SaudeService } from './saude/saude.service';
     IndicacaoModule,
     ConteudoModule,
     VelocidadeModule,
+    ServicosModule,
     NocModule,
     WorkersModule,
   ],

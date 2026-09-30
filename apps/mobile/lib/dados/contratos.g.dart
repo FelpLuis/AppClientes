@@ -562,6 +562,42 @@ enum StatusDaAcao {
   String paraJson() => valor;
 }
 
+enum StatusDeServicoFonte {
+  checagem('checagem'),
+  oficial('oficial');
+
+  const StatusDeServicoFonte(this.valor);
+  final String valor;
+
+  static StatusDeServicoFonte deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
+enum StatusDeServicoSituacao {
+  semDados('sem_dados'),
+  online('online'),
+  instavel('instavel'),
+  fora('fora');
+
+  const StatusDeServicoSituacao(this.valor);
+  final String valor;
+
+  static StatusDeServicoSituacao deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
 enum StatusDoAparelhoSituacao {
   online('online'),
   semSinal('sem_sinal'),
@@ -3743,6 +3779,41 @@ class PainelDeIndicacao {
       );
 }
 
+class PainelDeServicos {
+  const PainelDeServicos({
+    required this.servicos,
+    this.atualizadoEm,
+    required this.checagemComProblema,
+  });
+
+  final List<StatusDeServico> servicos;
+  final DateTime? atualizadoEm;
+  final bool checagemComProblema;
+
+  factory PainelDeServicos.deJson(Map<String, dynamic> json) => PainelDeServicos(
+        servicos: (json['servicos'] as List<dynamic>).map((e) => StatusDeServico.deJson(e as Map<String, dynamic>)).toList(),
+        atualizadoEm: json['atualizadoEm'] == null ? null : DateTime.parse(json['atualizadoEm'] as String),
+        checagemComProblema: json['checagemComProblema'] as bool,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'servicos': servicos.map((e) => e.paraJson()).toList(),
+        'atualizadoEm': atualizadoEm == null ? null : atualizadoEm!.toIso8601String(),
+        'checagemComProblema': checagemComProblema,
+      };
+
+  PainelDeServicos copiarCom({
+    List<StatusDeServico>? servicos,
+    DateTime? atualizadoEm,
+    bool? checagemComProblema,
+  }) =>
+      PainelDeServicos(
+        servicos: servicos ?? this.servicos,
+        atualizadoEm: atualizadoEm ?? this.atualizadoEm,
+        checagemComProblema: checagemComProblema ?? this.checagemComProblema,
+      );
+}
+
 class PainelDoParceiro {
   const PainelDoParceiro({
     required this.parceiro,
@@ -4274,6 +4345,29 @@ class RegistrarIndicacao {
         documento: documento ?? this.documento,
         endereco: endereco ?? this.endereco,
         nome: nome ?? this.nome,
+      );
+}
+
+class RegistrarPush {
+  const RegistrarPush({
+    this.token,
+  });
+
+  final String? token;
+
+  factory RegistrarPush.deJson(Map<String, dynamic> json) => RegistrarPush(
+        token: json['token'] == null ? null : json['token'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'token': token == null ? null : token!,
+      };
+
+  RegistrarPush copiarCom({
+    String? token,
+  }) =>
+      RegistrarPush(
+        token: token ?? this.token,
       );
 }
 
@@ -5115,6 +5209,65 @@ class SorteioNoConsole {
         seedRevelado: seedRevelado ?? this.seedRevelado,
         proximoPasso: proximoPasso ?? this.proximoPasso,
         impedimento: impedimento ?? this.impedimento,
+      );
+}
+
+class StatusDeServico {
+  const StatusDeServico({
+    required this.id,
+    required this.nome,
+    required this.situacao,
+    required this.fonte,
+    this.detalhe,
+    this.latenciaMs,
+    this.verificadoEm,
+  });
+
+  final String id;
+  final String nome;
+  final StatusDeServicoSituacao situacao;
+  final StatusDeServicoFonte fonte;
+  final String? detalhe;
+  final int? latenciaMs;
+  final DateTime? verificadoEm;
+
+  factory StatusDeServico.deJson(Map<String, dynamic> json) => StatusDeServico(
+        id: json['id'] as String,
+        nome: json['nome'] as String,
+        situacao: StatusDeServicoSituacao.deJson(json['situacao'] as String),
+        fonte: StatusDeServicoFonte.deJson(json['fonte'] as String),
+        detalhe: json['detalhe'] == null ? null : json['detalhe'] as String,
+        latenciaMs: json['latenciaMs'] == null ? null : (json['latenciaMs'] as num).toInt(),
+        verificadoEm: json['verificadoEm'] == null ? null : DateTime.parse(json['verificadoEm'] as String),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'id': id,
+        'nome': nome,
+        'situacao': situacao.paraJson(),
+        'fonte': fonte.paraJson(),
+        'detalhe': detalhe == null ? null : detalhe!,
+        'latenciaMs': latenciaMs == null ? null : latenciaMs!,
+        'verificadoEm': verificadoEm == null ? null : verificadoEm!.toIso8601String(),
+      };
+
+  StatusDeServico copiarCom({
+    String? id,
+    String? nome,
+    StatusDeServicoSituacao? situacao,
+    StatusDeServicoFonte? fonte,
+    String? detalhe,
+    int? latenciaMs,
+    DateTime? verificadoEm,
+  }) =>
+      StatusDeServico(
+        id: id ?? this.id,
+        nome: nome ?? this.nome,
+        situacao: situacao ?? this.situacao,
+        fonte: fonte ?? this.fonte,
+        detalhe: detalhe ?? this.detalhe,
+        latenciaMs: latenciaMs ?? this.latenciaMs,
+        verificadoEm: verificadoEm ?? this.verificadoEm,
       );
 }
 

@@ -9,6 +9,7 @@ import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 import '../conversa/tela_conversa.dart';
 import '../ferramentas/tela_autoatendimento.dart';
+import '../rede/tela_servicos.dart';
 import 'assuntos.dart';
 import 'tela_nova_conversa.dart';
 
@@ -106,18 +107,30 @@ class AbaAtendimento extends StatelessWidget {
                   itens: [
                     ItemDeMenu(
                       icone: Icons.power_settings_new_rounded,
+                      cor: NocTokens.atalhoVerde,
                       titulo: 'Reiniciar meu aparelho',
                       aoTocar: () => _abrirAutoatendimento(context),
                     ),
                     ItemDeMenu(
                       icone: Icons.wifi_rounded,
+                      cor: NocTokens.atalhoRoxo,
                       titulo: 'Alterar nome e senha do Wi-Fi',
                       aoTocar: () => _abrirAutoatendimento(context),
                     ),
                     ItemDeMenu(
                       icone: Icons.lock_open_rounded,
+                      cor: NocTokens.atalhoLaranja,
                       titulo: 'Desbloquear o sinal',
                       aoTocar: () => _abrirAutoatendimento(context),
+                    ),
+                    ItemDeMenu(
+                      icone: Icons.travel_explore_rounded,
+                      cor: NocTokens.atalhoVermelho,
+                      titulo: 'Caiu para todo mundo?',
+                      subtitulo: 'Veja se WhatsApp, Instagram e outros estão no ar.',
+                      aoTocar: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const TelaServicos()),
+                      ),
                     ),
                   ],
                 ),

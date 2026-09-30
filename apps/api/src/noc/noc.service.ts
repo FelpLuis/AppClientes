@@ -9,6 +9,7 @@ import { EventosService } from '../eventos/eventos.service';
 import { ArmazenamentoService } from '../midia/armazenamento.service';
 import { TAMANHO_PARA_SNIFF, detectarMime, mimeCompativel, mimeFinal } from '../midia/magic-bytes';
 import { limiteDe } from '../midia/midia.service';
+import { avisarNoCelular } from '../notificacoes/avisos';
 import { assinar, CABECALHO_ASSINATURA, CABECALHO_TIMESTAMP } from './assinatura';
 
 export type ResultadoDoNoc = 'aplicado' | 'repetido' | 'chamado_desconhecido' | 'chamado_fechado';
@@ -88,6 +89,7 @@ export class NocService {
             },
           });
           await this.registrarAnexos(tx, chamado.customerId, criada.id, anexos);
+          await avisarNoCelular(tx, { ticketId: chamado.id, mensagemId: criada.id });
           const status = await this.marcarEmAtendimento(tx, chamado);
           await auditar({
             action: 'message.send',
@@ -149,6 +151,7 @@ export class NocService {
           // Encerrar duas vezes não é erro: o NOC repete quando perde a resposta.
           if (chamado.status === 'fechado') return 'repetido' as const;
           const criada = await this.escreverSistema(tx, chamado.id, `Atendimento encerrado por ${nome}.`);
+          await avisarNoCelular(tx, { ticketId: chamado.id, mensagemId: criada.id });
           await tx.ticket.update({
             where: { id: chamado.id },
             data: { status: 'fechado', closedAt: new Date() },

@@ -6,6 +6,7 @@ import '../../dados/api.dart';
 import '../../estado/autoatendimento_estado.dart';
 import '../../estado/sessao_estado.dart';
 import '../../nucleo/ambiente.dart';
+import '../../nucleo/tema.dart';
 import '../comum/widgets.dart';
 import '../conteudo/cartao_links.dart';
 import '../conteudo/tela_planos.dart';
@@ -122,6 +123,7 @@ class AbaPerfil extends StatelessWidget {
           itens: [
             ItemDeMenu(
               icone: Icons.build_rounded,
+              cor: NocTokens.atalhoVerde,
               titulo: 'Resolver sozinho',
               subtitulo: 'Reiniciar o aparelho, trocar a senha do Wi-Fi e liberar o sinal por 48 h.',
               aoTocar: () => Navigator.of(context).push(
@@ -130,6 +132,7 @@ class AbaPerfil extends StatelessWidget {
             ),
             ItemDeMenu(
               icone: Icons.volunteer_activism_rounded,
+              cor: NocTokens.atalhoVermelho,
               titulo: 'Indique e ganhe',
               subtitulo: 'Seu código, quem já indicou e quanto crédito entrou.',
               aoTocar: () => Navigator.of(context).push(
@@ -140,6 +143,7 @@ class AbaPerfil extends StatelessWidget {
             ),
             ItemDeMenu(
               icone: Icons.dashboard_customize_rounded,
+              cor: NocTokens.atalhoMarinho,
               titulo: 'Planos e serviços',
               subtitulo: 'Compare velocidades e fale com vendas sem sair do app.',
               aoTocar: () => Navigator.of(context).push(
@@ -157,6 +161,7 @@ class AbaPerfil extends StatelessWidget {
           itens: [
             ItemDeMenu(
               icone: Icons.lock_reset_rounded,
+              cor: NocTokens.atalhoAzul,
               titulo: 'Trocar senha',
               subtitulo: 'A senha de entrada no app, a mesma da Central do Assinante.',
               aoTocar: () => Navigator.of(context).push(

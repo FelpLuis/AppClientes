@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Azul de ação do tema do app (#1463F3), no ícone e no destaque da notificação. -->
+    <color name="cor_da_notificacao">#1463F3</color>
+</resources>

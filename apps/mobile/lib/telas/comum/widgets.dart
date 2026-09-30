@@ -204,8 +204,11 @@ class CartaoTocavel extends StatelessWidget {
   }
 }
 
-/// Quadrado colorido com ícone, à esquerda das linhas de lista (o ícone azul do
-/// modelo). `cor` muda o matiz; o fundo é sempre a versão clara dela.
+/// Selo de ícone das linhas de lista: degradê na cor, ícone branco e uma sombra da
+/// mesma cor — o ícone "ativo", igual aos logos da tela de status dos apps.
+///
+/// `cor` muda o matiz (cada ferramenta tem o seu); sem ela, o azul de ação. Passar
+/// `onSurfaceVariant` dá o selo cinza de coisa encerrada ou usada.
 class IconeEmCaixa extends StatelessWidget {
   const IconeEmCaixa(this.icone, {super.key, this.cor, this.tamanho = 42});
 
@@ -216,15 +219,23 @@ class IconeEmCaixa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cores = Theme.of(context).colorScheme;
-    final c = cor ?? cores.primary;
+    final escuro = cores.brightness == Brightness.dark;
+    // No escuro o ciano da marca é claro demais para ícone branco: escurece a base.
+    final c = cor ?? (escuro ? NocTokens.azulAcao : cores.primary);
+    final (inicio, fim) = escuro
+        ? (c, Color.lerp(c, Colors.black, 0.3)!)
+        : (Color.lerp(c, Colors.white, 0.3)!, c);
     return Container(
       width: tamanho,
       height: tamanho,
       decoration: BoxDecoration(
-        color: cor == null ? cores.primaryContainer : c.withValues(alpha: 0.13),
+        gradient: LinearGradient(colors: [inicio, fim], begin: Alignment.topLeft, end: Alignment.bottomRight),
         borderRadius: BorderRadius.circular(tamanho * 0.3),
+        boxShadow: escuro
+            ? null
+            : [BoxShadow(color: c.withValues(alpha: 0.3), blurRadius: tamanho * 0.2, offset: const Offset(0, 3))],
       ),
-      child: Icon(icone, size: tamanho * 0.52, color: c),
+      child: Icon(icone, size: tamanho * 0.5, color: Colors.white),
     );
   }
 }
@@ -281,7 +292,7 @@ class TituloDeSecao extends StatelessWidget {
 ///
 /// A cor diferencia os destinos de relance; o nome é quem diz o que é — por isso
 /// ele nunca é cortado (duas linhas) e o leitor de tela ouve o nome e a descrição.
-class AtalhoColorido extends StatelessWidget {
+class AtalhoColorido extends StatefulWidget {
   const AtalhoColorido({
     super.key,
     required this.icone,
@@ -304,61 +315,100 @@ class AtalhoColorido extends StatelessWidget {
   final int contador;
 
   @override
+  State<AtalhoColorido> createState() => _AtalhoColoridoState();
+}
+
+class _AtalhoColoridoState extends State<AtalhoColorido> {
+  bool _apertado = false;
+
+  void _apertar(bool apertado) {
+    if (_apertado != apertado) setState(() => _apertado = apertado);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final w = widget;
     return Semantics(
       button: true,
-      label: [rotulo, ?descricao, if (contador > 0) '$contador novas']
-          .join('. '),
+      label: [w.rotulo, ?w.descricao, if (w.contador > 0) '${w.contador} novas'].join('. '),
       excludeSemantics: true,
-      child: Material(
-        color: cor,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: aoTocar,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 78),
-            padding: const EdgeInsets.fromLTRB(12, 11, 10, 10),
-            decoration: BoxDecoration(
-              // Brilho discreto no alto: dá volume sem mudar a cor que identifica.
-              gradient: LinearGradient(
-                colors: [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      // O atalho "afunda" um pouco sob o dedo: resposta imediata, antes da tela abrir.
+      child: AnimatedScale(
+        scale: _apertado ? 0.96 : 1,
+        duration: const Duration(milliseconds: 120),
+        child: Material(
+          color: w.cor,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          elevation: 3,
+          shadowColor: w.cor.withValues(alpha: 0.6),
+          child: InkWell(
+            onTap: w.aoTocar,
+            onHighlightChanged: _apertar,
+            child: Stack(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icone, color: Colors.white, size: 26),
-                    const Spacer(),
-                    if (contador > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
+                // O ícone grande e esmaecido no canto: dá movimento ao bloco sem
+                // competir com o nome.
+                Positioned(
+                  right: -10,
+                  bottom: -12,
+                  child: Icon(w.icone, size: 72, color: Colors.white.withValues(alpha: 0.13)),
+                ),
+                Container(
+                  constraints: const BoxConstraints(minHeight: 84),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 10, 11),
+                  decoration: BoxDecoration(
+                    // Brilho no alto: dá volume sem mudar a cor que identifica.
+                    gradient: LinearGradient(
+                      colors: [Colors.white.withValues(alpha: 0.18), Colors.white.withValues(alpha: 0)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                            ),
+                            child: Icon(w.icone, color: Colors.white, size: 22),
+                          ),
+                          const Spacer(),
+                          if (w.contador > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '${w.contador}',
+                                style: TextStyle(color: w.cor, fontSize: 11.5, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        w.rotulo,
+                        maxLines: 2,
+                        style: const TextStyle(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '$contador',
-                          style: TextStyle(color: cor, fontSize: 11.5, fontWeight: FontWeight.w800),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  rotulo,
-                  maxLines: 2,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
+                    ],
                   ),
                 ),
               ],
@@ -414,6 +464,7 @@ class ItemDeMenu extends StatelessWidget {
     required this.titulo,
     required this.aoTocar,
     this.subtitulo,
+    this.cor,
   });
 
   final IconData icone;
@@ -421,21 +472,16 @@ class ItemDeMenu extends StatelessWidget {
   final String? subtitulo;
   final VoidCallback aoTocar;
 
+  /// Matiz do selo do ícone; sem ela, o azul de ação.
+  final Color? cor;
+
   @override
   Widget build(BuildContext context) {
     final cores = Theme.of(context).colorScheme;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       shape: const RoundedRectangleBorder(),
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: cores.primaryContainer,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icone, size: 20, color: cores.primary),
-      ),
+      leading: IconeEmCaixa(icone, cor: cor, tamanho: 38),
       title: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
       subtitle: subtitulo == null
           ? null

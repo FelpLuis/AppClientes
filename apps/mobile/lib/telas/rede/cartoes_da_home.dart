@@ -1,151 +1,127 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../dados/contratos.g.dart';
+import '../../estado/servicos_estado.dart';
 import '../../estado/velocidade_estado.dart';
 import '../../nucleo/formatos.dart';
 import '../../nucleo/tema.dart';
+import '../comum/widgets.dart';
+import 'servicos_conhecidos.dart';
+import 'tela_servicos.dart';
 import 'tela_velocidade.dart';
 
-/// Um serviço com página no Downdetector.
-class ServicoNoDowndetector {
-  const ServicoNoDowndetector(this.nome, this.caminho);
-
-  final String nome;
-
-  /// O trecho depois de `/fora-do-ar/`, como está no próprio site.
-  final String caminho;
-
-  Uri get endereco => Uri.parse('${CartaoDoDowndetector.site}fora-do-ar/$caminho/');
-}
-
-/// Downdetector na home: "caiu para todo mundo ou é aqui?".
+/// "Caiu para todo mundo?" na home: os logos dos apps mais usados, cada um com o seu
+/// ponto de status, e a frase que resume. O toque abre a tela completa, com os
+/// detalhes e o caminho para as reclamações no Downdetector.
 ///
-/// É o site de verdade, aberto no navegador do sistema — o Downdetector não tem API
-/// gratuita e bloqueia leitura automática, então o app não mostra dado dele: leva o
-/// cliente até lá. A UpDown não tem página no site; o que o cliente mais confunde com
-/// "a internet caiu" é o WhatsApp ou o Instagram fora do ar, e é isso que os atalhos
-/// cobrem.
-///
-/// Os links ficam no app e não vêm da API de propósito: o cartão precisa funcionar
-/// justamente quando alguma coisa está fora do ar.
+/// O status é verificado pelo servidor da UpDown (ver `TelaServicos`). Sem ele — API
+/// fora, sem rede —, o cartão continua levando à tela, onde os links funcionam.
 class CartaoDoDowndetector extends StatelessWidget {
   const CartaoDoDowndetector({super.key});
 
-  static const site = 'https://downdetector.com.br/';
-
-  /// Caminhos conferidos na página inicial do downdetector.com.br em 24/09/2026.
-  static const servicos = [
-    ServicoNoDowndetector('WhatsApp', 'whatsapp'),
-    ServicoNoDowndetector('Instagram', 'instagram'),
-    ServicoNoDowndetector('YouTube', 'youtube'),
-    ServicoNoDowndetector('Netflix', 'netflix'),
-    ServicoNoDowndetector('Google', 'google'),
-    ServicoNoDowndetector('TikTok', 'tiktok'),
-    ServicoNoDowndetector('Pix', 'pix'),
-    ServicoNoDowndetector('Free Fire', 'free-fire'),
-  ];
-
-  Future<void> _abrir(BuildContext context, Uri endereco) async {
-    // Navegador do sistema, nunca WebView (§11): uma página de fora não convive com a
-    // sessão do app.
-    final ok = await launchUrl(endereco, mode: LaunchMode.externalApplication)
-        .catchError((_) => false);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não consegui abrir o navegador deste aparelho.')),
-      );
-    }
-  }
+  /// Quantos logos cabem na linha do cartão; o resto está na tela completa.
+  static const _naHome = 6;
 
   @override
   Widget build(BuildContext context) {
+    final estado = context.watch<ServicosEstado>();
     final cores = Theme.of(context).colorScheme;
+    final problemas = estado.comProblema;
 
-    return Material(
-      color: cores.surface,
-      borderRadius: BorderRadius.circular(NocTokens.raio),
-      elevation: NocTokens.elevacao(cores),
-      shadowColor: NocTokens.corDaSombra,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(NocTokens.raio),
-          border: Border.all(color: NocTokens.borda(cores)),
+    final resumo = switch (null) {
+      _ when estado.painel?.atualizadoEm == null && estado.carregando => 'Verificando os apps mais usados…',
+      _ when estado.painel?.atualizadoEm == null => 'Veja se WhatsApp, Instagram e outros estão no ar.',
+      _ when estado.painel!.checagemComProblema => 'Não conseguimos verificar agora. Toque para ver.',
+      _ when problemas.isEmpty => 'WhatsApp, Instagram e outros funcionando normalmente.',
+      _ when problemas.length == 1 => '${problemas.first.nome}: ${_rotulo(problemas.first)}.',
+      _ => '${problemas.length} apps com problema agora.',
+    };
+
+    return Semantics(
+      button: true,
+      label: 'Caiu para todo mundo? $resumo Abre o status dos apps.',
+      excludeSemantics: true,
+      child: CartaoTocavel(
+        aoTocar: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const TelaServicos()),
         ),
+        borda: problemas.isNotEmpty ? NocTokens.atencao.withValues(alpha: 0.6) : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(
-              button: true,
-              label: 'Downdetector. Veja se um aplicativo ou site caiu para todo mundo. '
-                  'Abre no navegador.',
-              excludeSemantics: true,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => _abrir(context, Uri.parse(site)),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
-                  child: Row(
+            Row(
+              children: [
+                const IconeEmCaixa(Icons.travel_explore_rounded, cor: NocTokens.atalhoVermelho, tamanho: 42),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: cores.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(Icons.travel_explore_rounded, color: cores.onPrimaryContainer),
+                      const Text(
+                        'Caiu para todo mundo?',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Caiu para todo mundo?',
-                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Veja no Downdetector se o problema é no aplicativo, não na sua internet.',
-                              style: TextStyle(fontSize: 12.5, color: cores.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(Icons.open_in_new_rounded, size: 18, color: cores.onSurfaceVariant),
+                      const SizedBox(height: 3),
+                      Text(resumo, style: TextStyle(fontSize: 12.5, color: cores.onSurfaceVariant)),
                     ],
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in servicos)
-                  ActionChip(
-                    label: Text(s.nome),
-                    tooltip: '${s.nome} no Downdetector',
-                    onPressed: () => _abrir(context, s.endereco),
-                  ),
+                Icon(Icons.chevron_right_rounded, color: cores.onSurfaceVariant),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Abre o site do Downdetector no seu navegador.',
-              style: TextStyle(fontSize: 11.5, color: cores.onSurfaceVariant),
+            const SizedBox(height: 14),
+            // Espalhados na largura: seis logos com o ponto de status no canto.
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final s in servicosConhecidos.take(_naHome))
+                  _LogoComStatus(servico: s, status: estado.statusDe(s.id)),
+              ],
             ),
           ],
         ),
       ),
     );
   }
+
+  static String _rotulo(StatusDeServico s) =>
+      s.situacao == StatusDeServicoSituacao.fora ? 'fora do ar' : 'com instabilidade';
 }
 
+class _LogoComStatus extends StatelessWidget {
+  const _LogoComStatus({required this.servico, required this.status});
+
+  final ServicoConhecido servico;
+  final StatusDeServico? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    final situacao = status?.situacao;
+    final visual = visualDaSituacao(situacao, cores);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        LogoDoServico(servico: servico, tamanho: 40),
+        if (situacao != null && situacao != StatusDeServicoSituacao.semDados)
+          Positioned(
+            right: -3,
+            bottom: -3,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(color: cores.surface, shape: BoxShape.circle),
+              child: PontoDeStatus(
+                cor: visual.cor,
+                tamanho: 9,
+                pulsando: situacao != StatusDeServicoSituacao.online,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
 /// Atalho do teste de velocidade, com o último resultado deste aparelho.
 class CartaoDeVelocidade extends StatelessWidget {
   const CartaoDeVelocidade({super.key});
@@ -186,15 +162,7 @@ class CartaoDeVelocidade extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: cores.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.speed_rounded, color: cores.onPrimaryContainer),
-                ),
+                const IconeEmCaixa(Icons.speed_rounded, cor: NocTokens.atalhoAzulMedio, tamanho: 42),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

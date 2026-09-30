@@ -2,6 +2,7 @@ import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { ZodTypeAny } from 'zod';
 import {
   pedirOtp,
+  registrarPush,
   renovarSessao,
   respostaPedirOtp,
   senhaDoAppTrocada,
@@ -79,6 +80,7 @@ import {
 } from './autoatendimento';
 import { fatura, linkDoBoleto, listaDeFaturas, pixDaFatura, situacaoDaFatura } from './financeiro';
 import { origemDaConexao, pingDeVelocidade, uploadDeVelocidade } from './velocidade';
+import { painelDeServicos, statusDeServico } from './servicos';
 import { campanhaDoApp } from './administracao';
 /**
  * Registro dos contratos, por nome.
@@ -96,6 +98,7 @@ export const REGISTRO_DE_CONTRATOS = {
   RespostaPedirOtp: respostaPedirOtp,
   VerificarOtp: verificarOtp,
   RenovarSessao: renovarSessao,
+  RegistrarPush: registrarPush,
   Sessao: sessao,
   TrocarSenhaDoApp: trocarSenhaDoApp,
   SenhaDoAppTrocada: senhaDoAppTrocada,
@@ -179,6 +182,9 @@ export const REGISTRO_DE_CONTRATOS = {
   PingDeVelocidade: pingDeVelocidade,
   OrigemDaConexao: origemDaConexao,
   UploadDeVelocidade: uploadDeVelocidade,
+
+  StatusDeServico: statusDeServico,
+  PainelDeServicos: painelDeServicos,
 
   CampanhaDoApp: campanhaDoApp,
 } as const;

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../dados/api.dart';
 import '../dados/armazenamento.dart';
 import '../dados/contratos.g.dart';
 import '../dados/erros.dart';
+import '../dados/notificacoes.dart';
 import '../dados/ws.dart';
 import '../nucleo/ambiente.dart';
 import '../nucleo/documento.dart';
@@ -21,13 +24,25 @@ enum EstadoDaEntrada { inicial, entrando, dentro }
 /// ficava de fora do app. A rota `/auth/otp` continua na API e é o caminho natural
 /// para o "esqueci minha senha" quando ele existir.
 class SessaoEstado extends ChangeNotifier {
-  SessaoEstado({required this.api, required this.armazenamento, required this.canal}) {
+  SessaoEstado({
+    required this.api,
+    required this.armazenamento,
+    required this.canal,
+    this.notificacoes,
+  }) {
     api.aoPerderSessao = _quandoAsessaoCai;
   }
 
   final Api api;
   final Armazenamento armazenamento;
   final CanalDeEventos canal;
+
+  /// Opcional para os testes de widget, que não têm os plugins nativos.
+  final Notificacoes? notificacoes;
+
+  /// Aviso no celular vale só com sessão: quem está dentro recebe a resposta do
+  /// atendimento com o app fechado. Não espera — falha aqui não trava a entrada.
+  void _ligarAvisos() => unawaited(notificacoes?.ativar(api.registrarPush));
 
   EstadoDaEntrada estado = EstadoDaEntrada.inicial;
   Sessao? sessao;
@@ -51,6 +66,7 @@ class SessaoEstado extends ChangeNotifier {
       sessao = restaurada;
       estado = EstadoDaEntrada.dentro;
       canal.conectar(restaurada.accessToken);
+      _ligarAvisos();
     }
     notifyListeners();
   }
@@ -93,6 +109,7 @@ class SessaoEstado extends ChangeNotifier {
       documentoEmUso = documento;
       estado = EstadoDaEntrada.dentro;
       canal.conectar(sessao!.accessToken);
+      _ligarAvisos();
       notifyListeners();
       return true;
     } on ErroDaApi catch (e) {
@@ -119,6 +136,7 @@ class SessaoEstado extends ChangeNotifier {
 
   Future<void> sair() async {
     canal.encerrar();
+    await notificacoes?.desativar();
     await api.sair();
     sessao = null;
     estado = EstadoDaEntrada.inicial;
@@ -130,6 +148,7 @@ class SessaoEstado extends ChangeNotifier {
   /// detectado, em que o servidor derrubou todas as sessões do aparelho.
   void _quandoAsessaoCai() {
     canal.encerrar();
+    unawaited(notificacoes?.desativar());
     sessao = null;
     estado = EstadoDaEntrada.inicial;
     avisoDeSessao =

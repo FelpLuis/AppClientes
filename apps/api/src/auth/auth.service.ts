@@ -496,15 +496,44 @@ export class AuthService {
   }
 
   /** Logout: derruba a familia inteira, nao so o token atual. */
+  /**
+   * Guarda o token de notificação deste aparelho.
+   *
+   * O mesmo celular pode ter tido outro assinante antes (a família troca de conta no
+   * app). O token é do aparelho, não da pessoa: se ele continuasse na instalação do
+   * dono anterior, a conversa de um apareceria na tela de bloqueio do outro. Por isso
+   * ele sai de qualquer outra instalação — é a única escrita fora do próprio cliente, e
+   * só apaga, pela igualdade exata do token que este aparelho acabou de provar ter.
+   */
+  async registrarPush(ator: Ator, token: string | null): Promise<void> {
+    const appInstallId = ator.appInstallId;
+    if (ator.kind !== 'customer' || !ator.customerId || !appInstallId) {
+      throw new ForbiddenException({ mensagem: 'Só o app do assinante registra notificação.' });
+    }
+    if (token) {
+      await this.uow.executar(ATOR_SISTEMA, (tx) =>
+        tx.appInstall.updateMany({
+          where: { pushToken: token, id: { not: appInstallId } },
+          data: { pushToken: null },
+        }),
+      );
+    }
+    await this.uow.executar(ator, (tx) =>
+      tx.appInstall.updateMany({ where: { id: appInstallId }, data: { pushToken: token } }),
+    );
+  }
+
   async sair(customerId: string, sessaoId: string): Promise<void> {
     await this.uow.executar(
       { kind: 'customer', id: customerId, customerId },
       async (tx, auditar) => {
         const sessao = await tx.authSession.findUnique({
           where: { id: sessaoId },
-          select: { familyId: true },
+          select: { familyId: true, appInstallId: true },
         });
         if (!sessao) return;
+        // Quem saiu do app não recebe mais a conversa na tela de bloqueio.
+        await tx.appInstall.updateMany({ where: { id: sessao.appInstallId }, data: { pushToken: null } });
         const n = await this.tokens.revogarFamilia(tx, sessao.familyId, 'logout');
         await auditar({
           action: 'auth.logout',
