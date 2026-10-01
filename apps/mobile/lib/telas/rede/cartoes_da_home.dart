@@ -33,7 +33,7 @@ class CartaoDoDowndetector extends StatelessWidget {
       _ when estado.painel?.atualizadoEm == null && estado.carregando => 'Verificando os apps mais usados…',
       _ when estado.painel?.atualizadoEm == null => 'Veja se WhatsApp, Instagram e outros estão no ar.',
       _ when estado.painel!.checagemComProblema => 'Não conseguimos verificar agora. Toque para ver.',
-      _ when problemas.isEmpty => 'WhatsApp, Instagram e outros funcionando normalmente.',
+      _ when problemas.isEmpty => 'WhatsApp, Instagram e outros respondendo à nossa rede.',
       _ when problemas.length == 1 => '${problemas.first.nome}: ${_rotulo(problemas.first)}.',
       _ => '${problemas.length} apps com problema agora.',
     };

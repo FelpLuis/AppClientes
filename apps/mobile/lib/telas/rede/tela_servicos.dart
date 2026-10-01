@@ -70,10 +70,10 @@ class _TelaServicosState extends State<TelaServicos> {
               ),
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
+            FilledButton.tonalIcon(
               onPressed: () => abrirNoNavegador(context, Uri.parse(siteDoDowndetector)),
-              icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: const Text('Ver mais serviços no Downdetector'),
+              icon: const Icon(Icons.forum_rounded, size: 18),
+              label: const Text('Ver reclamações no Downdetector'),
             ),
             const SizedBox(height: 18),
             Row(
@@ -83,9 +83,10 @@ class _TelaServicosState extends State<TelaServicos> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'O servidor da UpDown testa cada app a cada minuto, de dentro da nossa rede. '
-                    'Discord e Epic Games vêm da página oficial deles. As reclamações de outros '
-                    'usuários ficam no Downdetector, que abre no seu navegador.',
+                    '"Respondendo" quer dizer que o servidor da UpDown chamou o app no último '
+                    'minuto, de dentro da nossa rede, e ele respondeu. Discord e Epic Games vêm '
+                    'da página oficial deles. O Downdetector mede outra coisa, as reclamações de '
+                    'outros usuários, e pode mostrar alerta mesmo com o app respondendo.',
                     style: TextStyle(fontSize: 11.5, height: 1.45, color: cores.onSurfaceVariant),
                   ),
                 ),
@@ -115,7 +116,14 @@ Future<void> abrirNoNavegador(BuildContext context, Uri endereco) async {
 ) {
   final escuro = cores.brightness == Brightness.dark;
   return switch (situacao) {
-    StatusDeServicoSituacao.online => (rotulo: 'Online', cor: NocTokens.sucesso, icone: Icons.check_circle_rounded),
+    // "Respondendo", e não "Online": a checagem prova que o app respondeu à nossa rede,
+    // não que ninguém está com problema. O Downdetector, que conta reclamações, pode
+    // estar amarelo ao mesmo tempo — e o app não pode afirmar o contrário.
+    StatusDeServicoSituacao.online => (
+        rotulo: 'Respondendo',
+        cor: NocTokens.sucesso,
+        icone: Icons.check_circle_rounded,
+      ),
     StatusDeServicoSituacao.instavel => (
         rotulo: 'Instável',
         cor: escuro ? const Color(0xFFF59E0B) : NocTokens.atencao,
@@ -185,9 +193,9 @@ class _Resumo extends StatelessWidget {
       _ => (
           const [Color(0xFF065F46), Color(0xFF10B981)],
           Icons.verified_rounded,
-          'Tudo funcionando',
-          'Os apps mais usados estão no ar. Se algo não abre, o problema pode estar na conexão '
-              'daqui — veja "Resolver sozinho".',
+          'Todos respondendo',
+          'Os apps mais usados responderam à rede da UpDown no último minuto. Se algo não '
+              'abre, veja as reclamações de outros usuários no Downdetector ou "Resolver sozinho".',
         ),
     };
 
@@ -262,8 +270,9 @@ class _LinhaDoServico extends StatelessWidget {
     final visual = visualDaSituacao(status?.situacao, cores);
     final linha = switch (status) {
       null => 'Toque para ver as reclamações',
-      StatusDeServico(situacao: StatusDeServicoSituacao.online, :final latenciaMs?) => 'Respondendo em $latenciaMs ms',
-      StatusDeServico(situacao: StatusDeServicoSituacao.online) => 'Funcionando normalmente',
+      StatusDeServico(situacao: StatusDeServicoSituacao.online, :final latenciaMs?) =>
+        'Respondeu em $latenciaMs ms à UpDown',
+      StatusDeServico(situacao: StatusDeServicoSituacao.online) => 'Página oficial: sem problemas',
       StatusDeServico(:final detalhe) => detalhe ?? '',
     };
 
@@ -492,6 +501,14 @@ Future<void> mostrarDetalheDoServico(
               Text(
                 'Verificado ${Formatos.quando(status!.verificadoEm!).toLowerCase()}.',
                 style: TextStyle(fontSize: 13, color: cores.onSurfaceVariant),
+              ),
+            ],
+            if (status?.situacao == StatusDeServicoSituacao.online) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Respondendo não garante que está tudo bem para todo mundo. Se muita gente está '
+                'reclamando, o Downdetector mostra.',
+                style: TextStyle(fontSize: 13, height: 1.4, color: cores.onSurfaceVariant),
               ),
             ],
             const SizedBox(height: 20),

@@ -185,8 +185,10 @@ void main() {
       );
 
       expect(find.text('WhatsApp'), findsOneWidget);
-      expect(find.text('Respondendo em 120 ms'), findsOneWidget);
-      expect(find.text('Online'), findsOneWidget);
+      expect(find.text('Respondeu em 120 ms à UpDown'), findsOneWidget);
+      // "Respondendo", nunca "Online": a checagem não desmente o Downdetector.
+      expect(find.text('Respondendo'), findsOneWidget);
+      expect(find.text('Online'), findsNothing);
       expect(find.text('Fora do ar'), findsOneWidget);
       // O resumo do topo responde a pergunta antes da lista.
       expect(find.text('Instagram está fora do ar'), findsOneWidget);
@@ -198,7 +200,7 @@ void main() {
       await _montar(tester, (_) => const TelaServicos());
 
       expect(find.text('Status indisponível agora'), findsOneWidget);
-      expect(find.text('Online'), findsNothing);
+      expect(find.text('Respondendo'), findsNothing);
       expect(find.text('Sem dados'), findsNWidgets(servicosConhecidos.length));
     });
 
@@ -208,7 +210,8 @@ void main() {
 
       await tester.tap(find.text('WhatsApp'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ver reclamações no Downdetector'));
+      // O da folha do WhatsApp, não o botão geral da tela, que tem o mesmo texto.
+      await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Ver reclamações no Downdetector')));
       await tester.pumpAndSettle();
 
       expect(pedidos, hasLength(1));
