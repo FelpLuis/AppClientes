@@ -50,6 +50,14 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
   selo que pulsa em instável/fora, folha com o porquê e "Ver reclamações no
   Downdetector" no navegador do sistema). O cartão da home mostra 6 logos com o ponto de
   status e leva à tela; o Atendimento também tem o atalho.
+- **"Online" virou "Respondendo"** (30/09, pedido do usuário): o Google aparecia "Online"
+  no app com o Downdetector amarelo. As duas medidas são diferentes (nossa checagem ×
+  reclamações), e o app não pode afirmar o contrário do Downdetector. O selo, o resumo
+  ("Todos respondendo"), a linha de cada app ("Respondeu em N ms à UpDown") e o cartão da
+  home passaram a dizer o que de fato foi medido. A folha explica a diferença, e o botão
+  geral virou "Ver reclamações no Downdetector", com destaque. Ler o site do Downdetector
+  ou driblar o anti-robô foi **recusado de novo**. Refletir o amarelo de lá só é possível
+  com o Downdetector Explorer (pago, Ookla); fica como TODO(negócio).
 - TODO(conferir): caminhos do Downdetector de Facebook, Discord, Steam e Epic seguem o
   padrão do site, mas não foram abertos (anti-robô). Conferir tocando no app.
 - **Ícones mais vivos no app todo**: `IconeEmCaixa` virou selo em degradê com ícone branco
@@ -1649,3 +1657,36 @@ testes (7 novos em `notificacoes_test.dart`), `flutter build apk --release` ok (
 sem Firebase) e os recursos do Firebase gerados certo a partir de um
 `google-services.json` de teste. **Não verificado:** e2e e a migration 021 (Docker parado
 nesta máquina) e o push chegando de verdade — depende do projeto Firebase.
+
+**Ligado no mesmo dia (30/09, 14:51).** Projeto Firebase `updown-internet`, app Android
+`br.com.updown.noc_cliente`.
+- Servidor: chave em `/etc/updown/firebase-conta-de-servico.json` (`root:updown`, 640) e
+  `FCM_CREDENCIAL` no `api.env` (cópia anterior em `api.env.antes-do-fcm`). A API subiu
+  com "aviso no celular (FCM) ligado"; token OAuth 200 e envio `validate_only` ao tópico
+  `campanhas` 200. Migration 021 já estava aplicada.
+- APK **0.3.9+12** com o `google-services.json` (conferido em `resources.arsc`) e
+  `api.updown.com.br` (conferido no `libapp.so`): `C:\projetoNOC\updown-assinante-0.3.9-notificacoes.apk`.
+- A chave da conta de serviço fica em `C:\projetoNOC\` (fora do repositório) e no servidor.
+  Nunca no git.
+- **Não verificado ainda:** notificação chegando num celular de verdade. Depende de
+  instalar o APK, entrar e aceitar a permissão.
+
+**Mudança fora de sessão (01/10/2026) — diagnóstico do celular no chat do NOC:**
+
+- Pedido: o painel lateral dos chats do app no NOC mostrar velocidade do aparelho contra
+  o nosso servidor, Wi-Fi (nome da rede) ou dados móveis (operadora) e a localização.
+  Decisão do usuário: **automático ao abrir chamado**, só nos chats do app.
+- Recorte: só no canal `suporte` (financeiro/vendas não precisam de GPS nem de gastar a
+  franquia). O formulário avisa o cliente ANTES de enviar. No 4G o teste é curto (4 s +
+  3 s). Permissão de localização só em primeiro plano; o SSID depende dela (Android 8.1+).
+- App: `lib/dados/diagnostico_do_aparelho.dart` (`ColetorDeDiagnostico`, `Diagnosticador`
+  no Provider), operadora por canal próprio em `MainActivity.kt` (`br.com.updown/rede`),
+  `geolocator` + `network_info_plus`. O teste feito ali vira o "último teste" da home.
+- API: contrato `diagnosticoDoAparelho` (velocidade.ts), `POST /tickets/:id/diagnostico`
+  (dono do chamado, aberto; auditoria `ticket.diagnostic` sem coordenadas), coluna
+  `tickets.device_diagnostic` (migration 022) e campo `diagnostico` na sincronização.
+- Isto contraria de propósito o comentário de `VelocidadeEstado` ("fica só no aparelho"):
+  o resultado do teste da tela de velocidade continua local; só o do chamado sai.
+- Verificado: `flutter analyze` limpo, `flutter test` 121/121, `flutter build apk --debug`
+  ok, typecheck da API ok, teste do contrato 5/5. **Não verificado:** migration 022 e e2e
+  (Docker), e o fluxo num celular de verdade (permissão, SSID, operadora).

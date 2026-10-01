@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MIMES_ACEITOS } from './midia';
+import type { DiagnosticoDoAparelho } from './velocidade';
 
 /**
  * Ponte com o chat do NOC (`whatsapp.html` do sistema do NOC).
@@ -46,6 +47,12 @@ export interface SincronizacaoParaNoc {
     midias?: Array<{ id: string; mime: string; tamanhoBytes: number }>;
     criadaEm: string;
   }>;
+  /**
+   * O que o app mediu do celular ao abrir o chamado (velocidade, Wi-Fi ou operadora,
+   * localização). `null` até chegar — o teste leva uns 15 s depois da abertura — e
+   * em chamado que não é de suporte. O NOC guarda o último que vier.
+   */
+  diagnostico?: DiagnosticoDoAparelho | null;
 }
 
 /**

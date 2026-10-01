@@ -4,6 +4,7 @@ import type {
   Chamado,
   ConsultaChamados,
   ConsultaFila,
+  DiagnosticoDoAparelho,
   ItemDaFila,
 } from '@updown/contracts';
 import { decryptOptional, mascararDoc } from '@updown/db';
@@ -285,6 +286,42 @@ export class TicketsService {
     const fechou = aviso as { customerId: string; canal: string } | null;
     if (fechou) await this.eventos.chamadoAtualizado(fechou.customerId, id, 'fechado', fechou.canal);
     return resultado;
+  }
+
+  /**
+   * Guarda o que o app mediu do celular e leva ao chat do NOC. Só o dono do chamado
+   * manda (a RLS e o `customerId` abaixo), e só com o chamado aberto: diagnóstico de
+   * conversa encerrada não ajuda ninguém e seria coleta à toa.
+   *
+   * A auditoria registra que chegou e o que veio, sem as coordenadas: o log é para
+   * conferir a ação, não para virar um segundo lugar onde a casa do cliente fica.
+   */
+  async registrarDiagnostico(ator: Ator, id: string, dados: DiagnosticoDoAparelho): Promise<void> {
+    const customerId = ator.customerId;
+    if (!customerId) throw new ForbiddenException({ mensagem: 'Entre na sua conta para continuar.' });
+
+    await this.uow.executar(ator, async (tx, auditar) => {
+      const chamado = await tx.ticket.findFirst({
+        where: { id, customerId },
+        select: { id: true, status: true },
+      });
+      if (!chamado) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
+      if (chamado.status === 'fechado') return;
+
+      await tx.ticket.update({ where: { id }, data: { deviceDiagnostic: dados } });
+      await espelharNoNoc(tx, { ticketId: id, mensagemIds: [] });
+      await auditar({
+        action: 'ticket.diagnostic',
+        entity: 'ticket',
+        entityId: id,
+        after: {
+          conexao: dados.conexao,
+          tem_velocidade: dados.velocidade !== null,
+          tem_localizacao: dados.localizacao !== null,
+          avisos: dados.avisos,
+        },
+      });
+    });
   }
 
   /** Conta nao lidas e pega a ultima mensagem. Uma consulta por chamado da lista. */

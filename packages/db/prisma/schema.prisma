@@ -190,6 +190,8 @@ model Ticket {
   closedAt        DateTime? @map("closed_at") @db.Timestamptz(6)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  // Formato: `diagnosticoDoAparelho` (packages/contracts/src/velocidade.ts). Migration 022.
+  deviceDiagnostic Json?    @map("device_diagnostic")
 
   customer       Customer        @relation(fields: [customerId], references: [id])
   contract       Contract?       @relation(fields: [contractId], references: [id])

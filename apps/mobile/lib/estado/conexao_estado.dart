@@ -103,8 +103,8 @@ class ConexaoEstado extends ChangeNotifier {
   }
 
   /// Wi-Fi ganha de dados móveis: o Android relata os dois durante a troca, e o
-  /// tráfego já está saindo pelo Wi-Fi.
-  @visibleForTesting
+  /// tráfego já está saindo pelo Wi-Fi. Também é a regra do diagnóstico do chamado
+  /// (dados/diagnostico_do_aparelho.dart): o cartão e o atendente veem a mesma coisa.
   static TipoDeConexao classificar(List<ConnectivityResult> r, {required bool naWeb}) {
     // O navegador não expõe o tipo de rede (ou expõe um palpite): afirmar "Wi-Fi"
     // para o notebook no cabo, ou para o celular no 4G, é pior do que não dizer.

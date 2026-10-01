@@ -44,6 +44,7 @@ const RESUMO: Record<string, string> = {
   'ticket.open': 'Abriu um chamado',
   'ticket.close': 'Encerrou o chamado',
   'ticket.assign': 'Assumiu o chamado',
+  'ticket.diagnostic': 'Enviou o diagnóstico da conexão do celular',
   'ticket.transcript_sent': 'Recebeu a conversa por e-mail',
   'message.send': 'Enviou mensagem',
   'media.confirmed': 'Enviou um arquivo',

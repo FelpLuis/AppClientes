@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../dados/contratos.g.dart';
+import '../../dados/diagnostico_do_aparelho.dart';
 import '../../dados/erros.dart';
 import '../../estado/chamados_estado.dart';
 import '../../nucleo/tema.dart';
@@ -66,6 +69,10 @@ class _TelaNovaConversaState extends State<TelaNovaConversa> {
 
   bool get _cancelamento => _assunto?.canal == Canal.cancelamento;
 
+  /// Só suporte técnico: é onde velocidade, Wi-Fi e localização respondem a primeira
+  /// pergunta do atendente. Num chamado do financeiro seria coleta sem motivo.
+  bool get _diagnostica => _assunto?.canal == Canal.suporte;
+
   /// O que falta para enviar, em português. `null` = pode enviar.
   String? get _falta {
     final assunto = _assunto;
@@ -99,6 +106,11 @@ class _TelaNovaConversaState extends State<TelaNovaConversa> {
             idempotencia: _idempotencia,
           );
       if (!mounted) return;
+      if (_diagnostica) {
+        // Roda com o cliente já na conversa; o pedido de permissão de localização
+        // aparece por cima dela na primeira vez.
+        unawaited(context.read<Diagnosticador?>()?.diagnosticar(novo.id));
+      }
       // Substitui esta tela: o "voltar" da conversa leva à lista, não ao formulário
       // já enviado (que, tocado de novo, só devolveria o mesmo chamado).
       await Navigator.of(context).pushReplacement(
@@ -255,6 +267,26 @@ class _TelaNovaConversaState extends State<TelaNovaConversa> {
           'Fotos e áudios você manda na conversa, logo depois de enviar.',
           style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant),
         ),
+        if (_diagnostica) ...[
+          const SizedBox(height: 12),
+          // O aviso vem ANTES do envio, não depois: o cliente sabe o que vai junto
+          // com o chamado antes de tocar no botão.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.network_check_rounded, size: 18, color: cores.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Para agilizar, ao enviar o app testa a velocidade da sua internet e '
+                  'manda ao atendente junto com o nome do Wi-Fi (ou a operadora, se '
+                  'estiver no 4G) e a localização do celular. Leva uns 15 segundos.',
+                  style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ],
 
         if (_erro != null) ...[
           const SizedBox(height: 16),

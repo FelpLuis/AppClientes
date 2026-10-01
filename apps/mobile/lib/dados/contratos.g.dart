@@ -184,6 +184,26 @@ enum CupomCategoria {
   String paraJson() => valor;
 }
 
+enum DiagnosticoDoAparelhoConexao {
+  wifi('wifi'),
+  movel('movel'),
+  cabo('cabo'),
+  semConexao('sem_conexao'),
+  desconhecida('desconhecida');
+
+  const DiagnosticoDoAparelhoConexao(this.valor);
+  final String valor;
+
+  static DiagnosticoDoAparelhoConexao deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
 enum FaturaSituacao {
   aberta('aberta'),
   vencida('vencida'),
@@ -1807,6 +1827,153 @@ class DarBaixaNoCupom {
   }) =>
       DarBaixaNoCupom(
         codigo: codigo ?? this.codigo,
+      );
+}
+
+class DiagnosticoDoAparelho {
+  const DiagnosticoDoAparelho({
+    required this.medidoEm,
+    required this.conexao,
+    this.redeWifi,
+    this.operadora,
+    this.naRedeDaUpdown,
+    this.localizacao,
+    this.velocidade,
+    required this.avisos,
+  });
+
+  final DateTime medidoEm;
+  final DiagnosticoDoAparelhoConexao conexao;
+  final String? redeWifi;
+  final String? operadora;
+  final bool? naRedeDaUpdown;
+  final DiagnosticoDoAparelhoLocalizacao? localizacao;
+  final DiagnosticoDoAparelhoVelocidade? velocidade;
+  final List<String> avisos;
+
+  factory DiagnosticoDoAparelho.deJson(Map<String, dynamic> json) => DiagnosticoDoAparelho(
+        medidoEm: DateTime.parse(json['medidoEm'] as String),
+        conexao: DiagnosticoDoAparelhoConexao.deJson(json['conexao'] as String),
+        redeWifi: json['redeWifi'] == null ? null : json['redeWifi'] as String,
+        operadora: json['operadora'] == null ? null : json['operadora'] as String,
+        naRedeDaUpdown: json['naRedeDaUpdown'] == null ? null : json['naRedeDaUpdown'] as bool,
+        localizacao: json['localizacao'] == null ? null : DiagnosticoDoAparelhoLocalizacao.deJson(json['localizacao'] as Map<String, dynamic>),
+        velocidade: json['velocidade'] == null ? null : DiagnosticoDoAparelhoVelocidade.deJson(json['velocidade'] as Map<String, dynamic>),
+        avisos: (json['avisos'] as List<dynamic>).map((e) => e as String).toList(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'medidoEm': medidoEm.toIso8601String(),
+        'conexao': conexao.paraJson(),
+        'redeWifi': redeWifi == null ? null : redeWifi!,
+        'operadora': operadora == null ? null : operadora!,
+        'naRedeDaUpdown': naRedeDaUpdown == null ? null : naRedeDaUpdown!,
+        'localizacao': localizacao == null ? null : localizacao!.paraJson(),
+        'velocidade': velocidade == null ? null : velocidade!.paraJson(),
+        'avisos': avisos.map((e) => e).toList(),
+      };
+
+  DiagnosticoDoAparelho copiarCom({
+    DateTime? medidoEm,
+    DiagnosticoDoAparelhoConexao? conexao,
+    String? redeWifi,
+    String? operadora,
+    bool? naRedeDaUpdown,
+    DiagnosticoDoAparelhoLocalizacao? localizacao,
+    DiagnosticoDoAparelhoVelocidade? velocidade,
+    List<String>? avisos,
+  }) =>
+      DiagnosticoDoAparelho(
+        medidoEm: medidoEm ?? this.medidoEm,
+        conexao: conexao ?? this.conexao,
+        redeWifi: redeWifi ?? this.redeWifi,
+        operadora: operadora ?? this.operadora,
+        naRedeDaUpdown: naRedeDaUpdown ?? this.naRedeDaUpdown,
+        localizacao: localizacao ?? this.localizacao,
+        velocidade: velocidade ?? this.velocidade,
+        avisos: avisos ?? this.avisos,
+      );
+}
+
+class DiagnosticoDoAparelhoLocalizacao {
+  const DiagnosticoDoAparelhoLocalizacao({
+    required this.latitude,
+    required this.longitude,
+    required this.precisaoMetros,
+  });
+
+  final double latitude;
+  final double longitude;
+  final double precisaoMetros;
+
+  factory DiagnosticoDoAparelhoLocalizacao.deJson(Map<String, dynamic> json) => DiagnosticoDoAparelhoLocalizacao(
+        latitude: (json['latitude'] as num).toDouble(),
+        longitude: (json['longitude'] as num).toDouble(),
+        precisaoMetros: (json['precisaoMetros'] as num).toDouble(),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'latitude': latitude,
+        'longitude': longitude,
+        'precisaoMetros': precisaoMetros,
+      };
+
+  DiagnosticoDoAparelhoLocalizacao copiarCom({
+    double? latitude,
+    double? longitude,
+    double? precisaoMetros,
+  }) =>
+      DiagnosticoDoAparelhoLocalizacao(
+        latitude: latitude ?? this.latitude,
+        longitude: longitude ?? this.longitude,
+        precisaoMetros: precisaoMetros ?? this.precisaoMetros,
+      );
+}
+
+class DiagnosticoDoAparelhoVelocidade {
+  const DiagnosticoDoAparelhoVelocidade({
+    required this.downloadMbps,
+    required this.uploadMbps,
+    required this.pingMs,
+    required this.jitterMs,
+    required this.servidor,
+  });
+
+  final double downloadMbps;
+  final double uploadMbps;
+  final int pingMs;
+  final int jitterMs;
+  final String servidor;
+
+  factory DiagnosticoDoAparelhoVelocidade.deJson(Map<String, dynamic> json) => DiagnosticoDoAparelhoVelocidade(
+        downloadMbps: (json['downloadMbps'] as num).toDouble(),
+        uploadMbps: (json['uploadMbps'] as num).toDouble(),
+        pingMs: (json['pingMs'] as num).toInt(),
+        jitterMs: (json['jitterMs'] as num).toInt(),
+        servidor: json['servidor'] as String,
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'downloadMbps': downloadMbps,
+        'uploadMbps': uploadMbps,
+        'pingMs': pingMs,
+        'jitterMs': jitterMs,
+        'servidor': servidor,
+      };
+
+  DiagnosticoDoAparelhoVelocidade copiarCom({
+    double? downloadMbps,
+    double? uploadMbps,
+    int? pingMs,
+    int? jitterMs,
+    String? servidor,
+  }) =>
+      DiagnosticoDoAparelhoVelocidade(
+        downloadMbps: downloadMbps ?? this.downloadMbps,
+        uploadMbps: uploadMbps ?? this.uploadMbps,
+        pingMs: pingMs ?? this.pingMs,
+        jitterMs: jitterMs ?? this.jitterMs,
+        servidor: servidor ?? this.servidor,
       );
 }
 

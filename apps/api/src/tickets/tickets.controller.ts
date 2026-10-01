@@ -15,6 +15,7 @@ import {
   consultaChamados,
   consultaFila,
   consultaMensagens,
+  diagnosticoDoAparelho,
   enviarMensagem,
   fecharChamado,
   marcarComoLidas,
@@ -24,6 +25,7 @@ import type {
   ConsultaChamados,
   ConsultaFila,
   ConsultaMensagens,
+  DiagnosticoDoAparelho,
   EnviarMensagem,
   FecharChamado,
   MarcarComoLidas,
@@ -97,6 +99,23 @@ export class TicketsController {
     @Body(new PipeZod(fecharChamado)) corpo: FecharChamado,
   ) {
     return this.tickets.fechar(ator, id, corpo);
+  }
+
+  @Post(':id/diagnostico')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @LimiteDeTaxa({ limite: 20, janelaSegundos: 3600 })
+  @ApiOperation({
+    summary: 'Diagnostico do celular ao abrir o chamado',
+    description:
+      'Velocidade contra o servidor da UpDown, Wi-Fi ou dados moveis (nome da rede ou ' +
+      'operadora) e localizacao. Vai para o painel do chat do NOC. Mandar de novo substitui.',
+  })
+  async diagnostico(
+    @AtorAtual() ator: Ator,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new PipeZod(diagnosticoDoAparelho)) corpo: DiagnosticoDoAparelho,
+  ): Promise<void> {
+    await this.tickets.registrarDiagnostico(ator, id, corpo);
   }
 
   @Get(':id/messages')

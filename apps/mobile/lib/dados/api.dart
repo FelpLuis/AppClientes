@@ -550,6 +550,11 @@ extension RotasDeVelocidade on Api {
     return OrigemDaConexao.deJson(j as Map<String, dynamic>);
   }
 
+  /// O diagnóstico do celular no chamado recém-aberto; de lá vai ao chat do NOC.
+  Future<void> enviarDiagnostico(String chamadoId, DiagnosticoDoAparelho diagnostico) async {
+    await _chamar('POST', '/tickets/$chamadoId/diagnostico', corpo: diagnostico.paraJson());
+  }
+
   /// Baixa [bytes] do servidor e avisa [aoReceber] a cada pedaço que chega.
   ///
   /// Fora do `_enviar` de propósito: aqui o corpo não é JSON, e ler 25 MB inteiros

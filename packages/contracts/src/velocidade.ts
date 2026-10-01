@@ -31,3 +31,45 @@ export const uploadDeVelocidade = z.object({
   bytes: z.number().int().nonnegative(),
 });
 export type UploadDeVelocidade = z.infer<typeof uploadDeVelocidade>;
+
+/**
+ * Retrato da conexão do celular no momento em que o cliente abre um chamado de
+ * suporte, para o atendente do NOC não começar por "está no Wi-Fi ou no 4G?".
+ *
+ * O app mede sozinho logo depois de abrir o chamado (o cliente é avisado no
+ * formulário) e manda uma vez. Pedaço que o aparelho não deu vem `null`, e `avisos`
+ * diz por quê — o atendente não pede de novo a localização que o cliente negou.
+ */
+export const diagnosticoDoAparelho = z.object({
+  medidoEm: z.string().datetime({ offset: true }),
+  conexao: z.enum(['wifi', 'movel', 'cabo', 'sem_conexao', 'desconhecida']),
+  /** Nome da rede Wi-Fi. O Android só entrega com permissão de localização. */
+  redeWifi: z.string().trim().max(64).nullable(),
+  /** Operadora dos dados móveis (a da rede, não a do chip: no roaming é outra). */
+  operadora: z.string().trim().max(64).nullable(),
+  /** Mesmo cálculo do cartão "Meu Wi-Fi": o pedido saiu da rede da UpDown? */
+  naRedeDaUpdown: z.boolean().nullable(),
+  localizacao: z
+    .object({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      precisaoMetros: z.number().nonnegative().max(1_000_000),
+    })
+    .nullable(),
+  velocidade: z
+    .object({
+      downloadMbps: z.number().nonnegative().max(100_000),
+      uploadMbps: z.number().nonnegative().max(100_000),
+      pingMs: z.number().int().nonnegative().max(60_000),
+      jitterMs: z.number().int().nonnegative().max(60_000),
+      servidor: z.string().max(200),
+    })
+    .nullable(),
+  /**
+   * `localizacao_negada`, `localizacao_desligada`, `localizacao_sem_sinal`,
+   * `teste_falhou`, `teste_sem_conexao`. Texto curto e não enum: versão nova do app
+   * com aviso novo não pode ter o diagnóstico inteiro recusado por isso.
+   */
+  avisos: z.array(z.string().max(40)).max(10),
+});
+export type DiagnosticoDoAparelho = z.infer<typeof diagnosticoDoAparelho>;

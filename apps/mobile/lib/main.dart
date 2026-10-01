@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'dados/api.dart';
 import 'dados/armazenamento.dart';
+import 'dados/diagnostico_do_aparelho.dart';
 import 'dados/fila_local.dart';
 import 'dados/notificacoes.dart';
 import 'dados/ws.dart';
@@ -75,6 +76,10 @@ class _AppDoAssinanteState extends State<AppDoAssinante> {
         ChangeNotifierProvider(create: (_) => AutoatendimentoEstado(api: _api)),
         ChangeNotifierProvider(create: (_) => ClubeEstado(api: _api)),
         ChangeNotifierProvider(create: (_) => VelocidadeEstado()),
+        // Diagnóstico ao abrir chamado de suporte; o teste dele vira o "último" da home.
+        Provider<Diagnosticador>(
+          create: (ctx) => Diagnosticador(_api, aoMedir: ctx.read<VelocidadeEstado>().guardar),
+        ),
         ChangeNotifierProvider(create: (_) => ConexaoEstado(api: _api)),
         ChangeNotifierProvider(create: (_) => ServicosEstado(api: _api)),
       ],

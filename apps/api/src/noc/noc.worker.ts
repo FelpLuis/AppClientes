@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { SincronizacaoParaNoc } from '@updown/contracts';
+import { diagnosticoDoAparelho, type SincronizacaoParaNoc } from '@updown/contracts';
 import { decryptOptional } from '@updown/db';
 import { ATOR_SISTEMA, comContexto } from '../comum/contexto';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
@@ -88,6 +88,9 @@ export class NocWorker {
             .map((a) => ({ id: a.id, mime: a.mime, tamanhoBytes: Number(a.sizeBytes) })),
           criadaEm: m.createdAt.toISOString(),
         })),
+        // Vai em toda sincronização, não só na que o trouxe: chegando antes da
+        // conversa existir lá, ou numa resposta perdida, a próxima repõe.
+        diagnostico: diagnosticoDoAparelho.safeParse(chamado.deviceDiagnostic).data ?? null,
       } satisfies SincronizacaoParaNoc;
     });
   }
