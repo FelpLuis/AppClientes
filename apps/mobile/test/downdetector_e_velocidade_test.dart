@@ -1,13 +1,11 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:updown_assinante/dados/api.dart';
 import 'package:updown_assinante/dados/armazenamento.dart';
+import 'package:updown_assinante/dados/erros.dart';
 import 'package:updown_assinante/dados/fila_local.dart';
 import 'package:updown_assinante/dados/medidor_de_velocidade.dart';
 import 'package:updown_assinante/dados/ws.dart';
@@ -97,8 +95,11 @@ List<Map<Object?, Object?>> _interceptarNavegador() {
 
 /// Medidor que devolve um resultado pronto: a tela é o que se testa aqui, não a rede.
 class _MedidorPronto extends MedidorDeVelocidade {
-  _MedidorPronto(super.api, this.resultado);
+  _MedidorPronto(this.resultado, {super.variasConexoes});
   final ResultadoDoTeste resultado;
+
+  @override
+  Future<String?> consultarIp() async => '203.0.113.7';
 
   @override
   Future<ResultadoDoTeste?> medir(void Function(ProgressoDoTeste) aoProgredir) async {
@@ -113,44 +114,42 @@ class _MedidorPronto extends MedidorDeVelocidade {
   }
 }
 
+/// A tela com o medidor pronto; guarda com quantas conexões cada teste foi pedido.
+TelaVelocidade _tela(ResultadoDoTeste resultado, {List<bool>? pedidos}) => TelaVelocidade(
+      fabrica: ({required variasConexoes}) {
+        pedidos?.add(variasConexoes);
+        return _MedidorPronto(resultado, variasConexoes: variasConexoes);
+      },
+    );
+
+Future<void> _iniciar(WidgetTester tester) async {
+  await tester.tap(find.text('INICIAR'));
+  await tester.pumpAndSettle();
+}
+
 ResultadoDoTeste _resultado({double down = 290, double up = 140}) => ResultadoDoTeste(
       pingMs: 7,
       jitterMs: 1,
       downloadMbps: down,
       uploadMbps: up,
-      servidor: 'api.updown.com.br',
+      servidor: 'speedtest.updowntelecom.com.br (Speedtest Ookla)',
       medidoEm: DateTime.now(),
+      latenciaDownloadMs: 18,
+      latenciaUploadMs: 31,
+      ip: '203.0.113.7',
+      serieDownload: [100, 250, 290],
+      serieUpload: [80, 140],
     );
 
 void main() {
   group('home', () {
-    testWidgets('abre na ordem pedida: atalhos (resolver, faturas), Meu Wi-Fi, Downdetector, velocidade, sorteio', (tester) async {
-      await _montar(tester, (_) => const Scaffold(body: TelaInicio()), extras: {
-        'GET /raffles/current': {
-          'id': '55555555-5555-4555-8555-555555555555',
-          'titulo': 'Sorteio de setembro',
-          'premio': '1 ano de internet grátis',
-          'sorteioEm': DateTime.now().add(const Duration(days: 11)).toIso8601String(),
-          'bilhetes': 2,
-          'valendo': false,
-          'motivoSemBilhete': null,
-        },
-      });
+    testWidgets('o atalho "Verificar Downdetector" abre o status dos apps', (tester) async {
+      await _montar(tester, (_) => const Scaffold(body: TelaInicio()));
 
-      final y = [
-        find.text('Resolver sozinho'),
-        find.text('MEU WI-FI'),
-        find.text('Caiu para todo mundo?'),
-        find.text('Teste de velocidade'),
-        find.text('Sorteio de setembro'),
-      ].map((f) {
-        expect(f, findsOneWidget);
-        return tester.getTopLeft(f).dy;
-      }).toList();
+      await tester.tap(find.text('Verificar Downdetector'));
+      await tester.pumpAndSettle();
 
-      for (var i = 1; i < y.length; i++) {
-        expect(y[i], greaterThan(y[i - 1]), reason: 'fora de ordem na posição $i');
-      }
+      expect(find.byType(TelaServicos), findsOneWidget);
     });
   });
 
@@ -246,8 +245,49 @@ void main() {
   });
 
   group('teste de velocidade', () {
+    testWidgets('abre como o site: botão INICIAR, IP e servidor, sem medir sozinho', (tester) async {
+      final pedidos = <bool>[];
+      await _montar(tester, (_) => _tela(_resultado(), pedidos: pedidos));
+
+      expect(find.text('INICIAR'), findsOneWidget);
+      expect(find.text('203.0.113.7'), findsOneWidget);
+      expect(find.text('UPDOWN TELECOM'), findsOneWidget);
+      expect(find.text('Cubatão'), findsOneWidget);
+      // Só a consulta do IP criou medidor; nenhum teste começou.
+      expect(pedidos, [true]);
+      expect(find.text('DOWNLOAD'), findsNothing);
+    });
+
+    testWidgets('depois do teste mostra ping, download, upload e as latências do site', (tester) async {
+      await _montar(tester, (_) => _tela(_resultado()));
+      await _iniciar(tester);
+
+      expect(find.text('PING'), findsOneWidget);
+      expect(find.text('DOWNLOAD'), findsOneWidget);
+      expect(find.text('UPLOAD'), findsOneWidget);
+      // Duas casas e vírgula, como o site mostra (com ponto).
+      expect(find.text('290,00'), findsOneWidget);
+      expect(find.text('140,00'), findsOneWidget);
+      expect(find.text('18 ms'), findsOneWidget);
+      expect(find.text('31 ms'), findsOneWidget);
+      // O botão volta, para testar de novo.
+      expect(find.text('INICIAR'), findsOneWidget);
+    });
+
+    testWidgets('"Uma" conexão chega ao medidor', (tester) async {
+      final pedidos = <bool>[];
+      await _montar(tester, (_) => _tela(_resultado(), pedidos: pedidos));
+
+      await tester.tap(find.text('Uma'));
+      await tester.pumpAndSettle();
+      await _iniciar(tester);
+
+      expect(pedidos.last, isFalse);
+    });
+
     testWidgets('dentro do contratado diz que o plano está chegando', (tester) async {
-      await _montar(tester, (api) => TelaVelocidade(medidor: _MedidorPronto(api, _resultado())));
+      await _montar(tester, (_) => _tela(_resultado()));
+      await _iniciar(tester);
 
       expect(find.text('A velocidade do seu plano está chegando'), findsOneWidget);
       expect(find.textContaining('290 de 300 Mega (97%)'), findsOneWidget);
@@ -255,7 +295,8 @@ void main() {
     });
 
     testWidgets('abaixo do contratado explica o Wi-Fi e oferece reiniciar', (tester) async {
-      await _montar(tester, (api) => TelaVelocidade(medidor: _MedidorPronto(api, _resultado(down: 120))));
+      await _montar(tester, (_) => _tela(_resultado(down: 120)));
+      await _iniciar(tester);
 
       expect(find.text('Abaixo do que você contratou'), findsOneWidget);
       expect(find.textContaining('120 de 300 Mega (40%)'), findsOneWidget);
@@ -263,98 +304,152 @@ void main() {
       expect(find.text('Reiniciar o aparelho'), findsOneWidget);
     });
 
-    testWidgets('o resultado fica guardado para a home', (tester) async {
-      await _montar(tester, (api) => TelaVelocidade(medidor: _MedidorPronto(api, _resultado())));
+    testWidgets('o resultado fica guardado para a home, com as latências', (tester) async {
+      await _montar(tester, (_) => _tela(_resultado()));
+      await _iniciar(tester);
 
       final estado = tester.element(find.byType(TelaVelocidade)).read<VelocidadeEstado>();
       expect(estado.ultimo?.downloadMbps, 290);
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('velocidade.ultimo'), contains('"down":290'));
+      expect(prefs.getString('velocidade.ultimo'), allOf(contains('"down":290'), contains('"pingDown":18')));
     });
   });
 
-  group('medidor', () {
-    test('mede ping, download e upload contra o servidor', () async {
-      final rede = _RedeDeVelocidade();
-      final api = Api(armazenamento: ArmazenamentoEmMemoria(), cliente: rede);
-      await api.definirSessao(sessaoDeTeste());
+  group('medidor (protocolo do Speedtest)', () {
+    MedidorDeVelocidade medidor(
+      _OoklaDeMentira ookla, {
+      Duration download = const Duration(milliseconds: 120),
+      bool variasConexoes = true,
+    }) =>
+        MedidorDeVelocidade(
+          servidor: Uri.parse('wss://speedtest.teste:8080/ws'),
+          abrir: ookla.abrir,
+          variasConexoes: variasConexoes,
+          intervaloDaSonda: const Duration(milliseconds: 10),
+          duracaoDownload: download,
+          duracaoUpload: const Duration(milliseconds: 120),
+          aquecimento: const Duration(milliseconds: 20),
+          amostrasDePing: 3,
+        );
 
+    test('por padrão mede no servidor Speedtest da UpDown', () {
+      expect(MedidorDeVelocidade().servidor.toString(), 'wss://speedtest.updowntelecom.com.br:8080/ws');
+    });
+
+    test('mede ping, download e upload em várias conexões e fecha todas no fim', () async {
+      final ookla = _OoklaDeMentira();
       final fases = <FaseDoTeste>{};
-      final resultado = await MedidorDeVelocidade(
-        api,
-        duracaoDownload: const Duration(milliseconds: 120),
-        duracaoUpload: const Duration(milliseconds: 120),
-        aquecimento: const Duration(milliseconds: 20),
-        amostrasDePing: 3,
-      ).medir((p) => fases.add(p.fase));
+      final resultado = await medidor(ookla).medir((p) => fases.add(p.fase));
 
       expect(resultado, isNotNull);
       expect(resultado!.downloadMbps, greaterThan(0));
       expect(resultado.uploadMbps, greaterThan(0));
-      expect(resultado.servidor, 'api.updown.com.br');
+      expect(resultado.servidor, 'speedtest.teste (Speedtest Ookla)');
       expect(fases, containsAll(FaseDoTeste.values));
-      // O upload manda bytes crus, não JSON — senão o servidor não conta nada.
-      expect(
-        rede.uploads.every((r) => r.headers['content-type'] == 'application/octet-stream'),
-        isTrue,
-      );
-      expect(rede.uploads, isNotEmpty);
+      // O aperto de mão do protocolo vem antes de tudo, e só uma vez.
+      expect(ookla.comandos.first, 'HI');
+      expect(ookla.comandos.where((c) => c == 'HI'), hasLength(1));
+      expect(ookla.comandos, containsAll(['PING', 'DOWNLOAD']));
+      // Uma conexão só não enche um link rápido.
+      expect(ookla.canais.length, greaterThan(1));
+      expect(ookla.uploads, isNotEmpty);
+      // Acima de ~4 MB o servidor da UpDown derruba a conexão.
+      expect(ookla.uploads.every((n) => n <= 4 * 1024 * 1024), isTrue);
+      expect(ookla.canais.every((c) => c.fechado), isTrue);
+      // Os dados do site: IP, ping com a linha cheia e o gráfico de cada fase.
+      expect(resultado.ip, '203.0.113.9');
+      expect(resultado.latenciaDownloadMs, isNotNull);
+      expect(resultado.latenciaUploadMs, isNotNull);
+      expect(resultado.serieDownload, isNotEmpty);
+      expect(resultado.serieUpload, isNotEmpty);
+      expect(resultado.variasConexoes, isTrue);
     });
 
-    test('cancelar para o teste sem resultado', () async {
-      final rede = _RedeDeVelocidade();
-      final api = Api(armazenamento: ArmazenamentoEmMemoria(), cliente: rede);
-      await api.definirSessao(sessaoDeTeste());
+    test('"uma conexão" mede com uma só, além da do ping', () async {
+      final ookla = _OoklaDeMentira();
+      final resultado = await medidor(ookla, variasConexoes: false).medir((_) {});
 
-      final medidor = MedidorDeVelocidade(
-        api,
-        duracaoDownload: const Duration(seconds: 30),
-        aquecimento: const Duration(milliseconds: 10),
-        amostrasDePing: 1,
-      );
-      final emCurso = medidor.medir((p) {
-        if (p.fase == FaseDoTeste.download) medidor.cancelar();
+      expect(resultado!.variasConexoes, isFalse);
+      expect(ookla.canais, hasLength(2));
+    });
+
+    test('consulta o IP antes do teste e fecha a conexão', () async {
+      final ookla = _OoklaDeMentira();
+      expect(await medidor(ookla).consultarIp(), '203.0.113.9');
+      expect(ookla.canais.single.fechado, isTrue);
+    });
+
+    test('cancelar para o teste sem resultado e fecha as conexões', () async {
+      final ookla = _OoklaDeMentira();
+      final m = medidor(ookla, download: const Duration(seconds: 30));
+      final emCurso = m.medir((p) {
+        if (p.fase == FaseDoTeste.download) m.cancelar();
       });
       expect(await emCurso.timeout(const Duration(seconds: 5)), isNull);
+      expect(ookla.canais.every((c) => c.fechado), isTrue);
+    });
+
+    test('servidor que não fala Speedtest vira mensagem em português, não erro cru', () async {
+      final ookla = _OoklaDeMentira(ola: 'HTTP/1.1 500 Internal Server Error');
+      await expectLater(
+        medidor(ookla).medir((_) {}),
+        throwsA(isA<ErroDaApi>()
+            .having((e) => e.codigo, 'codigo', 'servidor_do_teste')
+            .having((e) => e.mensagem, 'mensagem', contains('servidor do teste de velocidade'))),
+      );
+      expect(ookla.canais.every((c) => c.fechado), isTrue);
     });
   });
 }
 
-/// Servidor de velocidade de mentira: ping em JSON, download com os bytes pedidos
-/// (em pedaços, como a rede entrega) e upload que conta o corpo.
-class _RedeDeVelocidade extends http.BaseClient {
-  final List<http.BaseRequest> uploads = [];
+/// Servidor Speedtest de mentira, com o protocolo da Ookla: `HI`, `PING`,
+/// `DOWNLOAD <n>` (devolve n bytes) e `UPLOAD <n> 0` (o bloco inteiro, com o comando
+/// no começo, tem n bytes; responde `OK`).
+class _OoklaDeMentira {
+  _OoklaDeMentira({this.ola = 'HELLO 2.11 (2.11.5) teste'});
+
+  final String ola;
+  final List<String> comandos = [];
+  final List<int> uploads = [];
+  final List<_CanalDeMentira> canais = [];
+
+  Future<CanalDeMedida> abrir(Uri servidor) async {
+    final canal = _CanalDeMentira(this);
+    canais.add(canal);
+    return canal;
+  }
+}
+
+class _CanalDeMentira implements CanalDeMedida {
+  _CanalDeMentira(this.servidor);
+
+  final _OoklaDeMentira servidor;
+  bool fechado = false;
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+  Future<Object> pedir(Object comando) async {
     await Future<void>.delayed(const Duration(milliseconds: 2));
-    switch (request.url.path) {
-      case '/velocidade/ping':
-        return _json({
-          'servidor': 'api.updown.com.br',
-          'maximoDownloadBytes': 1 << 20,
-          'maximoUploadBytes': 1 << 20,
-        });
-      case '/velocidade/download':
-        final bytes = int.parse(request.url.queryParameters['bytes']!);
-        return http.StreamedResponse(
-          Stream.fromIterable([
-            for (var i = 0; i < bytes; i += 16384) List<int>.filled((bytes - i).clamp(0, 16384), 0),
-          ]),
-          200,
-        );
-      case '/velocidade/upload':
-        uploads.add(request);
-        final corpo = await request.finalize().toBytes();
-        return _json({'bytes': corpo.length});
+    if (fechado) throw ErroDaApi.semRede(detalhe: 'fechada');
+    if (comando is String) {
+      final partes = comando.split(' ');
+      servidor.comandos.add(partes.first);
+      return switch (partes.first) {
+        'HI' => servidor.ola,
+        'GETIP' => 'YOURIP 203.0.113.9\n',
+        'PING' => 'PONG ${partes[1]}\n',
+        'DOWNLOAD' => Uint8List(int.parse(partes[1])),
+        _ => throw StateError('comando desconhecido: $comando'),
+      };
     }
-    return _json({'codigo': 'nao_encontrado', 'mensagem': 'rota'}, 404);
+    final bloco = comando as Uint8List;
+    final cabecalho = String.fromCharCodes(bloco.take(32)).split('\n').first.split(' ');
+    expect(cabecalho.first, 'UPLOAD');
+    expect(int.parse(cabecalho[1]), bloco.length, reason: 'o tamanho anunciado inclui o comando');
+    servidor.uploads.add(bloco.length);
+    return 'OK ${bloco.length} 123\n';
   }
 
-  http.StreamedResponse _json(Object corpo, [int status = 200]) => http.StreamedResponse(
-        Stream.value(utf8.encode(jsonEncode(corpo))),
-        status,
-        headers: {'content-type': 'application/json'},
-      );
+  @override
+  void fechar() => fechado = true;
 }

@@ -280,7 +280,9 @@ class _TelaNovaConversaState extends State<TelaNovaConversa> {
                 child: Text(
                   'Para agilizar, ao enviar o app testa a velocidade da sua internet e '
                   'manda ao atendente junto com o nome do Wi-Fi (ou a operadora, se '
-                  'estiver no 4G) e a localização do celular. Leva uns 15 segundos.',
+                  'estiver no 4G) e a localização do celular. Leva uns 15 segundos. '
+                  'Com a conversa aberta, repete a cada 20 segundos (no 4G, sem o teste de '
+                  'velocidade, para não gastar seu pacote de dados).',
                   style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant, height: 1.35),
                 ),
               ),

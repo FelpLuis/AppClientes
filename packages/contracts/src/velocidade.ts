@@ -73,3 +73,32 @@ export const diagnosticoDoAparelho = z.object({
   avisos: z.array(z.string().max(40)).max(10),
 });
 export type DiagnosticoDoAparelho = z.infer<typeof diagnosticoDoAparelho>;
+
+/**
+ * Leitura que o app repete a cada 20 s enquanto o cliente está na conversa de um
+ * chamado de suporte aberto: o atendente vê na hora quando o celular larga o Wi-Fi e
+ * cai no 4G, para onde ele foi e quanto a internet está entregando agora. Se é a rede
+ * da UpDown, quem diz é a API, pelo IP do próprio pedido.
+ *
+ * `velocidade` só vem no Wi-Fi/cabo: no 4G um teste a cada 20 s acabaria com o pacote
+ * do cliente. `localizacao` só vem se a permissão já foi dada na abertura. Os dois são
+ * opcionais porque o APK que só lia a rede manda sem eles.
+ */
+export const conexaoDoAparelho = diagnosticoDoAparelho
+  .pick({
+    medidoEm: true,
+    conexao: true,
+    redeWifi: true,
+    operadora: true,
+  })
+  .extend({
+    localizacao: diagnosticoDoAparelho.shape.localizacao.optional(),
+    velocidade: diagnosticoDoAparelho.shape.velocidade.optional(),
+  });
+export type ConexaoDoAparelho = z.infer<typeof conexaoDoAparelho>;
+
+/** A leitura como fica guardada no chamado e vai ao NOC: com o veredito da API. */
+export const conexaoAtualDoAparelho = conexaoDoAparelho.extend({
+  naRedeDaUpdown: z.boolean().nullable(),
+});
+export type ConexaoAtualDoAparelho = z.infer<typeof conexaoAtualDoAparelho>;

@@ -28,6 +28,10 @@ class VelocidadeEstado extends ChangeNotifier {
         uploadMbps: (j['up'] as num).toDouble(),
         servidor: j['servidor'] as String,
         medidoEm: DateTime.parse(j['em'] as String),
+        // Ausentes no que foi guardado antes da tela no formato do speedtest.net.
+        latenciaDownloadMs: j['pingDown'] as int?,
+        latenciaUploadMs: j['pingUp'] as int?,
+        variasConexoes: j['varias'] as bool? ?? true,
       );
       notifyListeners();
     } catch (_) {
@@ -49,6 +53,9 @@ class VelocidadeEstado extends ChangeNotifier {
           'up': resultado.uploadMbps,
           'servidor': resultado.servidor,
           'em': resultado.medidoEm.toIso8601String(),
+          'pingDown': resultado.latenciaDownloadMs,
+          'pingUp': resultado.latenciaUploadMs,
+          'varias': resultado.variasConexoes,
         }),
       );
     } catch (_) {

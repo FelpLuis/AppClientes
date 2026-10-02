@@ -25,6 +25,30 @@ O app não abre conversa nova pela home; conversas já abertas seguem acessívei
 "Suas conversas em aberto". O backend (`POST /tickets`) não mudou. Indique e ganhe
 continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 
+**Mudança fora de sessão (02/10/2026) — home enxuta e "Status da minha conexão":**
+
+- **Home** ficou só com: saudação + nome do assinante (sem o ícone de usuário), selo
+  empresarial no CNPJ, situação da conexão e plano, a grade de atalhos e as campanhas
+  ativas. Saíram da home: "Suas conversas em aberto" (o atalho Atendimento mantém o
+  contador de não lidas), "Sua conexão" (Meu Wi-Fi, Downdetector, velocidade),
+  "Vantagens" (sorteio) e o rodapé de auditoria. `CartaoDoDowndetector` e
+  `CartaoDeVelocidade` (`rede/cartoes_da_home.dart`) ficaram sem uso na home.
+- **Atalhos novos** (agora 10): **Status da minha conexão** (turquesa) e **Verificar
+  Downdetector** (magenta, abre `TelaServicos`).
+- **Tela `TelaMinhaConexao`** (`rede/tela_minha_conexao.dart`): o "Meu Wi-Fi" no topo
+  (Wi-Fi da UpDown / outra rede / 4G) e os dados da rede em uso. Wi-Fi: nome, sinal em
+  palavras + dBm, faixa e canal, velocidade do link, IP local, gateway, máscara, IPv6,
+  BSSID. Dados móveis: operadora, 4G/5G, sinal (barras + dBm), roaming. Os dois: IP
+  público (pelo servidor de velocidade). Só entra o que o sistema contou. O nome do
+  Wi-Fi sem permissão de localização vira botão "Permitir e ver o nome" — a tela nunca
+  pede sozinha. Sinal fraco/regular mostra dica. Relê sozinha quando o celular troca de rede.
+- Android: método novo `detalhes` no canal `br.com.updown/rede` (`MainActivity.kt`),
+  sem permissão nova (WifiManager + `TelephonyManager.signalStrength`; geração só no
+  Android 10+). Leitor em `dados/detalhes_da_rede.dart`.
+- Verificado: `flutter analyze` limpo, **141** testes (7 novos em
+  `minha_conexao_test.dart`, 3 da home trocados), `flutter build apk --debug` ok.
+  **Falta ver no aparelho** os valores reais de sinal/faixa/operadora.
+
 **Mudança fora de sessão (30/09/2026) — tela "Caiu para todo mundo?" com status real dos apps:**
 
 - Pedido: tela como o "Downdetector" do modelo, com os logos e o status de cada app.
@@ -1690,3 +1714,81 @@ nesta máquina) e o push chegando de verdade — depende do projeto Firebase.
 - Verificado: `flutter analyze` limpo, `flutter test` 121/121, `flutter build apk --debug`
   ok, typecheck da API ok, teste do contrato 5/5. **Não verificado:** migration 022 e e2e
   (Docker), e o fluxo num celular de verdade (permissão, SSID, operadora).
+
+**Mesmo dia, depois — conexão ao vivo (01/10/2026):** pedido do usuário: o tipo de conexão
+é relido a cada 15 s. `VigiaDeConexao` (em `diagnostico_do_aparelho.dart`) roda na
+`TelaConversa` de chamado de suporte aberto, só em primeiro plano, sem pedir permissão
+nem medir velocidade, e manda `POST /tickets/:id/conexao`. A API diz se é a rede da UpDown
+pelo IP do próprio pedido (sem o GET `/velocidade/origem`, que tem limite de 120/h),
+guarda em `tickets.device_connection` (migration 023) e só leva ao NOC quando muda ou a
+cada minuto (`deveEncaminharConexao`). Verificado: typecheck, vitest das rotas novas,
+`flutter analyze` limpo, `flutter test` 125/125. **Não verificado:** migration 023 e o vigia
+num celular de verdade.
+
+**Mesmo dia — tudo a cada 20 s (01/10/2026):** pedido do usuário: o painel do NOC tem que se
+atualizar a cada 20 s, inclusive a velocidade. O vigia passou de 15 para 20 s e a leitura
+(`lerConexao`) agora traz também a localização (só com a permissão já dada, sem diálogo) e,
+**só no Wi-Fi/cabo**, um teste curto (3 s de download, 2 s de upload, várias conexões). No 4G
+não mede: o usuário escolheu essa opção quando apresentei o custo (10–50 MB por teste).
+`conexaoDoAparelho` ganhou `localizacao`/`velocidade` opcionais (APK antigo continua
+válido), e a API leva cada leitura ao NOC (piso de 15 s em `deveEncaminharConexao`). O aviso
+do formulário de abertura diz ao cliente que o teste se repete com a conversa aberta.
+
+**Mesmo dia — o teste de velocidade passa a ser o Speedtest da Ookla (01/10/2026):** pedido do
+usuário: o teste do app tem que ser o servidor OoklaServer da UpDown
+(`speedtest.updowntelecom.com.br:8080`, Cubatão, versão 2.11.5, o mesmo do speedtest.net).
+
+- **O servidor não fala HTTP** (500 em `/hello`, `/download`, `/speedtest/*`): o modo HTTP
+  antigo está desligado nele. Ele fala o protocolo do Speedtest por **WebSocket seguro** em
+  `wss://…:8080/ws`, o mesmo do speedtest.net no navegador: `HI` → `HELLO`, `PING` → `PONG`,
+  `DOWNLOAD n` → uma mensagem binária de n bytes, `UPLOAD n 0` + bloco (n bytes ao todo,
+  comando incluído) → `OK`. Funciona igual no APK (`dart:io`) e na web.
+- O que o servidor exige, conferido em 01/10: **`User-Agent` no aperto de mão** (sem ele,
+  derruba; o navegador e o `dart:io` mandam), **nenhuma restrição de origem**, download
+  de 25 e 50 MB por pedido aceito, e **upload acima de ~4 MB por mensagem derruba a
+  conexão** (4,19 MB passa, 8 MB não). O app usa no máximo 4 MB.
+- `MedidorDeVelocidade` reescrito sobre `CanalDeMedida` (WebSocket): 6 conexões no
+  download, 4 no upload, abertas **antes** do relógio (o TLS não conta como velocidade),
+  mesmo descarte do 1º segundo e mesmo ajuste de tamanho. Cancelar fecha as conexões na
+  hora. Endereço em `Ambiente.speedtestUrl` (`--dart-define=SPEEDTEST_URL=` troca).
+  Servidor fora ou que não responde `HELLO`: erro `servidor_do_teste` em português.
+- O diagnóstico do chamado (NOC) usa o mesmo medidor; o campo `servidor` passa a dizer
+  `speedtest.updowntelecom.com.br (Speedtest Ookla)`.
+- O app não chama mais `/velocidade/ping|download|upload`. **As rotas continuam na API**
+  enquanto houver APK antigo instalado usando-as; podem sair depois que todos atualizarem.
+- Verificado: medidor real rodado desta máquina contra o servidor (ping 2 ms, 95 Mbps de
+  download e 95 de upload em 15 s); aperto de mão e DOWNLOAD/UPLOAD pelo WebSocket do
+  navegador; `flutter analyze` limpo; `flutter test` 127/127 (4 novos com um servidor
+  Speedtest de mentira). **Não verificado:** num celular de verdade.
+- `TODO(negócio)`: confirmar nos termos de hospedagem do OoklaServer que medir a partir
+  de um app próprio (que não é o da Ookla) é permitido. O caminho oficial seria o SDK da
+  Ookla, que depende de contrato.
+
+**Mesmo dia — tela de velocidade no formato do speedtest.net (01/10/2026):** pedido do usuário:
+"o front e os dados iguais ao site do Speedtest".
+
+- **Dados novos, os mesmos que o site mostra:** ping e jitter com a linha parada, **ping
+  durante o download e durante o upload** (uma conexão separada segue pingando a cada
+  200 ms enquanto as outras enchem a linha), IP (`GETIP` do próprio servidor), servidor
+  "UPDOWN TELECOM – Cubatão" (nome conferido no speedtest.net em 01/10) e **Conexões:
+  Várias | Uma** (o Multi/Single do site). Gráfico da velocidade de cada fase.
+- **Tela** (`tela_velocidade.dart`): fundo azul-noite, botão redondo **INICIAR** (o teste
+  não começa mais sozinho ao abrir, como no site), ponteiro com a escala do site
+  (0, 5, 10, 50, 100, 250, 500, 750, 1000), placar PING/DOWNLOAD/UPLOAD com duas casas
+  decimais e gráfico, faixa de latências, provedor + IP e servidor embaixo. Ciano no
+  download e roxo no upload, que são as cores da própria marca UpDown. Comparação com o
+  plano, aviso de 4G e "Reiniciar o aparelho" continuam.
+- **Sem o logo e sem o nome "Speedtest" como marca da tela.** O rodapé do speedtest.net
+  diz que Ookla® e Speedtest® só podem ser usados com autorização escrita. A tela segue o
+  formato e diz qual servidor mediu, mas não se apresenta como o produto deles.
+- O provedor só aparece como "UpDown Telecom" quando a API confirma a rede da UpDown;
+  sem as faixas (`REDE_UPDOWN_CIDRS` ainda vazio), aparece "Sua conexão" + IP. O site
+  descobre o provedor por GeoIP, que nós não temos.
+- **A tela agora mostra o IP**, ao contrário do cartão "Meu Wi-Fi", que de propósito não
+  mostra (§ entrada de 25/09). Pedido explícito: o site mostra.
+- O último teste guardado no aparelho ganhou as latências e o modo de conexão. O
+  diagnóstico do chamado (NOC) continua mandando só os campos do contrato atual.
+- Verificado no navegador (vitrine temporária com API de mentira e **medida real** contra
+  o servidor de Cubatão): 94,47 Mbps de download e 94,55 de upload, ping de 2 ms parado,
+  12 ms baixando e 161 ms enviando (a fila do upload enche; é dado real desta máquina).
+  `flutter analyze` limpo, `flutter test` 133/133. **Não verificado:** num celular.

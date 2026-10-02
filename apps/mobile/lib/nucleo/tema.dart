@@ -58,6 +58,8 @@ class NocTokens {
   static const Color atalhoLaranja = Color(0xFFC2560C);
   static const Color atalhoVermelho = Color(0xFFD1344A);
   static const Color atalhoMarinho = Color(0xFF1F3A8A);
+  static const Color atalhoTurquesa = Color(0xFF0B7285);
+  static const Color atalhoMagenta = Color(0xFFB0247A);
 
   static const Color bgLight = Color(0xFFEEF3F9);
   static const Color surface2Light = Color(0xFFF5F8FC);

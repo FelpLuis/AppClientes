@@ -119,6 +119,26 @@ enum Canal {
   String paraJson() => valor;
 }
 
+enum ConexaoDoAparelhoConexao {
+  wifi('wifi'),
+  movel('movel'),
+  cabo('cabo'),
+  semConexao('sem_conexao'),
+  desconhecida('desconhecida');
+
+  const ConexaoDoAparelhoConexao(this.valor);
+  final String valor;
+
+  static ConexaoDoAparelhoConexao deJson(String valor) => values.firstWhere(
+        (e) => e.valor == valor,
+        // Valor novo vindo do servidor nao pode derrubar o app: cai no primeiro e o
+        // chamador decide o que fazer. A alternativa seria uma excecao no meio da tela.
+        orElse: () => values.first,
+      );
+
+  String paraJson() => valor;
+}
+
 enum ConsultaDoClubeCategoria {
   alimentacao('alimentacao'),
   saude('saude'),
@@ -1381,6 +1401,59 @@ class ComprometerSorteio {
   }) =>
       ComprometerSorteio(
         confirmado: confirmado ?? this.confirmado,
+      );
+}
+
+class ConexaoDoAparelho {
+  const ConexaoDoAparelho({
+    required this.medidoEm,
+    required this.conexao,
+    this.redeWifi,
+    this.operadora,
+    this.localizacao,
+    this.velocidade,
+  });
+
+  final DateTime medidoEm;
+  final ConexaoDoAparelhoConexao conexao;
+  final String? redeWifi;
+  final String? operadora;
+  final DiagnosticoDoAparelhoLocalizacao? localizacao;
+  final DiagnosticoDoAparelhoVelocidade? velocidade;
+
+  factory ConexaoDoAparelho.deJson(Map<String, dynamic> json) => ConexaoDoAparelho(
+        medidoEm: DateTime.parse(json['medidoEm'] as String),
+        conexao: ConexaoDoAparelhoConexao.deJson(json['conexao'] as String),
+        redeWifi: json['redeWifi'] == null ? null : json['redeWifi'] as String,
+        operadora: json['operadora'] == null ? null : json['operadora'] as String,
+        localizacao: json['localizacao'] == null ? null : DiagnosticoDoAparelhoLocalizacao.deJson(json['localizacao'] as Map<String, dynamic>),
+        velocidade: json['velocidade'] == null ? null : DiagnosticoDoAparelhoVelocidade.deJson(json['velocidade'] as Map<String, dynamic>),
+      );
+
+  Map<String, dynamic> paraJson() => <String, dynamic>{
+        'medidoEm': medidoEm.toIso8601String(),
+        'conexao': conexao.paraJson(),
+        'redeWifi': redeWifi == null ? null : redeWifi!,
+        'operadora': operadora == null ? null : operadora!,
+        'localizacao': localizacao == null ? null : localizacao!.paraJson(),
+        'velocidade': velocidade == null ? null : velocidade!.paraJson(),
+      };
+
+  ConexaoDoAparelho copiarCom({
+    DateTime? medidoEm,
+    ConexaoDoAparelhoConexao? conexao,
+    String? redeWifi,
+    String? operadora,
+    DiagnosticoDoAparelhoLocalizacao? localizacao,
+    DiagnosticoDoAparelhoVelocidade? velocidade,
+  }) =>
+      ConexaoDoAparelho(
+        medidoEm: medidoEm ?? this.medidoEm,
+        conexao: conexao ?? this.conexao,
+        redeWifi: redeWifi ?? this.redeWifi,
+        operadora: operadora ?? this.operadora,
+        localizacao: localizacao ?? this.localizacao,
+        velocidade: velocidade ?? this.velocidade,
       );
 }
 

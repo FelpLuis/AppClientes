@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:geolocator/geolocator.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 
@@ -33,14 +34,18 @@ class ColetorDeDiagnostico {
     Future<String?> Function()? nomeDoWifi,
     Future<String?> Function()? operadora,
     Future<ResultadoDoTeste?> Function({required bool noMovel})? medir,
+    Future<DiagnosticoDoAparelhoLocalizacao?> Function()? localizarSemPedir,
+    Future<ResultadoDoTeste?> Function()? medirAoVivo,
     DateTime Function()? agora,
     bool? naWeb,
-  })  : _consultarRede = consultarRede ?? Connectivity().checkConnectivity,
-        _localizar = localizar ?? _localizarPeloSistema,
-        _nomeDoWifi = nomeDoWifi ?? _nomeDoWifiPeloSistema,
-        _operadora = operadora ?? _operadoraPeloSistema,
-        _agora = agora ?? DateTime.now,
-        _naWeb = naWeb ?? kIsWeb {
+  }) : _consultarRede = consultarRede ?? Connectivity().checkConnectivity,
+       _localizar = localizar ?? _localizarPeloSistema,
+       _localizarSemPedir = localizarSemPedir ?? _localizarSemPedirPeloSistema,
+       _medirAoVivo = medirAoVivo ?? _medirAoVivoDeVerdade,
+       _nomeDoWifi = nomeDoWifi ?? _nomeDoWifiPeloSistema,
+       _operadora = operadora ?? _operadoraPeloSistema,
+       _agora = agora ?? DateTime.now,
+       _naWeb = naWeb ?? kIsWeb {
     _medir = medir ?? _medirDeVerdade;
   }
 
@@ -50,6 +55,8 @@ class ColetorDeDiagnostico {
   final Future<String?> Function() _nomeDoWifi;
   final Future<String?> Function() _operadora;
   late final Future<ResultadoDoTeste?> Function({required bool noMovel}) _medir;
+  final Future<DiagnosticoDoAparelhoLocalizacao?> Function() _localizarSemPedir;
+  final Future<ResultadoDoTeste?> Function() _medirAoVivo;
   final DateTime Function() _agora;
   final bool _naWeb;
 
@@ -116,16 +123,46 @@ class ColetorDeDiagnostico {
       operadora: operadora,
       naRedeDaUpdown: naRedeDaUpdown,
       localizacao: onde.local,
-      velocidade: teste == null
-          ? null
-          : DiagnosticoDoAparelhoVelocidade(
-              downloadMbps: _arredondar(teste.downloadMbps),
-              uploadMbps: _arredondar(teste.uploadMbps),
-              pingMs: teste.pingMs,
-              jitterMs: teste.jitterMs,
-              servidor: teste.servidor,
-            ),
+      velocidade: teste == null ? null : _velocidadeDe(teste),
       avisos: avisos,
+    );
+  }
+
+  /// A leitura que o [VigiaDeConexao] repete a cada 20 s: rede e operadora, onde o
+  /// celular está e, no Wi-Fi ou no cabo, um teste de velocidade curto. No 4G não
+  /// mede: um teste a cada 20 s acabaria com o pacote de dados do cliente.
+  ///
+  /// Nunca pede permissão: sem a de localização (negada na abertura), o local e o
+  /// nome do Wi-Fi só ficam de fora.
+  Future<ConexaoDoAparelho> lerConexao() async {
+    final medidoEm = _agora().toUtc();
+    List<ConnectivityResult> rede;
+    try {
+      rede = await _consultarRede();
+    } catch (_) {
+      rede = const [ConnectivityResult.other];
+    }
+    final tipo = ConexaoEstado.classificar(rede, naWeb: _naWeb);
+    final wifi = tipo == TipoDeConexao.wifi && !_naWeb;
+    final movel = tipo == TipoDeConexao.movel && !_naWeb;
+    final mede = tipo == TipoDeConexao.wifi || tipo == TipoDeConexao.cabo;
+    // GPS e teste ao mesmo tempo: em sequência a rodada passaria dos 20 s.
+    final onde = _localizarSemPedir().catchError((_) => null);
+    final teste = mede ? _medirAoVivo().catchError((_) => null) : Future<ResultadoDoTeste?>.value();
+    final medido = await teste;
+    return ConexaoDoAparelho(
+      localizacao: await onde,
+      velocidade: medido == null ? null : _velocidadeDe(medido),
+      medidoEm: medidoEm,
+      conexao: switch (tipo) {
+        TipoDeConexao.wifi => ConexaoDoAparelhoConexao.wifi,
+        TipoDeConexao.cabo => ConexaoDoAparelhoConexao.cabo,
+        TipoDeConexao.movel => ConexaoDoAparelhoConexao.movel,
+        TipoDeConexao.semConexao => ConexaoDoAparelhoConexao.semConexao,
+        TipoDeConexao.desconhecido => ConexaoDoAparelhoConexao.desconhecida,
+      },
+      redeWifi: wifi ? limparNomeDoWifi(await _nomeDoWifi().catchError((_) => null)) : null,
+      operadora: movel ? _limitar(await _operadora().catchError((_) => null)) : null,
     );
   }
 
@@ -133,18 +170,31 @@ class ColetorDeDiagnostico {
   /// cliente, e quem abriu chamado não pediu para gastar o pacote de dados.
   Future<ResultadoDoTeste?> _medirDeVerdade({required bool noMovel}) {
     final medidor = noMovel
-        ? MedidorDeVelocidade(
-            api,
-            duracaoDownload: const Duration(seconds: 4),
-            duracaoUpload: const Duration(seconds: 3),
-          )
-        : MedidorDeVelocidade(api);
+        ? MedidorDeVelocidade(duracaoDownload: const Duration(seconds: 4), duracaoUpload: const Duration(seconds: 3))
+        : MedidorDeVelocidade();
     return medidor.medir((_) {});
   }
 
+  /// O teste que se repete com a conversa aberta: uns 6 s de linha cheia a cada 20,
+  /// para sobrar banda ao que o cliente está fazendo. Continua com várias conexões —
+  /// com uma só, um plano de 500 Mega apareceria pela metade para o atendente.
+  static Future<ResultadoDoTeste?> _medirAoVivoDeVerdade() => MedidorDeVelocidade(
+    duracaoDownload: const Duration(seconds: 3),
+    duracaoUpload: const Duration(seconds: 2),
+    amostrasDePing: 3,
+  ).medir((_) {});
+
+  static DiagnosticoDoAparelhoVelocidade _velocidadeDe(ResultadoDoTeste t) => DiagnosticoDoAparelhoVelocidade(
+    downloadMbps: _arredondar(t.downloadMbps),
+    uploadMbps: _arredondar(t.uploadMbps),
+    pingMs: t.pingMs,
+    jitterMs: t.jitterMs,
+    servidor: t.servidor,
+  );
+
   /// O Android devolve o nome entre aspas, e `<unknown ssid>` quando não pode dizer
   /// (sem permissão, localização desligada). Isso não é nome de rede de ninguém.
-  @visibleForTesting
+  /// Também usado pela tela "Status da minha conexão" (detalhes_da_rede.dart).
   static String? limparNomeDoWifi(String? bruto) {
     if (bruto == null) return null;
     var nome = bruto.trim();
@@ -178,10 +228,7 @@ class ColetorDeDiagnostico {
       Position? posicao;
       try {
         posicao = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 15),
-          ),
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
         );
       } catch (_) {
         // Dentro de casa o GPS pode não fixar em 15 s; a última posição conhecida
@@ -199,6 +246,33 @@ class ColetorDeDiagnostico {
       );
     } catch (_) {
       return (local: null, aviso: 'localizacao_sem_sinal');
+    }
+  }
+
+  /// A localização da releitura de 20 s: só com a permissão já dada (nada de diálogo
+  /// no meio da conversa) e com prazo curto — sem fixar a tempo, vale a última
+  /// posição conhecida.
+  static Future<DiagnosticoDoAparelhoLocalizacao?> _localizarSemPedirPeloSistema() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      final permissao = await Geolocator.checkPermission();
+      if (permissao != LocationPermission.always && permissao != LocationPermission.whileInUse) return null;
+      Position? posicao;
+      try {
+        posicao = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 8)),
+        );
+      } catch (_) {
+        posicao = kIsWeb ? null : await Geolocator.getLastKnownPosition();
+      }
+      if (posicao == null) return null;
+      return DiagnosticoDoAparelhoLocalizacao(
+        latitude: posicao.latitude,
+        longitude: posicao.longitude,
+        precisaoMetros: posicao.accuracy.isFinite && posicao.accuracy >= 0 ? posicao.accuracy : 0,
+      );
+    } catch (_) {
+      return null;
     }
   }
 
@@ -231,18 +305,97 @@ class Diagnosticador {
       final diagnostico = await ColetorDeDiagnostico(api).coletar();
       final v = diagnostico.velocidade;
       if (v != null) {
-        aoMedir?.call(ResultadoDoTeste(
-          pingMs: v.pingMs,
-          jitterMs: v.jitterMs,
-          downloadMbps: v.downloadMbps,
-          uploadMbps: v.uploadMbps,
-          servidor: v.servidor,
-          medidoEm: diagnostico.medidoEm.toLocal(),
-        ));
+        aoMedir?.call(
+          ResultadoDoTeste(
+            pingMs: v.pingMs,
+            jitterMs: v.jitterMs,
+            downloadMbps: v.downloadMbps,
+            uploadMbps: v.uploadMbps,
+            servidor: v.servidor,
+            medidoEm: diagnostico.medidoEm.toLocal(),
+          ),
+        );
       }
       await api.enviarDiagnostico(chamadoId, diagnostico);
     } catch (e) {
       debugPrint('diagnóstico do chamado $chamadoId não foi: $e');
     }
+  }
+
+  /// Relê conexão, local e velocidade a cada 20 s enquanto a conversa estiver na
+  /// tela. Quem chama guarda o vigia e chama `parar()` ao sair.
+  VigiaDeConexao vigiarConexao(String chamadoId) {
+    final coletor = ColetorDeDiagnostico(api);
+    return VigiaDeConexao(ler: coletor.lerConexao, enviar: (leitura) => api.enviarConexao(chamadoId, leitura))
+      ..iniciar();
+  }
+}
+
+/// A leitura repetida a cada 20 s com a conversa de suporte aberta: o atendente vê
+/// na hora quando o celular larga o Wi-Fi e cai no 4G (ou troca de rede), que é
+/// justamente o que costuma acontecer no meio de um "a internet está caindo", e
+/// quanto a internet está entregando agora, não só na abertura do chamado.
+///
+/// Só com o app em primeiro plano: em segundo plano o cliente não está mais na
+/// conversa, e o Android suspende o app de qualquer jeito. Ao voltar, lê na hora.
+class VigiaDeConexao {
+  VigiaDeConexao({
+    required this.ler,
+    required this.enviar,
+    this.intervalo = const Duration(seconds: 20),
+    this.seguirCicloDeVida = true,
+  });
+
+  final Future<ConexaoDoAparelho> Function() ler;
+  final Future<void> Function(ConexaoDoAparelho) enviar;
+  final Duration intervalo;
+
+  /// Desligado nos testes, que controlam o relógio sem um app em volta.
+  final bool seguirCicloDeVida;
+
+  Timer? _relogio;
+  AppLifecycleListener? _ciclo;
+  bool _lendo = false;
+  bool _parado = false;
+
+  void iniciar() {
+    if (seguirCicloDeVida) {
+      _ciclo = AppLifecycleListener(onResume: _retomar, onHide: _pausar);
+    }
+    _retomar();
+  }
+
+  void _retomar() {
+    if (_parado) return;
+    _relogio?.cancel();
+    _relogio = Timer.periodic(intervalo, (_) => _rodada());
+    unawaited(_rodada());
+  }
+
+  void _pausar() {
+    _relogio?.cancel();
+    _relogio = null;
+  }
+
+  /// Uma rodada de cada vez: com a rede ruim, teste e envio podem passar de 20 s,
+  /// e empilhar pedidos só pioraria a conexão que se está tentando observar.
+  Future<void> _rodada() async {
+    if (_lendo || _parado) return;
+    _lendo = true;
+    try {
+      final leitura = await ler();
+      if (!_parado) await enviar(leitura);
+    } catch (e) {
+      debugPrint('leitura de conexão não foi: $e');
+    } finally {
+      _lendo = false;
+    }
+  }
+
+  void parar() {
+    _parado = true;
+    _pausar();
+    _ciclo?.dispose();
+    _ciclo = null;
   }
 }

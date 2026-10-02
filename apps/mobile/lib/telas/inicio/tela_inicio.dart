@@ -7,35 +7,27 @@ import '../../dados/contratos.g.dart';
 import '../../estado/autoatendimento_estado.dart';
 import '../../estado/chamados_estado.dart';
 import '../../estado/conexao_estado.dart';
-import '../../estado/servicos_estado.dart';
 import '../../estado/velocidade_estado.dart';
 import '../../estado/sessao_estado.dart';
-import '../../nucleo/formatos.dart';
 import '../../nucleo/tema.dart';
 import '../casco.dart';
 import '../comum/widgets.dart';
 import '../conteudo/tela_planos.dart';
-import '../conversa/tela_conversa.dart';
 import '../ferramentas/tela_autoatendimento.dart';
 import '../indicacao/tela_indicacao.dart';
 import '../sorteio/tela_sorteio.dart';
 import '../financeiro/tela_faturas.dart';
-import '../rede/cartao_meu_wifi.dart';
-import '../rede/cartoes_da_home.dart';
+import '../rede/tela_minha_conexao.dart';
+import '../rede/tela_servicos.dart';
 import '../rede/tela_velocidade.dart';
 import 'cartao_campanhas.dart';
 
-/// A home (§13.2).
+/// A home (§13.2), enxuta: no topo navy, a saudação com o nome do assinante, a
+/// situação da conexão e a grade de atalhos coloridos; logo abaixo, as campanhas
+/// ativas publicadas pelo painel — aviso de manutenção é a primeira coisa que o
+/// cliente precisa ver se a rede dele vai parar.
 ///
-/// No topo navy, a saudação com a situação da conexão e a grade de atalhos coloridos
-/// ("Resolver sozinho" e "Faturas" primeiro: são o motivo mais comum de alguém abrir o
-/// app de um provedor). Logo abaixo, as campanhas ativas publicadas pelo painel —
-/// aviso de manutenção é a primeira coisa que o cliente precisa ver se a rede dele vai
-/// parar.
-///
-/// Depois, na ordem das perguntas de quem abre o app: "estou mesmo no Wi-Fi?" (Meu
-/// Wi-Fi), "caiu para todo mundo?" (Downdetector), "quanto está chegando?"
-/// (velocidade) e, por último, o que é vantagem (sorteio).
+/// O resto (Meu Wi-Fi, Downdetector, velocidade, sorteio) mora atrás dos atalhos.
 class TelaInicio extends StatefulWidget {
   const TelaInicio({super.key});
 
@@ -48,22 +40,20 @@ class _TelaInicioState extends State<TelaInicio> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Campanhas e o contador de não lidas do atalho "Atendimento".
       context.read<ChamadosEstado>().carregar();
       context.read<VelocidadeEstado>().carregar();
+      // Já deixa pronto o "Status da minha conexão" e acompanha as trocas de rede.
       context.read<ConexaoEstado>().iniciar();
       // Contrato (plano) e estado do aparelho, para o cabeçalho.
       context.read<AutoatendimentoEstado>().carregar();
-      // Os logos com status no cartão "Caiu para todo mundo?".
-      context.read<ServicosEstado>().carregar();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
     final sessao = context.watch<SessaoEstado>();
     final chamados = context.watch<ChamadosEstado>();
-    final abertos = chamados.abertos;
 
     // Ícones da barra de status claros: o topo da home é navy nos dois temas.
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -74,79 +64,24 @@ class _TelaInicioState extends State<TelaInicio> {
             chamados.carregar(),
             context.read<ConexaoEstado>().atualizar(),
             context.read<AutoatendimentoEstado>().carregar(),
-            context.read<ServicosEstado>().carregar(),
           ]);
         },
         child: ListView(
           padding: const EdgeInsets.only(bottom: 32),
           children: [
             _Topo(sessao: sessao),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Campanhas do painel web (sorteio, marketing, manutenção). Some
-                  // sozinho quando não há nenhuma no ar.
-                  if (chamados.campanhas.isNotEmpty) ...[
-                    const CartaoDeCampanhas(),
-                    const SizedBox(height: 20),
-                  ],
-
-                  if (abertos.isNotEmpty) ...[
-                    _ConversasEmAndamento(chamados: abertos),
-                    const SizedBox(height: 20),
-                  ],
-
-                  const _TituloDaSecao('Sua conexão'),
-                  const CartaoMeuWifi(),
-                  const SizedBox(height: 12),
-                  const CartaoDoDowndetector(),
-                  const SizedBox(height: 12),
-                  const CartaoDeVelocidade(),
-                  const SizedBox(height: 24),
-                  const _TituloDaSecao('Vantagens'),
-                  const _CartaoDeSorteio(),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Icon(Icons.verified_user_outlined, size: 15, color: cores.onSurfaceVariant),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Toda ação sensível fica registrada. Você pode pedir o histórico '
-                          'completo a qualquer momento.',
-                          style: TextStyle(fontSize: 11, color: cores.onSurfaceVariant, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+            // Campanhas do painel web (sorteio, marketing, manutenção). Some sozinho
+            // quando não há nenhuma no ar.
+            if (chamados.campanhas.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 20, 16, 0),
+                child: CartaoDeCampanhas(),
               ),
-            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _TituloDaSecao extends StatelessWidget {
-  const _TituloDaSecao(this.texto);
-
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 2, bottom: 10),
-        child: Semantics(
-          header: true,
-          child: Text(
-            texto,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
-        ),
-      );
 }
 
 /// O topo navy da home: saudação, situação da conexão, plano e a grade de atalhos.
@@ -179,45 +114,20 @@ class _Topo extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-                ),
-                child: Icon(
-                  sessao.ehEmpresa ? Icons.storefront_rounded : Icons.person_rounded,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$saudacao, ${sessao.primeiroNome}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Bem-vindo ao app da UpDown.',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 12.5),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Text(
+            '$saudacao, ${sessao.primeiroNome}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Bem-vindo ao app da UpDown.',
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 12.5),
           ),
           if (sessao.ehEmpresa) ...[
             const SizedBox(height: 12),
@@ -311,6 +221,20 @@ class _GradeDeAtalhos extends StatelessWidget {
         descricao: 'Descontos no comércio da cidade',
         cor: NocTokens.atalhoLaranja,
         aoTocar: () => Casco.irParaAba(context, Casco.abaClube),
+      ),
+      AtalhoColorido(
+        icone: Icons.network_check_rounded,
+        rotulo: 'Status da minha conexão',
+        descricao: 'Se o celular está no Wi-Fi ou nos dados móveis, e os dados da rede',
+        cor: NocTokens.atalhoTurquesa,
+        aoTocar: () => _abrir(context, const TelaMinhaConexao()),
+      ),
+      AtalhoColorido(
+        icone: Icons.travel_explore_rounded,
+        rotulo: 'Verificar Downdetector',
+        descricao: 'Ver se WhatsApp, Instagram e outros caíram para todo mundo',
+        cor: NocTokens.atalhoMagenta,
+        aoTocar: () => _abrir(context, const TelaServicos()),
       ),
       AtalhoColorido(
         icone: Icons.speed_rounded,
@@ -423,265 +347,6 @@ class _SituacaoDaConexao extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ConversasEmAndamento extends StatelessWidget {
-  const _ConversasEmAndamento({required this.chamados});
-
-  final List<Chamado> chamados;
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          chamados.length == 1 ? 'Sua conversa em aberto' : 'Suas conversas em aberto',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 10),
-        for (final c in chamados.take(3))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: cores.surface,
-              borderRadius: BorderRadius.circular(14),
-              elevation: NocTokens.elevacao(cores),
-              shadowColor: NocTokens.corDaSombra,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => TelaConversa(chamado: c)),
-                ),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: NocTokens.alvoMinimo),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: NocTokens.borda(cores)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              c.assunto ?? _rotuloDoCanal(c.canal),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${c.protocolo} · ${Formatos.quando(c.abertoEm)}',
-                              style: TextStyle(fontSize: 12, color: cores.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (c.naoLidas > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: cores.primary,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '${c.naoLidas}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      const SizedBox(width: 6),
-                      Icon(Icons.chevron_right_rounded, color: cores.onSurfaceVariant),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  static String _rotuloDoCanal(Canal canal) => switch (canal) {
-        Canal.suporte => 'Minha internet',
-        Canal.financeiro => 'Financeiro',
-        Canal.vendas => 'Mudar de plano',
-        Canal.sac => 'Fale com a diretoria',
-        Canal.indicacoes => 'Indique e ganhe',
-        Canal.cancelamento => 'Cancelamento',
-      };
-}
-
-/// Cartão do sorteio (§13.2).
-///
-/// Os dados vêm do banco: se não houver sorteio aberto, o cartão diz isso em vez de
-/// inventar um. O sorteio só passa a valer de verdade quando a autorização legal sair
-/// (§9.3) — até lá ele roda como demonstração, e o selo diz isso na cara.
-///
-/// Toque abre a tela completa, com bilhetes, contagem regressiva, ganhadores
-/// anteriores e o link da verificação pública.
-class _CartaoDeSorteio extends StatelessWidget {
-  const _CartaoDeSorteio();
-
-  @override
-  Widget build(BuildContext context) {
-    final sorteio = context.watch<ChamadosEstado>().sorteio;
-    final cores = Theme.of(context).colorScheme;
-
-    if (sorteio == null) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: cores.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(NocTokens.raio),
-          border: Border.all(color: NocTokens.borda(cores)),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.card_giftcard_rounded, color: cores.onSurfaceVariant),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Nenhum sorteio aberto agora. Avisamos por aqui quando o próximo começar.',
-                style: TextStyle(fontSize: 13, color: cores.onSurfaceVariant, height: 1.4),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Semantics(
-      button: true,
-      label: '${sorteio.titulo}. Você tem ${sorteio.bilhetes} '
-          '${sorteio.bilhetes == 1 ? 'bilhete' : 'bilhetes'}. '
-          'Sorteio em ${Formatos.contagemRegressiva(sorteio.sorteioEm)}.',
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => TelaSorteio(api: context.read<Api>()),
-          ),
-        ),
-        borderRadius: BorderRadius.circular(NocTokens.raio),
-        child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF3B1E7A), NocTokens.brandPurple],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(NocTokens.raio),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text('🎁', style: TextStyle(fontSize: 20)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    sorteio.titulo,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-                const SeloDemo(),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                _Pastilha(
-                  icone: Icons.confirmation_number_outlined,
-                  texto: sorteio.bilhetes == 1 ? '1 bilhete' : '${sorteio.bilhetes} bilhetes',
-                ),
-                const SizedBox(width: 8),
-                _Pastilha(
-                  icone: Icons.schedule_rounded,
-                  texto: 'Sorteio em ${Formatos.contagemRegressiva(sorteio.sorteioEm)}',
-                ),
-              ],
-            ),
-            if (sorteio.bilhetes == 0) ...[
-              const SizedBox(height: 10),
-              Text(
-                'Para concorrer, mantenha a fatura em dia e o app instalado.',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 12,
-                  height: 1.4,
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Text(
-                  'Ver bilhetes e como conferir',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right,
-                  size: 16,
-                  color: Colors.white.withValues(alpha: 0.9),
-                ),
-              ],
-            ),
-          ],
-        ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Pastilha extends StatelessWidget {
-  const _Pastilha({required this.icone, required this.texto});
-
-  final IconData icone;
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icone, size: 14, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(
-            texto,
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ],
       ),

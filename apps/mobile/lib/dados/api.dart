@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -535,15 +534,9 @@ extension RotasDeEngajamento on Api {
   }
 }
 
-/// Teste de velocidade contra o servidor da UpDown.
+/// Rede e conexão do celular. O teste de velocidade em si não passa pela API: mede
+/// até o servidor Speedtest da UpDown (medidor_de_velocidade.dart).
 extension RotasDeVelocidade on Api {
-  /// Uma ida e volta ao servidor do teste. Passa pela renovação do token, então
-  /// chamar isto antes do download garante que o token vale pelos próximos segundos.
-  Future<PingDeVelocidade> pingDeVelocidade() async {
-    final j = await _chamar('GET', '/velocidade/ping');
-    return PingDeVelocidade.deJson(j as Map<String, dynamic>);
-  }
-
   /// Se o pedido saiu da rede da UpDown — o "é o nosso Wi-Fi?" do cartão Meu Wi-Fi.
   Future<OrigemDaConexao> origemDaConexao() async {
     final j = await _chamar('GET', '/velocidade/origem');
@@ -555,47 +548,8 @@ extension RotasDeVelocidade on Api {
     await _chamar('POST', '/tickets/$chamadoId/diagnostico', corpo: diagnostico.paraJson());
   }
 
-  /// Baixa [bytes] do servidor e avisa [aoReceber] a cada pedaço que chega.
-  ///
-  /// Fora do `_enviar` de propósito: aqui o corpo não é JSON, e ler 25 MB inteiros
-  /// na memória antes de contar faria o ponteiro do teste ficar parado e depois pular.
-  Future<int> baixarParaMedir(int bytes, void Function(int) aoReceber) async {
-    final pedido = http.Request('GET', _url('/velocidade/download', {'bytes': bytes}))
-      ..headers.addAll(_cabecalhos());
-    final http.StreamedResponse resposta;
-    try {
-      resposta = await _http.send(pedido);
-    } catch (e) {
-      throw ErroDaApi.semRede(detalhe: '$e');
-    }
-    if (resposta.statusCode >= 400) {
-      throw _erroDe(await http.Response.fromStream(resposta));
-    }
-    var recebidos = 0;
-    try {
-      await for (final pedaco in resposta.stream) {
-        recebidos += pedaco.length;
-        aoReceber(pedaco.length);
-      }
-    } catch (e) {
-      throw ErroDaApi.semRede(detalhe: '$e');
-    }
-    return recebidos;
-  }
-
-  /// Envia [dados] para o servidor, que conta e descarta.
-  Future<int> enviarParaMedir(Uint8List dados) async {
-    final http.Response resposta;
-    try {
-      resposta = await _http.post(
-        _url('/velocidade/upload'),
-        headers: {..._cabecalhos(), 'content-type': 'application/octet-stream'},
-        body: dados,
-      );
-    } catch (e) {
-      throw ErroDaApi.semRede(detalhe: '$e');
-    }
-    if (resposta.statusCode >= 400) throw _erroDe(resposta);
-    return dados.length;
+  /// A leitura de 20 s da conversa aberta (rede, local e, no Wi-Fi, velocidade).
+  Future<void> enviarConexao(String chamadoId, ConexaoDoAparelho conexao) async {
+    await _chamar('POST', '/tickets/$chamadoId/conexao', corpo: conexao.paraJson());
   }
 }

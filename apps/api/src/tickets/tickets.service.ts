@@ -2,6 +2,8 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import type {
   AbrirChamado,
   Chamado,
+  ConexaoAtualDoAparelho,
+  ConexaoDoAparelho,
   ConsultaChamados,
   ConsultaFila,
   DiagnosticoDoAparelho,
@@ -15,6 +17,7 @@ import { config } from '../config/config';
 import { EventosService } from '../eventos/eventos.service';
 import { espelharNoNoc } from '../noc/espelho';
 import { avisarNoCelular } from '../notificacoes/avisos';
+import { deveEncaminharConexao } from './conexao-do-aparelho';
 import { calcularPrioridade, calcularSla } from './politica-prioridade';
 
 @Injectable()
@@ -321,6 +324,48 @@ export class TicketsService {
           avisos: dados.avisos,
         },
       });
+    });
+  }
+
+  /**
+   * Leitura que o app repete a cada 20 s com a conversa aberta (conexão, local e,
+   * no Wi-Fi, velocidade). Guarda sempre e manda ao NOC a cada leitura, com um piso
+   * de 15 s contra reenvio em rajada (`deveEncaminharConexao`).
+   *
+   * Sem auditoria: não é ação do cliente, é telemetria da conversa aberta.
+   */
+  async registrarConexao(
+    ator: Ator,
+    id: string,
+    dados: ConexaoDoAparelho,
+    naRedeDaUpdown: boolean | null,
+  ): Promise<void> {
+    const customerId = ator.customerId;
+    if (!customerId) throw new ForbiddenException({ mensagem: 'Entre na sua conta para continuar.' });
+
+    await this.uow.executar(ator, async (tx) => {
+      const chamado = await tx.ticket.findFirst({
+        where: { id, customerId },
+        select: { id: true, status: true, deviceConnection: true },
+      });
+      if (!chamado) throw new NotFoundException({ mensagem: 'Chamado nao encontrado.' });
+      if (chamado.status === 'fechado') return;
+
+      const atual: ConexaoAtualDoAparelho = { ...dados, naRedeDaUpdown };
+      const anterior = (chamado.deviceConnection ?? null) as
+        | (ConexaoAtualDoAparelho & { encaminhadaEm?: string })
+        | null;
+      const encaminhar = deveEncaminharConexao(anterior, atual, Date.now());
+      await tx.ticket.update({
+        where: { id },
+        data: {
+          deviceConnection: {
+            ...atual,
+            encaminhadaEm: encaminhar ? new Date().toISOString() : (anterior?.encaminhadaEm ?? null),
+          },
+        },
+      });
+      if (encaminhar) await espelharNoNoc(tx, { ticketId: id, mensagemIds: [] });
     });
   }
 

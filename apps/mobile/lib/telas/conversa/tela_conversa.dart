@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../dados/contratos.g.dart';
+import '../../dados/diagnostico_do_aparelho.dart';
 import '../../dados/erros.dart';
 import '../../dados/fila_local.dart';
 import '../../dados/ws.dart';
@@ -47,6 +48,9 @@ class _ConteudoState extends State<_Conteudo> {
   final _rolagem = ScrollController();
   late final ChamadosEstado _chamados = context.read<ChamadosEstado>();
 
+  /// Releitura de conexão, local e velocidade a cada 20 s (só suporte, só aberto).
+  VigiaDeConexao? _vigia;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +59,10 @@ class _ConteudoState extends State<_Conteudo> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _chamados.entrouNaConversa(widget.chamado.id);
     });
+    final c = widget.chamado;
+    if (c.canal == Canal.suporte && c.status != StatusChamado.fechado) {
+      _vigia = context.read<Diagnosticador?>()?.vigiarConexao(c.id);
+    }
   }
 
   void _rolarParaOFim() {
@@ -71,6 +79,7 @@ class _ConteudoState extends State<_Conteudo> {
   @override
   void dispose() {
     _chamados.saiuDaConversa(widget.chamado.id);
+    _vigia?.parar();
     _rolagem.dispose();
     super.dispose();
   }
@@ -121,6 +130,8 @@ class _ConteudoState extends State<_Conteudo> {
     // console, o evento recarrega a lista e o compositor dá lugar ao aviso na hora.
     final atual = context.watch<ChamadosEstado>().porId(widget.chamado.id) ?? widget.chamado;
     final fechado = atual.status == StatusChamado.fechado;
+    // Encerrado pelo atendente com a tela aberta: a conexão não interessa mais a ninguém.
+    if (fechado) _vigia?.parar();
 
     if (itens.isNotEmpty) _rolarParaOFim();
 

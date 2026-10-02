@@ -8,10 +8,12 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   abrirChamado,
+  conexaoDoAparelho,
   consultaChamados,
   consultaFila,
   consultaMensagens,
@@ -22,6 +24,7 @@ import {
 } from '@updown/contracts';
 import type {
   AbrirChamado,
+  ConexaoDoAparelho,
   ConsultaChamados,
   ConsultaFila,
   ConsultaMensagens,
@@ -30,17 +33,23 @@ import type {
   FecharChamado,
   MarcarComoLidas,
 } from '@updown/contracts';
+import type { Request } from 'express';
 import type { Ator } from '../comum/contexto';
 import { AtorAtual } from '../comum/jwt.guard';
 import { LimiteDeTaxa } from '../comum/limite-de-taxa';
 import { SoAtendente } from '../comum/papel.guard';
 import { PipeZod } from '../comum/pipe-zod';
+import { config } from '../config/config';
 import { MensagensService } from '../mensagens/mensagens.service';
+import { RedeDaUpdown } from '../velocidade/rede-da-updown';
 import { TicketsService } from './tickets.service';
 
 @ApiTags('atendimento')
 @Controller('tickets')
 export class TicketsController {
+  // Preguiçoso: config() não pode ser chamada no import (veja config.ts).
+  private rede?: RedeDaUpdown;
+
   constructor(
     private readonly tickets: TicketsService,
     private readonly mensagens: MensagensService,
@@ -116,6 +125,28 @@ export class TicketsController {
     @Body(new PipeZod(diagnosticoDoAparelho)) corpo: DiagnosticoDoAparelho,
   ): Promise<void> {
     await this.tickets.registrarDiagnostico(ator, id, corpo);
+  }
+
+  @Post(':id/conexao')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  // 20 s com a conversa aberta são 180 por hora; a folga é para reabrir a tela.
+  @LimiteDeTaxa({ limite: 400, janelaSegundos: 3600 })
+  @ApiOperation({
+    summary: 'Leitura atual do celular, repetida a cada 20 s com a conversa aberta',
+    description:
+      'Wi-Fi (nome da rede) ou dados moveis (operadora), localizacao e, no Wi-Fi, velocidade. ' +
+      'Se e a rede da UpDown, a API diz pelo IP deste pedido. Vai ao chat do NOC a cada leitura.',
+  })
+  async conexao(
+    @AtorAtual() ator: Ator,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new PipeZod(conexaoDoAparelho)) corpo: ConexaoDoAparelho,
+    @Req() req: Request,
+  ): Promise<void> {
+    // No 4G o IP é o da operadora: "é a nossa rede?" não se aplica.
+    const pergunta = corpo.conexao !== 'movel' && corpo.conexao !== 'sem_conexao';
+    this.rede ??= new RedeDaUpdown(config().REDE_UPDOWN_CIDRS);
+    await this.tickets.registrarConexao(ator, id, corpo, pergunta ? this.rede.contem(req.ip) : null);
   }
 
   @Get(':id/messages')

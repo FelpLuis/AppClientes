@@ -79,7 +79,7 @@ import {
   redeWifi,
 } from './autoatendimento';
 import { fatura, linkDoBoleto, listaDeFaturas, pixDaFatura, situacaoDaFatura } from './financeiro';
-import { diagnosticoDoAparelho, origemDaConexao, pingDeVelocidade, uploadDeVelocidade } from './velocidade';
+import { conexaoDoAparelho, diagnosticoDoAparelho, origemDaConexao, pingDeVelocidade, uploadDeVelocidade } from './velocidade';
 import { painelDeServicos, statusDeServico } from './servicos';
 import { campanhaDoApp } from './administracao';
 /**
@@ -183,6 +183,7 @@ export const REGISTRO_DE_CONTRATOS = {
   OrigemDaConexao: origemDaConexao,
   UploadDeVelocidade: uploadDeVelocidade,
   DiagnosticoDoAparelho: diagnosticoDoAparelho,
+  ConexaoDoAparelho: conexaoDoAparelho,
 
   StatusDeServico: statusDeServico,
   PainelDeServicos: painelDeServicos,

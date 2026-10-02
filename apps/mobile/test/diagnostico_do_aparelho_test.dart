@@ -43,20 +43,19 @@ ColetorDeDiagnostico _coletor(
   String? operadora = 'TIM',
   ResultadoDoTeste? teste,
   List<bool>? medidas,
-}) =>
-    ColetorDeDiagnostico(
-      api,
-      consultarRede: () async => rede,
-      localizar: () async => onde,
-      nomeDoWifi: () async => wifi,
-      operadora: () async => operadora,
-      medir: ({required bool noMovel}) async {
-        medidas?.add(noMovel);
-        return teste ?? _teste;
-      },
-      agora: () => DateTime.utc(2026, 10, 1, 12),
-      naWeb: false,
-    );
+}) => ColetorDeDiagnostico(
+  api,
+  consultarRede: () async => rede,
+  localizar: () async => onde,
+  nomeDoWifi: () async => wifi,
+  operadora: () async => operadora,
+  medir: ({required bool noMovel}) async {
+    medidas?.add(noMovel);
+    return teste ?? _teste;
+  },
+  agora: () => DateTime.utc(2026, 10, 1, 12),
+  naWeb: false,
+);
 
 void main() {
   test('no Wi-Fi: nome da rede sem aspas, rede da UpDown, velocidade e local', () async {
@@ -138,5 +137,132 @@ void main() {
     final corpo = jsonDecode(envio.body) as Map<String, dynamic>;
     expect(corpo['redeWifi'], 'CASA_5G');
     expect((corpo['localizacao'] as Map)['longitude'], -35.88);
+  });
+
+  group('leitura de 20 s', () {
+    ColetorDeDiagnostico aoVivo(
+      Api api, {
+      required List<ConnectivityResult> rede,
+      required void Function() pediuLocal,
+      required List<String> medidas,
+      DiagnosticoDoAparelhoLocalizacao? local = _aqui,
+    }) => ColetorDeDiagnostico(
+      api,
+      consultarRede: () async => rede,
+      localizar: () async {
+        pediuLocal();
+        return (local: null, aviso: null);
+      },
+      localizarSemPedir: () async => local,
+      nomeDoWifi: () async => '"CASA_5G"',
+      operadora: () async => 'TIM',
+      medir: ({required bool noMovel}) async {
+        medidas.add('abertura');
+        return _teste;
+      },
+      medirAoVivo: () async {
+        medidas.add('ao vivo');
+        return _teste;
+      },
+      agora: () => DateTime.utc(2026, 10, 1, 12),
+      naWeb: false,
+    );
+
+    test('no Wi-Fi: rede, local e teste curto, sem pedir permissão', () async {
+      final (api, rede) = await _api();
+      var pediuLocal = false;
+      final medidas = <String>[];
+
+      final c = await aoVivo(
+        api,
+        rede: const [ConnectivityResult.wifi],
+        pediuLocal: () => pediuLocal = true,
+        medidas: medidas,
+      ).lerConexao();
+
+      expect(c.conexao, ConexaoDoAparelhoConexao.wifi);
+      expect(c.redeWifi, 'CASA_5G');
+      expect(c.operadora, isNull);
+      expect(c.localizacao?.latitude, -7.23);
+      expect(c.velocidade?.downloadMbps, 312.5);
+      expect(pediuLocal, isFalse, reason: 'diálogo de permissão no meio da conversa, não');
+      expect(medidas, ['ao vivo'], reason: 'o teste curto, não o da abertura');
+      expect(rede.chamadas, isEmpty, reason: 'a API decide a rede da UpDown pelo IP do envio');
+    });
+
+    test('no 4G: operadora e local, sem teste de velocidade', () async {
+      final (api, _) = await _api();
+      final medidas = <String>[];
+      final c = await aoVivo(
+        api,
+        rede: const [ConnectivityResult.mobile],
+        pediuLocal: () {},
+        medidas: medidas,
+      ).lerConexao();
+      expect(c.conexao, ConexaoDoAparelhoConexao.movel);
+      expect(c.operadora, 'TIM');
+      expect(c.redeWifi, isNull);
+      expect(c.localizacao, isNotNull);
+      expect(c.velocidade, isNull);
+      expect(medidas, isEmpty, reason: 'não gasta o pacote de dados do cliente');
+      expect(c.paraJson()['velocidade'], isNull);
+    });
+
+    test('sem permissão de local: a leitura vai sem ele', () async {
+      final (api, _) = await _api();
+      final c = await aoVivo(
+        api,
+        rede: const [ConnectivityResult.wifi],
+        pediuLocal: () {},
+        medidas: <String>[],
+        local: null,
+      ).lerConexao();
+      expect(c.localizacao, isNull);
+      expect(c.velocidade, isNotNull);
+    });
+
+    testWidgets('o vigia relê a cada 20 s e para quando mandam', (tester) async {
+      final enviadas = <ConexaoDoAparelho>[];
+      var tipo = ConexaoDoAparelhoConexao.wifi;
+      final vigia = VigiaDeConexao(
+        ler: () async => ConexaoDoAparelho(medidoEm: DateTime.utc(2026, 10, 1), conexao: tipo),
+        enviar: (c) async => enviadas.add(c),
+        seguirCicloDeVida: false,
+      )..iniciar();
+
+      await tester.pump();
+      expect(enviadas, hasLength(1), reason: 'lê na hora em que a conversa abre');
+
+      tipo = ConexaoDoAparelhoConexao.movel;
+      await tester.pump(const Duration(seconds: 20));
+      expect(enviadas, hasLength(2));
+      expect(enviadas.last.conexao, ConexaoDoAparelhoConexao.movel);
+
+      await tester.pump(const Duration(seconds: 19));
+      expect(enviadas, hasLength(2), reason: 'nada antes dos 20 s');
+
+      vigia.parar();
+      await tester.pump(const Duration(seconds: 60));
+      expect(enviadas, hasLength(2));
+    });
+
+    testWidgets('envio lento não empilha leituras', (tester) async {
+      var leituras = 0;
+      final vigia = VigiaDeConexao(
+        ler: () async {
+          leituras++;
+          return ConexaoDoAparelho(medidoEm: DateTime.utc(2026, 10, 1), conexao: ConexaoDoAparelhoConexao.wifi);
+        },
+        enviar: (_) => Future<void>.delayed(const Duration(seconds: 45)),
+        seguirCicloDeVida: false,
+      )..iniciar();
+
+      await tester.pump(const Duration(seconds: 41));
+      expect(leituras, 1, reason: 'a rodada anterior ainda não terminou');
+      await tester.pump(const Duration(seconds: 19));
+      expect(leituras, 2);
+      vigia.parar();
+      await tester.pump(const Duration(seconds: 60));
+    });
   });
 }

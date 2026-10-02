@@ -133,11 +133,23 @@ void main() {
     expect(find.text('Aparelho sem conexão'), findsOneWidget);
   });
 
-  testWidgets('o cartão do sorteio mostra os bilhetes do banco', (tester) async {
+  testWidgets('a home é só saudação, conexão e atalhos: sem ícone de usuário nem cartões', (tester) async {
     await montarHome(tester);
 
-    expect(find.text('Sorteio de setembro'), findsOneWidget);
-    expect(find.text('2 bilhetes'), findsOneWidget);
+    expect(find.textContaining(', Nelson'), findsOneWidget);
+    expect(find.text('Bem-vindo ao app da UpDown.'), findsOneWidget);
+    expect(find.byIcon(Icons.person_rounded), findsNothing);
+    expect(find.text('MEU WI-FI'), findsNothing);
+    expect(find.text('Caiu para todo mundo?'), findsNothing);
+    expect(find.text('Teste de velocidade'), findsNothing);
+    expect(find.text('Sorteio de setembro'), findsNothing);
+  });
+
+  testWidgets('os atalhos de conexão e Downdetector estão na grade', (tester) async {
+    await montarHome(tester);
+
+    expect(find.text('Status da minha conexão'), findsOneWidget);
+    expect(find.text('Verificar Downdetector'), findsOneWidget);
   });
 
   group('campanhas ativas', () {

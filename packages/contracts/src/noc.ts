@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MIMES_ACEITOS } from './midia';
-import type { DiagnosticoDoAparelho } from './velocidade';
+import type { ConexaoAtualDoAparelho, DiagnosticoDoAparelho } from './velocidade';
 
 /**
  * Ponte com o chat do NOC (`whatsapp.html` do sistema do NOC).
@@ -53,6 +53,11 @@ export interface SincronizacaoParaNoc {
    * em chamado que não é de suporte. O NOC guarda o último que vier.
    */
   diagnostico?: DiagnosticoDoAparelho | null;
+  /**
+   * A leitura mais recente do celular (o app repete a cada 20 s com a conversa
+   * aberta): conexão, local e, no Wi-Fi, velocidade. Vai ao NOC a cada leitura.
+   */
+  conexaoAtual?: ConexaoAtualDoAparelho | null;
 }
 
 /**

@@ -19,6 +19,17 @@ class Ambiente {
     defaultValue: 'ws://localhost:3001/ws',
   );
 
+  /// Servidor Speedtest (Ookla) da UpDown, em Cubatão — o mesmo que aparece no
+  /// speedtest.net. O teste de velocidade do app mede até ele.
+  static const String speedtestUrl = String.fromEnvironment(
+    'SPEEDTEST_URL',
+    defaultValue: 'wss://speedtest.updowntelecom.com.br:8080/ws',
+  );
+
+  /// Nome e cidade do servidor como o speedtest.net os mostra (conferido em 01/10/2026).
+  static const String speedtestNome = 'UPDOWN TELECOM';
+  static const String speedtestCidade = 'Cubatão';
+
   static const String versaoApp = '0.3.7';
 
   /// Mostra na tela a causa técnica de uma falha de rede.

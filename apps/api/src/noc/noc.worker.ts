@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { diagnosticoDoAparelho, type SincronizacaoParaNoc } from '@updown/contracts';
+import { conexaoAtualDoAparelho, diagnosticoDoAparelho, type SincronizacaoParaNoc } from '@updown/contracts';
 import { decryptOptional } from '@updown/db';
 import { ATOR_SISTEMA, comContexto } from '../comum/contexto';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
@@ -91,6 +91,8 @@ export class NocWorker {
         // Vai em toda sincronização, não só na que o trouxe: chegando antes da
         // conversa existir lá, ou numa resposta perdida, a próxima repõe.
         diagnostico: diagnosticoDoAparelho.safeParse(chamado.deviceDiagnostic).data ?? null,
+        // O parse também tira o `encaminhadaEm`, que é controle interno da API.
+        conexaoAtual: conexaoAtualDoAparelho.safeParse(chamado.deviceConnection).data ?? null,
       } satisfies SincronizacaoParaNoc;
     });
   }
