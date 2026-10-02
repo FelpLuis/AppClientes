@@ -36,12 +36,16 @@ class ColetorDeDiagnostico {
     Future<ResultadoDoTeste?> Function({required bool noMovel})? medir,
     Future<DiagnosticoDoAparelhoLocalizacao?> Function()? localizarSemPedir,
     Future<ResultadoDoTeste?> Function()? medirAoVivo,
+    Future<String> Function()? motivoSemNomeDoWifi,
+    Future<void> Function()? pedirLocalizacao,
     DateTime Function()? agora,
     bool? naWeb,
   }) : _consultarRede = consultarRede ?? Connectivity().checkConnectivity,
        _localizar = localizar ?? _localizarPeloSistema,
        _localizarSemPedir = localizarSemPedir ?? _localizarSemPedirPeloSistema,
        _medirAoVivo = medirAoVivo ?? _medirAoVivoDeVerdade,
+       _motivoSemNomeDoWifi = motivoSemNomeDoWifi ?? _motivoSemNomeDoWifiPeloSistema,
+       _pedirLocalizacao = pedirLocalizacao ?? _pedirLocalizacaoPeloSistema,
        _nomeDoWifi = nomeDoWifi ?? _nomeDoWifiPeloSistema,
        _operadora = operadora ?? _operadoraPeloSistema,
        _agora = agora ?? DateTime.now,
@@ -57,6 +61,8 @@ class ColetorDeDiagnostico {
   late final Future<ResultadoDoTeste?> Function({required bool noMovel}) _medir;
   final Future<DiagnosticoDoAparelhoLocalizacao?> Function() _localizarSemPedir;
   final Future<ResultadoDoTeste?> Function() _medirAoVivo;
+  final Future<String> Function() _motivoSemNomeDoWifi;
+  final Future<void> Function() _pedirLocalizacao;
   final DateTime Function() _agora;
   final bool _naWeb;
 
@@ -82,6 +88,11 @@ class ColetorDeDiagnostico {
     String? redeWifi;
     if (tipo == TipoDeConexao.wifi && !_naWeb && onde.aviso != 'localizacao_negada') {
       redeWifi = limparNomeDoWifi(await _nomeDoWifi().catchError((_) => null));
+      // Negada e desligada já estão nos avisos; sobra a permissão aproximada ou o
+      // aparelho que não conta mesmo com tudo liberado.
+      if (redeWifi == null && onde.aviso != 'localizacao_desligada') {
+        avisos.add(await _motivoSemNomeDoWifi().catchError((_) => 'wifi_sem_nome'));
+      }
     }
 
     String? operadora;
@@ -150,6 +161,10 @@ class ColetorDeDiagnostico {
     final onde = _localizarSemPedir().catchError((_) => null);
     final teste = mede ? _medirAoVivo().catchError((_) => null) : Future<ResultadoDoTeste?>.value();
     final medido = await teste;
+    final redeWifi = wifi ? limparNomeDoWifi(await _nomeDoWifi().catchError((_) => null)) : null;
+    // Sem o nome, o atendente precisa saber se é algo que o cliente resolve
+    // (ligar a localização, dar a precisa) ou se o aparelho não conta mesmo.
+    final semNome = wifi && redeWifi == null ? await _motivoSemNomeDoWifi().catchError((_) => 'wifi_sem_nome') : null;
     return ConexaoDoAparelho(
       localizacao: await onde,
       velocidade: medido == null ? null : _velocidadeDe(medido),
@@ -161,10 +176,17 @@ class ColetorDeDiagnostico {
         TipoDeConexao.semConexao => ConexaoDoAparelhoConexao.semConexao,
         TipoDeConexao.desconhecido => ConexaoDoAparelhoConexao.desconhecida,
       },
-      redeWifi: wifi ? limparNomeDoWifi(await _nomeDoWifi().catchError((_) => null)) : null,
+      redeWifi: redeWifi,
       operadora: movel ? _limitar(await _operadora().catchError((_) => null)) : null,
+      avisos: semNome == null ? null : [semNome],
     );
   }
+
+  /// Uma vez, quando a conversa de suporte abre: a permissão de localização dada na
+  /// abertura do chamado pode ter caído ("só desta vez" vale até o app ir para
+  /// segundo plano), e sem ela o Android esconde o nome do Wi-Fi. Só pergunta se o
+  /// sistema ainda deixa — negada de vez, ou com a localização desligada, não insiste.
+  Future<void> pedirLocalizacaoSeCaiu() => _naWeb ? Future.value() : _pedirLocalizacao().catchError((_) {});
 
   /// No 4G o teste é mais curto: cada segundo a 100 Mega são 12 MB da franquia do
   /// cliente, e quem abriu chamado não pediu para gastar o pacote de dados.
@@ -278,6 +300,23 @@ class ColetorDeDiagnostico {
 
   static Future<String?> _nomeDoWifiPeloSistema() => NetworkInfo().getWifiName();
 
+  /// O Android só entrega o SSID com a localização ligada e a permissão PRECISA
+  /// dada; a aproximada (Android 12+) também devolve `<unknown ssid>`.
+  static Future<String> _motivoSemNomeDoWifiPeloSistema() async {
+    if (!await Geolocator.isLocationServiceEnabled()) return 'localizacao_desligada';
+    final permissao = await Geolocator.checkPermission();
+    if (permissao == LocationPermission.denied || permissao == LocationPermission.deniedForever) {
+      return 'localizacao_negada';
+    }
+    if (await Geolocator.getLocationAccuracy() == LocationAccuracyStatus.reduced) return 'localizacao_aproximada';
+    return 'wifi_sem_nome';
+  }
+
+  static Future<void> _pedirLocalizacaoPeloSistema() async {
+    if (!await Geolocator.isLocationServiceEnabled()) return;
+    if (await Geolocator.checkPermission() == LocationPermission.denied) await Geolocator.requestPermission();
+  }
+
   static const _canalDeRede = MethodChannel('br.com.updown/rede');
 
   /// MainActivity.kt. Fora do Android o canal não existe e a chamada falha — e aí
@@ -326,8 +365,11 @@ class Diagnosticador {
   /// tela. Quem chama guarda o vigia e chama `parar()` ao sair.
   VigiaDeConexao vigiarConexao(String chamadoId) {
     final coletor = ColetorDeDiagnostico(api);
-    return VigiaDeConexao(ler: coletor.lerConexao, enviar: (leitura) => api.enviarConexao(chamadoId, leitura))
-      ..iniciar();
+    return VigiaDeConexao(
+      ler: coletor.lerConexao,
+      enviar: (leitura) => api.enviarConexao(chamadoId, leitura),
+      preparar: coletor.pedirLocalizacaoSeCaiu,
+    )..iniciar();
   }
 }
 
@@ -342,12 +384,17 @@ class VigiaDeConexao {
   VigiaDeConexao({
     required this.ler,
     required this.enviar,
+    this.preparar,
     this.intervalo = const Duration(seconds: 20),
     this.seguirCicloDeVida = true,
   });
 
   final Future<ConexaoDoAparelho> Function() ler;
   final Future<void> Function(ConexaoDoAparelho) enviar;
+
+  /// Roda uma vez, antes da primeira leitura (o pedido de permissão de localização):
+  /// ao abrir a conversa, nunca no meio dela.
+  final Future<void> Function()? preparar;
   final Duration intervalo;
 
   /// Desligado nos testes, que controlam o relógio sem um app em volta.
@@ -362,7 +409,12 @@ class VigiaDeConexao {
     if (seguirCicloDeVida) {
       _ciclo = AppLifecycleListener(onResume: _retomar, onHide: _pausar);
     }
-    _retomar();
+    final antes = preparar;
+    if (antes == null) {
+      _retomar();
+      return;
+    }
+    unawaited(antes().catchError((_) {}).whenComplete(_retomar));
   }
 
   void _retomar() {

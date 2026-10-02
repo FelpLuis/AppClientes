@@ -67,7 +67,7 @@ export const diagnosticoDoAparelho = z.object({
     .nullable(),
   /**
    * `localizacao_negada`, `localizacao_desligada`, `localizacao_sem_sinal`,
-   * `teste_falhou`, `teste_sem_conexao`. Texto curto e não enum: versão nova do app
+   * `localizacao_aproximada`, `wifi_sem_nome`, `teste_falhou`, `teste_sem_conexao`. Texto curto e não enum: versão nova do app
    * com aviso novo não pode ter o diagnóstico inteiro recusado por isso.
    */
   avisos: z.array(z.string().max(40)).max(10),
@@ -81,8 +81,10 @@ export type DiagnosticoDoAparelho = z.infer<typeof diagnosticoDoAparelho>;
  * da UpDown, quem diz é a API, pelo IP do próprio pedido.
  *
  * `velocidade` só vem no Wi-Fi/cabo: no 4G um teste a cada 20 s acabaria com o pacote
- * do cliente. `localizacao` só vem se a permissão já foi dada na abertura. Os dois são
- * opcionais porque o APK que só lia a rede manda sem eles.
+ * do cliente. `localizacao` só vem se a permissão já foi dada na abertura. `avisos`
+ * diz por que o nome do Wi-Fi não veio (`localizacao_desligada`, `localizacao_negada`,
+ * `localizacao_aproximada`, `wifi_sem_nome`). Os três são opcionais porque APK antigo
+ * manda sem eles.
  */
 export const conexaoDoAparelho = diagnosticoDoAparelho
   .pick({
@@ -94,6 +96,7 @@ export const conexaoDoAparelho = diagnosticoDoAparelho
   .extend({
     localizacao: diagnosticoDoAparelho.shape.localizacao.optional(),
     velocidade: diagnosticoDoAparelho.shape.velocidade.optional(),
+    avisos: diagnosticoDoAparelho.shape.avisos.optional(),
   });
 export type ConexaoDoAparelho = z.infer<typeof conexaoDoAparelho>;
 

@@ -43,11 +43,13 @@ ColetorDeDiagnostico _coletor(
   String? operadora = 'TIM',
   ResultadoDoTeste? teste,
   List<bool>? medidas,
+  String motivoSemNome = 'localizacao_aproximada',
 }) => ColetorDeDiagnostico(
   api,
   consultarRede: () async => rede,
   localizar: () async => onde,
   nomeDoWifi: () async => wifi,
+  motivoSemNomeDoWifi: () async => motivoSemNome,
   operadora: () async => operadora,
   medir: ({required bool noMovel}) async {
     medidas?.add(noMovel);
@@ -103,6 +105,29 @@ void main() {
     expect(d.velocidade, isNotNull, reason: 'sem localização a velocidade ainda vai');
   });
 
+  test('Wi-Fi sem nome com a localização liberada: diz o porquê ao atendente', () async {
+    final (api, rede) = await _api();
+    rede.responder('GET /velocidade/origem', {'naRedeDaUpdown': true});
+
+    final d = await _coletor(api, wifi: '<unknown ssid>').coletar();
+
+    expect(d.redeWifi, isNull);
+    expect(d.avisos, ['localizacao_aproximada']);
+  });
+
+  test('localização desligada: o aviso dela já explica o nome que faltou', () async {
+    final (api, rede) = await _api();
+    rede.responder('GET /velocidade/origem', {'naRedeDaUpdown': true});
+
+    final d = await _coletor(
+      api,
+      wifi: '<unknown ssid>',
+      onde: (local: null, aviso: 'localizacao_desligada'),
+    ).coletar();
+
+    expect(d.avisos, ['localizacao_desligada']);
+  });
+
   test('sem conexão: não mede e avisa', () async {
     final (api, _) = await _api();
     final medidas = <bool>[];
@@ -146,6 +171,7 @@ void main() {
       required void Function() pediuLocal,
       required List<String> medidas,
       DiagnosticoDoAparelhoLocalizacao? local = _aqui,
+      String? wifi = '"CASA_5G"',
     }) => ColetorDeDiagnostico(
       api,
       consultarRede: () async => rede,
@@ -154,7 +180,8 @@ void main() {
         return (local: null, aviso: null);
       },
       localizarSemPedir: () async => local,
-      nomeDoWifi: () async => '"CASA_5G"',
+      nomeDoWifi: () async => wifi,
+      motivoSemNomeDoWifi: () async => 'localizacao_desligada',
       operadora: () async => 'TIM',
       medir: ({required bool noMovel}) async {
         medidas.add('abertura');
@@ -188,6 +215,26 @@ void main() {
       expect(pediuLocal, isFalse, reason: 'diálogo de permissão no meio da conversa, não');
       expect(medidas, ['ao vivo'], reason: 'o teste curto, não o da abertura');
       expect(rede.chamadas, isEmpty, reason: 'a API decide a rede da UpDown pelo IP do envio');
+    });
+
+    test('no Wi-Fi sem nome: a leitura diz por quê', () async {
+      final (api, _) = await _api();
+      final c = await aoVivo(
+        api,
+        rede: const [ConnectivityResult.wifi],
+        pediuLocal: () {},
+        medidas: <String>[],
+        wifi: '<unknown ssid>',
+      ).lerConexao();
+      expect(c.redeWifi, isNull);
+      expect(c.avisos, ['localizacao_desligada']);
+      expect(c.paraJson()['avisos'], ['localizacao_desligada']);
+    });
+
+    test('com o nome do Wi-Fi não vai aviso', () async {
+      final (api, _) = await _api();
+      final c = await aoVivo(api, rede: const [ConnectivityResult.wifi], pediuLocal: () {}, medidas: <String>[]).lerConexao();
+      expect(c.avisos, isNull);
     });
 
     test('no 4G: operadora e local, sem teste de velocidade', () async {
@@ -244,6 +291,24 @@ void main() {
       vigia.parar();
       await tester.pump(const Duration(seconds: 60));
       expect(enviadas, hasLength(2));
+    });
+
+    testWidgets('o pedido de permissão vem antes da primeira leitura, uma vez só', (tester) async {
+      final ordem = <String>[];
+      final vigia = VigiaDeConexao(
+        ler: () async {
+          ordem.add('leu');
+          return ConexaoDoAparelho(medidoEm: DateTime.utc(2026, 10, 1), conexao: ConexaoDoAparelhoConexao.wifi);
+        },
+        enviar: (_) async {},
+        preparar: () async => ordem.add('pediu'),
+        seguirCicloDeVida: false,
+      )..iniciar();
+
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 40));
+      expect(ordem, ['pediu', 'leu', 'leu', 'leu']);
+      vigia.parar();
     });
 
     testWidgets('envio lento não empilha leituras', (tester) async {

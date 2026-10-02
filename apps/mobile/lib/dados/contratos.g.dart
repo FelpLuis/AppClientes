@@ -1412,6 +1412,7 @@ class ConexaoDoAparelho {
     this.operadora,
     this.localizacao,
     this.velocidade,
+    this.avisos,
   });
 
   final DateTime medidoEm;
@@ -1420,6 +1421,7 @@ class ConexaoDoAparelho {
   final String? operadora;
   final DiagnosticoDoAparelhoLocalizacao? localizacao;
   final DiagnosticoDoAparelhoVelocidade? velocidade;
+  final List<String>? avisos;
 
   factory ConexaoDoAparelho.deJson(Map<String, dynamic> json) => ConexaoDoAparelho(
         medidoEm: DateTime.parse(json['medidoEm'] as String),
@@ -1428,6 +1430,7 @@ class ConexaoDoAparelho {
         operadora: json['operadora'] == null ? null : json['operadora'] as String,
         localizacao: json['localizacao'] == null ? null : DiagnosticoDoAparelhoLocalizacao.deJson(json['localizacao'] as Map<String, dynamic>),
         velocidade: json['velocidade'] == null ? null : DiagnosticoDoAparelhoVelocidade.deJson(json['velocidade'] as Map<String, dynamic>),
+        avisos: json['avisos'] == null ? null : (json['avisos'] as List<dynamic>).map((e) => e as String).toList(),
       );
 
   Map<String, dynamic> paraJson() => <String, dynamic>{
@@ -1437,6 +1440,7 @@ class ConexaoDoAparelho {
         'operadora': operadora == null ? null : operadora!,
         'localizacao': localizacao == null ? null : localizacao!.paraJson(),
         'velocidade': velocidade == null ? null : velocidade!.paraJson(),
+        'avisos': avisos == null ? null : avisos!.map((e) => e).toList(),
       };
 
   ConexaoDoAparelho copiarCom({
@@ -1446,6 +1450,7 @@ class ConexaoDoAparelho {
     String? operadora,
     DiagnosticoDoAparelhoLocalizacao? localizacao,
     DiagnosticoDoAparelhoVelocidade? velocidade,
+    List<String>? avisos,
   }) =>
       ConexaoDoAparelho(
         medidoEm: medidoEm ?? this.medidoEm,
@@ -1454,6 +1459,7 @@ class ConexaoDoAparelho {
         operadora: operadora ?? this.operadora,
         localizacao: localizacao ?? this.localizacao,
         velocidade: velocidade ?? this.velocidade,
+        avisos: avisos ?? this.avisos,
       );
 }
 
