@@ -3,18 +3,29 @@ import { ATOR_SISTEMA, comContexto } from '../comum/contexto';
 import { RedisService } from '../comum/redis.service';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
+import { ArmazenamentoService } from '../midia/armazenamento.service';
 import { opaLigado, type TarefaDoOpa } from './espelho';
-import { nomeNoOpa, textoParaOpa } from './texto';
+import { avisoDeArquivoGrande, LIMITE_DO_WEBCHAT_BYTES, nomeDoArquivoParaOpa, nomeNoOpa } from './texto';
 import { SessaoDoWebchat, type DadosLogin } from './webchat';
 
-/** Mensagens já entregues ao Opa, por chamado: a repetição da fila não manda de novo. */
+/**
+ * O que o Opa já confirmou, por chamado: `<mensagem>` para o texto e `midia:<id>` para
+ * cada anexo. A repetição da fila não manda de novo.
+ */
 const chaveEnviadas = (ticketId: string) => `opa:enviadas:${ticketId}`;
 const VALIDADE_ENVIADAS_S = 90 * 24 * 3600;
 
+type Envio =
+  | { chave: string; tipo: 'texto'; texto: string }
+  | { chave: string; tipo: 'arquivo'; bucketKey: string; mime: string; bytes: number; nome: string };
+
 /**
- * Leva as mensagens do cliente ao Webchat do Opa, entrando como o visitante daquele
- * chamado. Um chamado = um visitante (`idWebPage`), para dois chamados do mesmo
+ * Leva o que o cliente escreve e anexa ao Webchat do Opa, entrando como o visitante
+ * daquele chamado. Um chamado = um visitante (`idWebPage`), para dois chamados do mesmo
  * cliente não caírem no mesmo atendimento lá.
+ *
+ * Anexo só vai depois de liberado pelo worker de mídia (varrido, foto sem EXIF): até
+ * lá ele é pulado, e o worker de mídia enfileira a mensagem de novo quando liberar.
  *
  * Abre o socket, manda, confirma e fecha. A resposta do atendente não depende deste
  * socket: ela volta pela rota `integracoes/opa/mensagens` (OpaService).
@@ -28,6 +39,7 @@ export class OpaWorker {
   constructor(
     private readonly uow: UnidadeDeTrabalho,
     private readonly redis: RedisService,
+    private readonly armazenamento: ArmazenamentoService,
   ) {}
 
   async enviar(tarefa: TarefaDoOpa, requestId: string): Promise<void> {
@@ -42,12 +54,7 @@ export class OpaWorker {
     const dados = await this.uow.executar(ATOR_SISTEMA, async (tx) => {
       const chamado = await tx.ticket.findUnique({
         where: { id: tarefa.ticketId },
-        select: {
-          id: true,
-          protocol: true,
-          opaUser: true,
-          customer: { select: { name: true } },
-        },
+        select: { id: true, protocol: true, opaUser: true, customer: { select: { name: true } } },
       });
       if (!chamado) return null;
       const mensagens = tarefa.mensagemIds.length
@@ -59,17 +66,12 @@ export class OpaWorker {
         : [];
       const anexos = mensagens.length
         ? await tx.mediaObject.findMany({
-            where: { messageId: { in: mensagens.map((m) => m.id) } },
-            select: { messageId: true },
+            where: { messageId: { in: mensagens.map((m) => m.id) }, scanStatus: 'clean' },
+            select: { id: true, messageId: true, bucketKey: true, mime: true, sizeBytes: true },
+            orderBy: { createdAt: 'asc' },
           })
         : [];
-      return {
-        chamado,
-        mensagens: mensagens.map((m) => ({
-          ...m,
-          anexos: anexos.filter((a) => a.messageId === m.id).length,
-        })),
-      };
+      return { chamado, mensagens, anexos };
     });
     if (!dados) {
       this.logger.warn({ chamado: tarefa.ticketId }, 'chamado sumiu antes do envio ao Opa');
@@ -78,9 +80,24 @@ export class OpaWorker {
     const { chamado } = dados;
 
     const jaEnviadas = new Set(await this.redis.cliente.smembers(chaveEnviadas(chamado.id)));
-    const pendentes = dados.mensagens
-      .map((m) => ({ id: m.id, texto: textoParaOpa(m.body, m.anexos) }))
-      .filter((m) => m.texto && !jaEnviadas.has(m.id));
+    const envios: Envio[] = [];
+    let ordem = 0;
+    for (const m of dados.mensagens) {
+      const texto = m.body?.trim();
+      if (texto) envios.push({ chave: m.id, tipo: 'texto', texto });
+      for (const a of dados.anexos.filter((x) => x.messageId === m.id)) {
+        ordem += 1;
+        envios.push({
+          chave: `midia:${a.id}`,
+          tipo: 'arquivo',
+          bucketKey: a.bucketKey,
+          mime: a.mime,
+          bytes: Number(a.sizeBytes),
+          nome: nomeDoArquivoParaOpa(chamado.protocol, ordem, a.mime),
+        });
+      }
+    }
+    const pendentes = envios.filter((e) => !jaEnviadas.has(e.chave));
     // Encerrar um chamado que nunca chegou ao Opa: não há o que encerrar lá.
     if (pendentes.length === 0 && !(tarefa.encerrar && chamado.opaUser)) return;
 
@@ -97,12 +114,24 @@ export class OpaWorker {
       }
       sessao.entrar(login);
 
-      for (const m of pendentes) {
-        const ok = await sessao.enviarTexto(m.texto, login, OPA_TIMEOUT_MS);
-        // Grava a cada uma: se a terceira falhar, a nova tentativa não repete as duas.
+      for (const e of pendentes) {
+        const ok =
+          e.tipo === 'texto'
+            ? await sessao.enviarTexto(e.texto, login, OPA_TIMEOUT_MS)
+            : e.bytes > LIMITE_DO_WEBCHAT_BYTES
+              ? await sessao.enviarTexto(avisoDeArquivoGrande(e.mime, e.bytes), login, OPA_TIMEOUT_MS)
+              : await sessao.enviarArquivo(
+                  e.nome,
+                  e.mime,
+                  await this.armazenamento.baixar(e.bucketKey),
+                  login,
+                  // Arquivo leva mais que texto para subir.
+                  OPA_TIMEOUT_MS * 3,
+                );
+        // Grava a cada um: se o terceiro falhar, a nova tentativa não repete os dois.
         await this.redis.cliente
           .multi()
-          .sadd(chaveEnviadas(chamado.id), m.id)
+          .sadd(chaveEnviadas(chamado.id), e.chave)
           .expire(chaveEnviadas(chamado.id), VALIDADE_ENVIADAS_S)
           .exec();
         await this.gravar(chamado.id, {
@@ -119,7 +148,7 @@ export class OpaWorker {
       sessao.fechar();
     }
     if (pendentes.length) {
-      this.logger.log({ chamado: chamado.id, mensagens: pendentes.length }, 'mensagens entregues ao Opa');
+      this.logger.log({ chamado: chamado.id, envios: pendentes.length }, 'mensagens entregues ao Opa');
     }
   }
 

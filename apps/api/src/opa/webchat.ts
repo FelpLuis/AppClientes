@@ -10,6 +10,8 @@ import { io, type Socket } from 'socket.io-client';
  *                                      volta à mesma conversa
  *   -> set_id_opa_user(idWebPage)      o "login" do widget
  *   -> mensagem('', '', {tipo:'texto', conteudo, dadosLogin})
+ *   -> mensagem('', '', {tipo:'midia', conteudo:{nomeArquivo, data:<data URL>}, dadosLogin})
+ *                                      (o widget limita a 10 MB)
  *   <- customer-service-status({customerServiceId, status:'in-chat'|'finished'})
  *   <- Message(atendimentoId, 'enviada'|'recebida', mensagem)
  *   -> encerrarAtendimento()
@@ -87,11 +89,30 @@ export class SessaoDoWebchat {
     this.socket.emit('set_id_opa_user', login.idWebPage);
   }
 
-  /**
-   * Manda o texto como o visitante e espera o Opa devolver a própria mensagem
-   * ("enviada"), que é a prova de que ela entrou num atendimento.
-   */
   async enviarTexto(conteudo: string, login: DadosLogin, timeoutMs: number): Promise<Confirmacao> {
+    return this.enviar({ tipo: 'texto', conteudo }, login, timeoutMs);
+  }
+
+  async enviarArquivo(
+    nomeArquivo: string,
+    mime: string,
+    conteudo: Buffer,
+    login: DadosLogin,
+    timeoutMs: number,
+  ): Promise<Confirmacao> {
+    const data = `data:${mime};base64,${conteudo.toString('base64')}`;
+    return this.enviar({ tipo: 'midia', conteudo: { nomeArquivo, data } }, login, timeoutMs);
+  }
+
+  /**
+   * Manda como o visitante e espera o Opa devolver a própria mensagem ("enviada"),
+   * que é a prova de que ela entrou num atendimento.
+   */
+  private async enviar(
+    mensagem: { tipo: 'texto'; conteudo: string } | { tipo: 'midia'; conteudo: { nomeArquivo: string; data: string } },
+    login: DadosLogin,
+    timeoutMs: number,
+  ): Promise<Confirmacao> {
     const confirmada = new Promise<Confirmacao>((resolve, reject) => {
       const desistir = setTimeout(() => {
         this.socket.off('Message', aoReceber);
@@ -106,8 +127,7 @@ export class SessaoDoWebchat {
       this.socket.on('Message', aoReceber);
     });
     this.socket.emit('mensagem', '', '', {
-      tipo: 'texto',
-      conteudo,
+      ...mensagem,
       dadosLogin: { idWebPage: login.idWebPage, nomeUsuario: login.nomeUsuario, email: '', imagemPerfil: '' },
     });
     return confirmada;

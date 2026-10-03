@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chamadaDoOpa } from './opa.service';
-import { nomeNoOpa, textoDoOpa, textoParaOpa } from './texto';
+import { avisoDeArquivoGrande, nomeDoArquivoParaOpa, nomeNoOpa, textoDoOpa, urlDoArquivoDoOpa } from './texto';
 
 describe('texto do Opa para o app', () => {
   it('troca <br> por quebra de linha e tira as marcas', () => {
@@ -24,12 +24,22 @@ describe('texto do Opa para o app', () => {
 });
 
 describe('texto do app para o Opa', () => {
-  it('avisa do anexo, que ainda não atravessa', () => {
-    expect(textoParaOpa('segue a foto', 1)).toBe(
-      'segue a foto\n\n📎 O cliente enviou um anexo pelo app (veja no console do app).',
+  it('dá nome ao arquivo pelo protocolo e pelo tipo', () => {
+    expect(nomeDoArquivoParaOpa('2026000123', 1, 'image/jpeg')).toBe('app-2026000123-1.jpg');
+    expect(nomeDoArquivoParaOpa('X', 2, 'application/x-desconhecido')).toBe('app-X-2.bin');
+  });
+
+  it('avisa quando o arquivo não cabe no Webchat', () => {
+    expect(avisoDeArquivoGrande('video/mp4', 25 * 1024 * 1024)).toContain('25,0 MB');
+  });
+
+  it('baixa o arquivo do Opa pelo mesmo endereço do widget', () => {
+    expect(urlDoArquivoDoOpa('https://opa.x', { _id: 'abc', signature: 's1', local: 'arquivos/a.png' })).toBe(
+      'https://opa.x/atendente/services/download/down/abc?signature=s1',
     );
-    expect(textoParaOpa(null, 2)).toBe('📎 O cliente enviou 2 anexos pelo app (veja no console do app).');
-    expect(textoParaOpa('  ', 0)).toBe('');
+    expect(
+      urlDoArquivoDoOpa('https://opa.x', { _id: 'abc', signature: 's1', local: 'https://cdn.x/file/a.png' }),
+    ).toBe('https://cdn.x/down/a.png');
   });
 
   it('o atendente vê o nome e o protocolo do app', () => {
@@ -62,6 +72,27 @@ describe('chamada do Opa', () => {
     const r = chamadaDoOpa.safeParse(real);
     expect(r.success).toBe(true);
     expect(r.data?.customerService.id_user?._id).toBe('6ac10c5f8c8cd6df884eaf2a');
+  });
+
+  it('aceita anexo do atendente como o socket mostrou', () => {
+    const r = chamadaDoOpa.safeParse({
+      ...real,
+      message: {
+        ...real.message,
+        tipo: 'midia',
+        mensagem: undefined,
+        objeto: {
+          _id: '6ac111d32f3512340f246b7c',
+          nome: 'Arquivo.png',
+          local: 'arquivos/2026-10/03/fc04c7c8.png',
+          tipo: 'image/png',
+          size: 105,
+          signature: '4dd3784d',
+        },
+      },
+    });
+    expect(r.success).toBe(true);
+    expect(typeof r.data?.message.objeto).toBe('object');
   });
 
   it('recusa chamada sem o atendimento ou sem a mensagem', () => {

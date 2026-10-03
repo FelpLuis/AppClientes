@@ -237,6 +237,10 @@ export const esquemaConfig = z.object({
   OPA_WEBCHAT_CANAL: z.string().default(''),
   OPA_WEBCHAT_SEGURANCA: z.string().default(''),
   OPA_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
+  // Token de um usuário do Opa com perfil de permissões tipo API (cadastro de usuários).
+  // Usado só para ler o status do atendimento: é assim que o app sabe que o atendente
+  // encerrou lá. Vazio = o encerramento no Opa não fecha o chamado no app.
+  OPA_TOKEN: z.string().default(''),
 
   // Notificação na aba do celular (Firebase Cloud Messaging, API HTTP v1). Caminho do
   // JSON da conta de serviço do projeto Firebase (Configurações do projeto → Contas de

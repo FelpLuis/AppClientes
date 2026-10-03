@@ -5,6 +5,7 @@ import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { MensagensService } from '../mensagens/mensagens.service';
 import { ArmazenamentoService } from '../midia/armazenamento.service';
 import { espelharNoNoc } from '../noc/espelho';
+import { enviarAoOpa } from '../opa/espelho';
 import { VarreduraService } from './varredura.service';
 
 const LARGURA_DA_MINIATURA = 400;
@@ -97,10 +98,14 @@ export class MidiaWorker {
           if (atualizada.messageId) {
             const mensagem = await tx.message.findFirst({
               where: { id: atualizada.messageId },
-              select: { ticketId: true, clientMsgId: true },
+              select: { ticketId: true, clientMsgId: true, senderKind: true },
             });
             if (mensagem && !mensagem.clientMsgId?.startsWith('noc:')) {
               await espelharNoNoc(tx, { ticketId: mensagem.ticketId, mensagemIds: [atualizada.messageId] });
+            }
+            // O mesmo para o Webchat do Opa, que só recebe o que o cliente manda.
+            if (mensagem?.senderKind === 'customer') {
+              await enviarAoOpa(tx, { ticketId: mensagem.ticketId, mensagemIds: [atualizada.messageId] });
             }
           }
           return atualizada;

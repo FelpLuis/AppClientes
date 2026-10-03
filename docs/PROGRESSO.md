@@ -67,10 +67,22 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
   grava como resposta do atendente com o nome, toca no celular e **espelha no NOC**. O
   que não é do app é ignorado sem guardar nada. As amostras do Redis saíram.
 - Migration **024** (`opa_contato_id`, `opa_user`, `opa_atendimento_id` em `tickets`).
+- **Etapa 3 (mesmo dia, pedido do usuário): encerramento pelo Opa e anexos de verdade.**
+  - Encerrar no Opa: `VigiaDoOpa` lê a cada minuto `GET /api/v1/atendimento/:id` (API
+    documentada, `OPA_TOKEN`) dos chamados abertos que estão lá; `status: "F"` fecha o
+    chamado ("Atendimento encerrado por <atendente>."), toca no celular e fecha no NOC.
+    Conferido: `AG` → `F` com `fim` preenchido ao encerrar.
+  - Anexo app → Opa: `mensagem` com `tipo: 'midia'` e data URL, só depois de liberado pelo
+    worker de mídia (sem EXIF); acima de 10 MB (limite do widget) vai um aviso em texto.
+  - Anexo Opa → app: o arquivo vem em `message.objeto` (`_id`, `signature`, `tipo`,
+    `local`) e é baixado de `/atendente/services/download/down/<id>?signature=` (o
+    endereço do widget). Assinatura errada lá responde **200 com JSON**: quem pega é a
+    conferência de magic bytes. Tipo que o app não aceita vira aviso em texto.
+  - Sonda contra o Opa (UPD2026367871, encerrado): PNG pelo socket e PNG pela REST
+    `mensagem/send` (base64), os dois baixados de volta com `89504e47`.
 - **Limitações:** resposta do console/NOC **não** aparece no Opa (lá o app só fala como
-  cliente); encerramento feito **no Opa** não fecha o chamado do app (a URL só traz
-  mensagens); anexo do atendente vira aviso; o robô do canal do site pergunta "Já é nosso
-  cliente?" também para quem vem do app. Achado de segurança do Opa: o socket anônimo
+  cliente); o encerramento no Opa chega ao app em até ~1 min; o robô do canal do site
+  pergunta "Já é nosso cliente?" também para quem vem do app. Achado de segurança do Opa: o socket anônimo
   recebe `dashboards-manager-monitoring` com dados de outros clientes — avisar o Opa.
 - Verificado: tipos, lint, **282** testes; a classe do socket rodada contra o Opa.
   **Não verificado:** e2e e migration local (Docker parado).
