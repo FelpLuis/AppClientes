@@ -40,9 +40,14 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
   credencial) e loga só os nomes dos campos. Chave errada = 404; `OPA_CHAVE_ENTRADA` vazia
   = 503. A chave sai dos logs (`redigirUrl`). `instalar.sh` herda a variável.
 - O chat do app **continua indo ao NOC**; nada muda para o cliente nesta etapa.
-- Verificado: tipos, lint, 32 testes (4 novos em `opa/chave.test.ts`). **Não verificado:**
-  a rota rodando (Docker parado aqui), o deploy e a primeira chamada real do Opa.
-- **Próximo:** deploy + gerar a chave no servidor + salvar a URL no Opa; conferir se
+- Verificado: tipos, lint, 32 testes (4 novos em `opa/chave.test.ts`).
+- **No ar (03/10, 10:50)**, pacote `/root/updown-deploy-2026-10-03-opa` (commit `e34685f`).
+  SSH do `.14` agora é na **porta 2225** (a 22 recusa). Chave gerada no servidor em
+  `/etc/updown/api.env` (cópia anterior em `api.env.antes-do-opa`). Fumaça de fora:
+  chave errada 404, GET certo 200, POST certo 200 com a amostra no Redis (apagada
+  depois); a chave não aparece no `journalctl`, só `[redigido]`.
+- **Falta:** salvar a URL no Opa e a primeira chamada real dele.
+- **Próximo:** salvar a URL no Opa; conferir se
   `/recebemensagem` passa a existir; mandar mensagem de teste no Webchat e ler a amostra;
   só então escrever o contrato e ligar app ⇄ Opa pelo outbox, como a ponte do NOC.
 
