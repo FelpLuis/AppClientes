@@ -41,7 +41,8 @@ export const chamadaDoOpa = z
       .passthrough(),
     message: z
       .object({
-        _id: id,
+        // Visto em 03/10 uma chamada sem `_id` (outro tipo de evento?): aceita e ignora.
+        _id: id.optional(),
         mensagem: z.string().max(20_000).nullish(),
         tipo: z.string().max(40).nullish(),
         // Anexo vem como o documento do arquivo; numa listagem pode vir só o id.
@@ -96,6 +97,14 @@ export class OpaService {
 
   async aplicar(chamada: ChamadaDoOpa): Promise<ResultadoDoOpa> {
     const { customerService: atendimento, message: msg } = chamada;
+    if (!msg._id) {
+      // Só os nomes dos campos, para descobrir que evento é este sem guardar conversa.
+      this.logger.warn(
+        { campos: Object.keys(msg).slice(0, 40), atendimento: Object.keys(atendimento).slice(0, 40) },
+        'chamada do Opa sem id de mensagem',
+      );
+      return 'ignorado';
+    }
     // Só mensagem de atendente ou robô e visível ao cliente. Nota interna fica lá.
     if (!msg.id_atend || msg.visivelParaContato === false) return 'ignorado';
     const contatoId = atendimento.id_user?._id ?? null;
