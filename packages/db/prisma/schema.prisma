@@ -194,6 +194,11 @@ model Ticket {
   deviceDiagnostic Json?    @map("device_diagnostic")
   // `conexaoAtualDoAparelho` + `encaminhadaEm`, reescrito a cada 20 s. Migration 023.
   deviceConnection Json?    @map("device_connection")
+  // Webchat do Opa!Suite (migration 024): o contato que o chamado virou lá, a
+  // identidade do visitante no socket e o atendimento aberto lá agora.
+  opaContatoId     String?   @map("opa_contato_id")
+  opaUser          String?   @map("opa_user")
+  opaAtendimentoId String?   @map("opa_atendimento_id")
 
   customer       Customer        @relation(fields: [customerId], references: [id])
   contract       Contract?       @relation(fields: [contractId], references: [id])

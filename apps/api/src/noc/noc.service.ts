@@ -10,6 +10,7 @@ import { ArmazenamentoService } from '../midia/armazenamento.service';
 import { TAMANHO_PARA_SNIFF, detectarMime, mimeCompativel, mimeFinal } from '../midia/magic-bytes';
 import { limiteDe } from '../midia/midia.service';
 import { avisarNoCelular } from '../notificacoes/avisos';
+import { enviarAoOpa } from '../opa/espelho';
 import { assinar, CABECALHO_ASSINATURA, CABECALHO_TIMESTAMP } from './assinatura';
 
 export type ResultadoDoNoc = 'aplicado' | 'repetido' | 'chamado_desconhecido' | 'chamado_fechado';
@@ -156,6 +157,8 @@ export class NocService {
             where: { id: chamado.id },
             data: { status: 'fechado', closedAt: new Date() },
           });
+          // Encerrado no NOC encerra também no Opa, para não ficar na fila de lá.
+          await enviarAoOpa(tx, { ticketId: chamado.id, mensagemIds: [], encerrar: true });
           await auditar({
             action: 'ticket.close',
             entity: 'ticket',

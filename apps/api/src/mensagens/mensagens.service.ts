@@ -6,6 +6,7 @@ import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { EventosService } from '../eventos/eventos.service';
 import { MidiaService } from '../midia/midia.service';
 import { espelharNoNoc } from '../noc/espelho';
+import { enviarAoOpa } from '../opa/espelho';
 import { avisarNoCelular } from '../notificacoes/avisos';
 
 @Injectable()
@@ -66,6 +67,10 @@ export class MensagensService {
       // Cliente escrevendo no app ou atendente no console daqui: o chat do NOC recebe
       // igual, para quem atende por lá ver a conversa inteira.
       await espelharNoNoc(tx, { ticketId: chamadoId, mensagemIds: [criada.id] });
+      // No Webchat do Opa o app fala como o cliente: só o que o cliente escreve vai.
+      if (ator.kind !== 'staff') {
+        await enviarAoOpa(tx, { ticketId: chamadoId, mensagemIds: [criada.id] });
+      }
       // Resposta do atendente toca no celular, mesmo com o app fechado.
       if (ator.kind === 'staff') {
         await avisarNoCelular(tx, { ticketId: chamadoId, mensagemId: criada.id });
@@ -230,9 +235,9 @@ export class MensagensService {
   }
 }
 
-/** Resposta que veio do chat do NOC traz quem respondeu (ver NocService). */
+/** Resposta que veio do chat do NOC ou do Opa traz quem respondeu (NocService, OpaService). */
 function nomeDoAtendenteDoNoc(metadata: unknown): string | null {
   if (typeof metadata !== 'object' || metadata === null) return null;
   const { origem, atendente } = metadata as { origem?: unknown; atendente?: unknown };
-  return origem === 'noc' && typeof atendente === 'string' && atendente ? atendente : null;
+  return (origem === 'noc' || origem === 'opa') && typeof atendente === 'string' && atendente ? atendente : null;
 }

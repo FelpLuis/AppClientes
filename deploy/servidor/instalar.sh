@@ -37,7 +37,8 @@ mkdir -p "$APP" "$ETC" /var/log/updown
 # senão cada deploy desligaria a ponte sem avisar. O mesmo vale para a credencial do
 # Firebase (notificação no celular): o JSON mora só em /etc/updown.
 if [[ -f "$ETC/api.env" ]]; then
-  for k in NOC_URL NOC_SEGREDO FCM_CREDENCIAL OPA_CHAVE_ENTRADA; do
+  for k in NOC_URL NOC_SEGREDO FCM_CREDENCIAL OPA_CHAVE_ENTRADA OPA_URL OPA_WEBCHAT_CANAL \
+           OPA_WEBCHAT_SEGURANCA OPA_WEBCHAT_TOKEN OPA_TOKEN; do
     if ! grep -q "^$k=." "$AQUI/api.env" && grep -q "^$k=." "$ETC/api.env"; then
       sed -i "/^$k=/d" "$AQUI/api.env"
       grep "^$k=" "$ETC/api.env" >> "$AQUI/api.env"

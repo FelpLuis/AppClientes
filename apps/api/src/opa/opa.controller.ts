@@ -8,100 +8,74 @@ import {
   Logger,
   NotFoundException,
   Post,
-  Req,
   ServiceUnavailableException,
   UseGuards,
   type CanActivate,
   type ExecutionContext,
-  type RawBodyRequest,
 } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { z } from 'zod';
 import { Publico } from '../comum/jwt.guard';
 import { PipeZod } from '../comum/pipe-zod';
-import { RedisService } from '../comum/redis.service';
 import { config } from '../config/config';
-import { cabecalhosSemCredencial, chaveConfere } from './chave';
-
-/** Lista no Redis com as últimas chamadas do Opa, para conferir o formato. */
-export const CHAVE_AMOSTRAS = 'opa:entrada:amostras';
-const MAX_AMOSTRAS = 50;
-const VALIDADE_AMOSTRAS_S = 7 * 24 * 3600;
+import { chaveConfere } from './chave';
+import { opaLigado } from './espelho';
+import { chamadaDoOpa, OpaService, type ChamadaDoOpa } from './opa.service';
 
 /**
- * Chave errada responde 404, como rota inexistente: quem varre a API não aprende
+ * Duas conferências: a chave no caminho da URL cadastrada no Opa e o `x-signature`,
+ * que o Opa manda com o "token segurança" da integração (conferido em 03/10/2026:
+ * o valor vem em claro, igual em toda chamada).
+ *
+ * Qualquer recusa responde 404, como rota inexistente: quem varre a API não aprende
  * que existe uma integração aqui.
  */
 @Injectable()
 export class ChaveDoOpaGuard implements CanActivate {
   canActivate(contexto: ExecutionContext): boolean {
-    const esperada = config().OPA_CHAVE_ENTRADA;
-    if (!esperada) {
+    if (!opaLigado()) {
       throw new ServiceUnavailableException({ mensagem: 'Integração com o Opa!Suite desligada.' });
     }
+    const { OPA_CHAVE_ENTRADA, OPA_WEBCHAT_SEGURANCA } = config();
     const req = contexto.switchToHttp().getRequest<Request>();
     const chave = req.params.chave;
-    if (typeof chave !== 'string' || !chaveConfere(esperada, chave)) throw new NotFoundException();
+    if (typeof chave !== 'string' || !chaveConfere(OPA_CHAVE_ENTRADA, chave)) throw new NotFoundException();
+    // GET é o teste de URL do painel do Opa, que não assina.
+    if (req.method !== 'GET' && !chaveConfere(OPA_WEBCHAT_SEGURANCA, req.header('x-signature'))) {
+      throw new NotFoundException();
+    }
     return true;
   }
 }
 
 /**
- * Formato do que o Opa manda ainda não documentado: aceita qualquer objeto ou lista
- * e guarda como veio. Trocar por um contrato de verdade quando a amostra chegar.
- */
-const chamadaDoOpa = z.union([z.record(z.unknown()), z.array(z.unknown())]);
-
-/**
  * "API de envio de mensagens" do Webchat do Opa!Suite (Integrar aplicativo próprio):
- * o Opa chama esta rota com a mensagem do atendente para o nosso app entregar.
- *
- * Primeira etapa: só registra. A conversa do app ainda segue pelo chat do NOC.
+ * o Opa chama esta rota com cada mensagem de atendente ou robô do canal.
  */
 @ApiExcludeController()
 @Controller('integracoes/opa/mensagens/:chave')
 export class OpaController {
   private readonly logger = new Logger('opa');
 
-  constructor(private readonly redis: RedisService) {}
+  constructor(private readonly opa: OpaService) {}
 
   @Post()
   @Publico()
   @UseGuards(ChaveDoOpaGuard)
   @HttpCode(HttpStatus.OK)
-  async receber(
-    @Body(new PipeZod(chamadaDoOpa)) corpo: z.infer<typeof chamadaDoOpa>,
-    @Req() req: RawBodyRequest<Request>,
-  ) {
-    return this.guardar('POST', corpo, req);
-  }
-
-  /** Alguns painéis testam a URL com GET antes de salvar. */
-  @Get()
-  @Publico()
-  @UseGuards(ChaveDoOpaGuard)
-  async testar() {
+  async receber(@Body(new PipeZod(chamadaDoOpa)) chamada: ChamadaDoOpa) {
+    const resultado = await this.opa.aplicar(chamada);
+    // Ignorado é a conversa de quem não é do app (o canal é o do site): nem o id fica.
+    if (resultado !== 'ignorado') {
+      this.logger.log({ resultado, atendimento: chamada.customerService._id }, 'mensagem do Opa');
+    }
     return { ok: true };
   }
 
-  private async guardar(metodo: string, corpo: unknown, req: RawBodyRequest<Request>) {
-    const bruto = req.rawBody?.toString('utf8') ?? JSON.stringify(corpo);
-    const amostra = JSON.stringify({
-      recebidaEm: new Date().toISOString(),
-      metodo,
-      cabecalhos: cabecalhosSemCredencial(req.headers),
-      corpo: bruto.slice(0, 32_000),
-    });
-    await this.redis.cliente
-      .multi()
-      .lpush(CHAVE_AMOSTRAS, amostra)
-      .ltrim(CHAVE_AMOSTRAS, 0, MAX_AMOSTRAS - 1)
-      .expire(CHAVE_AMOSTRAS, VALIDADE_AMOSTRAS_S)
-      .exec();
-    // Só a forma no log: o conteúdo é conversa de cliente e pode trazer documento.
-    const campos = Array.isArray(corpo) ? [`[lista de ${corpo.length}]`] : Object.keys(corpo as object);
-    this.logger.log({ campos, bytes: bruto.length }, 'chamada do Opa!Suite guardada');
+  @Get()
+  @Publico()
+  @UseGuards(ChaveDoOpaGuard)
+  testar() {
     return { ok: true };
   }
 }

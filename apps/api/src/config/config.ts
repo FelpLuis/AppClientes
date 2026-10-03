@@ -226,6 +226,17 @@ export const esquemaConfig = z.object({
     .string()
     .default('')
     .refine((v) => v === '' || v.length >= 32, 'OPA_CHAVE_ENTRADA curta demais (mínimo 32 caracteres)'),
+  // Endereço do Opa e o canal Webchat onde o app entra como visitante (o token que
+  // aparece no código de instalação do Webchat). O "token segurança" da integração é o
+  // que o Opa manda em `x-signature` a cada chamada. Os três vazios = app fora do Opa.
+  OPA_URL: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || /^https:\/\//.test(v), 'OPA_URL precisa começar com https://')
+    .transform((v) => v.replace(/\/+$/, '')),
+  OPA_WEBCHAT_CANAL: z.string().default(''),
+  OPA_WEBCHAT_SEGURANCA: z.string().default(''),
+  OPA_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
 
   // Notificação na aba do celular (Firebase Cloud Messaging, API HTTP v1). Caminho do
   // JSON da conta de serviço do projeto Firebase (Configurações do projeto → Contas de
@@ -287,6 +298,17 @@ export const esquemaConfig = z.object({
         code: z.ZodIssueCode.custom,
         path: [c.NOC_URL ? 'NOC_SEGREDO' : 'NOC_URL'],
         message: 'NOC_URL e NOC_SEGREDO andam juntos: preencha os dois ou nenhum',
+      });
+    }
+    // Metade do Opa configurada: ou a mensagem sai e a resposta não tem por onde
+    // voltar, ou a resposta chega e ninguém confere quem mandou.
+    const opa = [c.OPA_URL, c.OPA_WEBCHAT_CANAL, c.OPA_WEBCHAT_SEGURANCA, c.OPA_CHAVE_ENTRADA];
+    if (opa.some(Boolean) && !opa.every(Boolean)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['OPA_URL'],
+        message:
+          'OPA_URL, OPA_WEBCHAT_CANAL, OPA_WEBCHAT_SEGURANCA e OPA_CHAVE_ENTRADA andam juntos: preencha todos ou nenhum',
       });
     }
   });

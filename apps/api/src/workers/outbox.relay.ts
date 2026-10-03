@@ -5,6 +5,8 @@ import { config } from '../config/config';
 import { PrismaService } from '../comum/prisma.service';
 import { nocLigado, TOPICO_ESPELHO_NOC, type TarefaDeEspelho } from '../noc/espelho';
 import { NocWorker } from '../noc/noc.worker';
+import { opaLigado, TOPICO_ENVIO_OPA, type TarefaDoOpa } from '../opa/espelho';
+import { OpaWorker } from '../opa/opa.worker';
 import {
   TOPICO_PUSH_CAMPANHA,
   TOPICO_PUSH_MENSAGEM,
@@ -33,6 +35,14 @@ const MAX_TENTATIVAS = 5;
  */
 const FILA_NOC = 'updown-noc';
 const OPCOES_NOC = { attempts: 8, backoff: { type: 'exponential' as const, delay: 2000 } };
+
+/**
+ * Webchat do Opa: fila própria pelo mesmo motivo da do NOC, e com um trabalho por vez —
+ * duas mensagens do mesmo chamado em paralelo podiam chegar lá fora de ordem. Repetir
+ * é inofensivo: o worker anota no Redis o que o Opa já confirmou.
+ */
+const FILA_OPA = 'updown-opa';
+const OPCOES_OPA = { attempts: 8, backoff: { type: 'exponential' as const, delay: 3000 } };
 
 /**
  * O aviso no celular também repete: o Google responde 503 de vez em quando, e o worker
@@ -69,6 +79,8 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
   private trabalhador?: Worker;
   private filaNoc?: Queue;
   private trabalhadorNoc?: Worker;
+  private filaOpa?: Queue;
+  private trabalhadorOpa?: Worker;
   private timer?: NodeJS.Timeout;
   private rodando = false;
 
@@ -78,6 +90,7 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     private readonly conversa: ConversaWorker,
     private readonly aparelho: AparelhoWorker,
     private readonly noc: NocWorker,
+    private readonly opa: OpaWorker,
     private readonly push: NotificacoesWorker,
   ) {}
 
@@ -107,6 +120,23 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
         this.logger.warn(
           { chamado: (job?.data as TarefaDeEspelho | undefined)?.ticketId, tentativa: job?.attemptsMade, erro: erro.message },
           'espelho no NOC falhou',
+        ),
+      );
+    }
+    this.filaOpa = new Queue(FILA_OPA, { connection: conexao });
+    if (opaLigado()) {
+      this.trabalhadorOpa = new Worker(
+        FILA_OPA,
+        (job) => {
+          const requestId = (job.data as { requestId?: string }).requestId ?? randomUUID();
+          return this.opa.enviar(job.data as TarefaDoOpa, requestId);
+        },
+        { connection: conexao, concurrency: 1 },
+      );
+      this.trabalhadorOpa.on('failed', (job, erro) =>
+        this.logger.warn(
+          { chamado: (job?.data as TarefaDoOpa | undefined)?.ticketId, tentativa: job?.attemptsMade, erro: erro.message },
+          'envio ao Opa falhou',
         ),
       );
     }
@@ -156,8 +186,15 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
         for (const linha of linhas) {
           try {
             const doNoc = linha.topic === TOPICO_ESPELHO_NOC;
-            const repete = doNoc ? OPCOES_NOC : TOPICOS_PUSH.has(linha.topic) ? OPCOES_PUSH : {};
-            await (doNoc ? this.filaNoc! : this.fila!).add(
+            const doOpa = linha.topic === TOPICO_ENVIO_OPA;
+            const repete = doNoc
+              ? OPCOES_NOC
+              : doOpa
+                ? OPCOES_OPA
+                : TOPICOS_PUSH.has(linha.topic)
+                  ? OPCOES_PUSH
+                  : {};
+            await (doNoc ? this.filaNoc! : doOpa ? this.filaOpa! : this.fila!).add(
               linha.topic,
               { ...(linha.payload as object), requestId: randomUUID() },
               { jobId: linha.id, removeOnComplete: 100, removeOnFail: 500, ...repete },
@@ -199,7 +236,11 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
       await this.bombear();
       let pendentes = 0;
       // Sem consumidor aqui, a fila do NOC nunca esvazia por esta instância: não espera por ela.
-      for (const fila of [this.fila, this.trabalhadorNoc ? this.filaNoc : undefined]) {
+      for (const fila of [
+        this.fila,
+        this.trabalhadorNoc ? this.filaNoc : undefined,
+        this.trabalhadorOpa ? this.filaOpa : undefined,
+      ]) {
         const contagem = await fila?.getJobCounts('active', 'waiting', 'delayed');
         pendentes += (contagem?.active ?? 0) + (contagem?.waiting ?? 0) + (contagem?.delayed ?? 0);
       }
@@ -215,7 +256,9 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
     await this.trabalhador?.close().catch(() => undefined);
     await this.trabalhadorNoc?.close().catch(() => undefined);
+    await this.trabalhadorOpa?.close().catch(() => undefined);
     await this.fila?.close().catch(() => undefined);
     await this.filaNoc?.close().catch(() => undefined);
+    await this.filaOpa?.close().catch(() => undefined);
   }
 }

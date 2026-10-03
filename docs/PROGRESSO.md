@@ -46,10 +46,34 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
   `/etc/updown/api.env` (cópia anterior em `api.env.antes-do-opa`). Fumaça de fora:
   chave errada 404, GET certo 200, POST certo 200 com a amostra no Redis (apagada
   depois); a chave não aparece no `journalctl`, só `[redigido]`.
-- **Falta:** salvar a URL no Opa e a primeira chamada real dele.
-- **Próximo:** salvar a URL no Opa; conferir se
-  `/recebemensagem` passa a existir; mandar mensagem de teste no Webchat e ler a amostra;
-  só então escrever o contrato e ligar app ⇄ Opa pelo outbox, como a ponte do NOC.
+
+**Etapa 2 (mesmo dia) — app ⇄ Opa ligado.** Decisões do usuário: **Opa e NOC juntos** e
+**no canal `UPDOWN` do site** (`6abd624bfe49f085ce460eb5`; recomendei canal próprio).
+
+- O que se aprendeu com as chamadas reais: o corpo é `{customerService, message}` e o
+  `x-signature` é o **token segurança em claro**. Chegam também as conversas do site e
+  até de contatos de WhatsApp (43 de 49) — tudo do canal, não só do app.
+- A área `/api/v1/webchat/*` recusa o "token autenticação" em 11 formatos (401). O que
+  funciona é o **protocolo do widget** (socket.io 4.8, `opa.js`): o servidor entra como
+  visitante, um por chamado (`idWebPage = updown-app-<chamado>`, nome
+  "Fulano · App <protocolo>"), e reconectar com o `opa_user` guardado cai no mesmo
+  atendimento. Conferido contra o Opa: UPD2026367833 e um segundo teste, ambos encerrados.
+  **Não é API documentada**: se o Opa mudar o widget, quebra (`opa/webchat.ts`).
+- App → Opa: só o que o **cliente** escreve (`enviarAoOpa`, fila `updown-opa`,
+  concorrência 1, 8 tentativas; o que o Opa já confirmou fica em `opa:enviadas:<chamado>`
+  para a repetição não duplicar). Anexo vira aviso em texto. Encerrar no app, no console
+  ou no NOC encerra lá.
+- Opa → app: `OpaService` acha o chamado por `opa_contato_id` (ou `opa_atendimento_id`),
+  grava como resposta do atendente com o nome, toca no celular e **espelha no NOC**. O
+  que não é do app é ignorado sem guardar nada. As amostras do Redis saíram.
+- Migration **024** (`opa_contato_id`, `opa_user`, `opa_atendimento_id` em `tickets`).
+- **Limitações:** resposta do console/NOC **não** aparece no Opa (lá o app só fala como
+  cliente); encerramento feito **no Opa** não fecha o chamado do app (a URL só traz
+  mensagens); anexo do atendente vira aviso; o robô do canal do site pergunta "Já é nosso
+  cliente?" também para quem vem do app. Achado de segurança do Opa: o socket anônimo
+  recebe `dashboards-manager-monitoring` com dados de outros clientes — avisar o Opa.
+- Verificado: tipos, lint, **282** testes; a classe do socket rodada contra o Opa.
+  **Não verificado:** e2e e migration local (Docker parado).
 
 **Mudança fora de sessão (02/10/2026) — home enxuta e "Status da minha conexão":**
 

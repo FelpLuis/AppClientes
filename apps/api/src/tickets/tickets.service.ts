@@ -16,6 +16,7 @@ import { UnidadeDeTrabalho, type Tx } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { EventosService } from '../eventos/eventos.service';
 import { espelharNoNoc } from '../noc/espelho';
+import { enviarAoOpa } from '../opa/espelho';
 import { avisarNoCelular } from '../notificacoes/avisos';
 import { deveEncaminharConexao } from './conexao-do-aparelho';
 import { calcularPrioridade, calcularSla } from './politica-prioridade';
@@ -76,6 +77,7 @@ export class TicketsService {
       });
 
       const mensagensDoNoc: string[] = [];
+      const mensagensDoOpa: string[] = [];
 
       // Fluxo de retencao: o motivo do cancelamento e registrado ANTES de o chamado
       // existir para o atendente. Quem for atender ja abre a conversa sabendo o porque —
@@ -104,10 +106,13 @@ export class TicketsService {
           },
         });
         mensagensDoNoc.push(primeira.id);
+        mensagensDoOpa.push(primeira.id);
       }
 
       // O chamado entra na fila do setor no chat do NOC. Pelo outbox, nunca aqui dentro.
       await espelharNoNoc(tx, { ticketId: chamado.id, mensagemIds: mensagensDoNoc });
+      // No Opa, o atendimento só nasce com a primeira mensagem do cliente.
+      await enviarAoOpa(tx, { ticketId: chamado.id, mensagemIds: mensagensDoOpa });
 
       await auditar({
         action: 'ticket.open',
@@ -253,6 +258,8 @@ export class TicketsService {
 
       // Encerra também a conversa no chat do NOC, para ela sair da fila de lá.
       await espelharNoNoc(tx, { ticketId: id, mensagemIds: nota ? [nota.id] : [] });
+      // E o atendimento no Opa, se o chamado chegou a ir para lá.
+      await enviarAoOpa(tx, { ticketId: id, mensagemIds: [], encerrar: true });
       // A nota do atendente ao encerrar é a última mensagem da conversa: avisa como as outras.
       if (nota && ator.kind === 'staff') {
         await avisarNoCelular(tx, { ticketId: id, mensagemId: nota.id });
