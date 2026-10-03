@@ -218,6 +218,15 @@ export const esquemaConfig = z.object({
     .refine((v) => v === '' || v.length >= 32, 'NOC_SEGREDO curto demais (mínimo 32 caracteres)'),
   NOC_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 
+  // Webchat do Opa!Suite → "Integrar aplicativo próprio": o Opa chama a nossa "API de
+  // envio de mensagens" a cada mensagem do atendente. A chave vai no caminho da URL
+  // cadastrada lá (o campo só aceita uma URL). Vazio = rota desligada (503).
+  // Gere com: openssl rand -hex 32
+  OPA_CHAVE_ENTRADA: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || v.length >= 32, 'OPA_CHAVE_ENTRADA curta demais (mínimo 32 caracteres)'),
+
   // Notificação na aba do celular (Firebase Cloud Messaging, API HTTP v1). Caminho do
   // JSON da conta de serviço do projeto Firebase (Configurações do projeto → Contas de
   // serviço → Gerar nova chave privada). É segredo: fica no servidor, fora do git.

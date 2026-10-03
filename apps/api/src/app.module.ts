@@ -16,6 +16,7 @@ import { ServicosModule } from './servicos/servicos.module';
 import { SorteioModule } from './sorteio/sorteio.module';
 import { AdministracaoModule } from './administracao/administracao.module';
 import { NocModule } from './noc/noc.module';
+import { OpaModule } from './opa/opa.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { WorkersModule } from './workers/workers.module';
 import { ContextoMiddleware } from './comum/contexto.middleware';
@@ -23,7 +24,7 @@ import { FiltroDeExcecao } from './comum/filtro-excecao';
 import { IdempotenciaInterceptor } from './comum/idempotencia.interceptor';
 import { JwtAuthGuard } from './comum/jwt.guard';
 import { CABECALHO_REQUEST_ID, RequestIdMiddleware } from './comum/request-id.middleware';
-import { redigir } from './comum/redacao';
+import { redigir, redigirUrl } from './comum/redacao';
 import { config } from './config/config';
 import { SaudeController } from './saude/saude.controller';
 import { SaudeService } from './saude/saude.service';
@@ -60,7 +61,7 @@ import { SaudeService } from './saude/saude.service';
           serializers: {
             req: (req: { method: string; url: string; headers: Record<string, unknown> }) => ({
               metodo: req.method,
-              url: req.url,
+              url: redigirUrl(req.url),
               requestId: req.headers[CABECALHO_REQUEST_ID],
             }),
             err: (e: Error) => redigir({ tipo: e.name, mensagem: e.message, pilha: e.stack }),
@@ -86,6 +87,7 @@ import { SaudeService } from './saude/saude.service';
     VelocidadeModule,
     ServicosModule,
     NocModule,
+    OpaModule,
     WorkersModule,
   ],
   controllers: [SaudeController],

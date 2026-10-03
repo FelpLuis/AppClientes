@@ -48,6 +48,11 @@ export function redigirTexto(texto: string): string {
   return texto.replace(PADRAO_DOC, MARCA);
 }
 
+/** URL para log: a cadastrada no Opa!Suite leva a chave da integração no caminho. */
+export function redigirUrl(url: string | undefined): string | undefined {
+  return url?.replace(/(\/integracoes\/opa\/mensagens\/)[^/?]+/, `$1${MARCA}`);
+}
+
 export function redigir(valor: unknown, profundidade = 0): unknown {
   if (profundidade > 8) return MARCA;
   if (typeof valor === 'string') return redigirTexto(valor);

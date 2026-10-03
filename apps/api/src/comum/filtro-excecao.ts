@@ -9,7 +9,7 @@ import {
 import { CODIGOS_ERRO, MENSAGEM_PADRAO, type CodigoErro, type ErroApi } from '@updown/contracts';
 import type { Request, Response } from 'express';
 import type { ZodError } from 'zod';
-import { redigir, redigirTexto } from './redacao';
+import { redigir, redigirTexto, redigirUrl } from './redacao';
 
 /**
  * Reconhece o ZodError pela FORMA, nao por instanceof.
@@ -91,7 +91,7 @@ export class FiltroDeExcecao implements ExceptionFilter {
 
     const paraOLog = {
       requestId,
-      rota: `${req.method} ${req.originalUrl}`,
+      rota: `${req.method} ${redigirUrl(req.originalUrl)}`,
       status,
       erro: excecao instanceof Error ? excecao.message : String(excecao),
       pilha: excecao instanceof Error ? excecao.stack : undefined,

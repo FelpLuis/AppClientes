@@ -25,6 +25,27 @@ O app não abre conversa nova pela home; conversas já abertas seguem acessívei
 "Suas conversas em aberto". O backend (`POST /tickets`) não mudou. Indique e ganhe
 continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 
+**Mudança fora de sessão (03/10/2026) — chat do app no Webchat do Opa!Suite (etapa 1):**
+
+- Pedido: o chat do app entrar no Webchat do Opa (atendente responde no Opa).
+- **A API pública do Opa não abre atendimento como cliente** (lida em 03/10, 40 rotas).
+  O caminho é o Webchat → "Integrar aplicativo próprio": o Opa pede a nossa "API de envio
+  de mensagens" (URL que ele chama com a mensagem do atendente). O assistente do Opa diz
+  que o app manda a mensagem do cliente por `/recebemensagem`, mas em
+  `opasuite.updown.com.br` essa rota responde 302 → `/auth/login` (igual a rota
+  inexistente; as rotas reais da API respondem 400 sem token). Hipótese: ela nasce
+  quando a integração é salva.
+- Feito: `POST|GET /integracoes/opa/mensagens/:chave` (`apps/api/src/opa/`). Só **guarda**
+  o que o Opa mandar no Redis (`opa:entrada:amostras`, 50 últimas, 7 dias, cabeçalhos sem
+  credencial) e loga só os nomes dos campos. Chave errada = 404; `OPA_CHAVE_ENTRADA` vazia
+  = 503. A chave sai dos logs (`redigirUrl`). `instalar.sh` herda a variável.
+- O chat do app **continua indo ao NOC**; nada muda para o cliente nesta etapa.
+- Verificado: tipos, lint, 32 testes (4 novos em `opa/chave.test.ts`). **Não verificado:**
+  a rota rodando (Docker parado aqui), o deploy e a primeira chamada real do Opa.
+- **Próximo:** deploy + gerar a chave no servidor + salvar a URL no Opa; conferir se
+  `/recebemensagem` passa a existir; mandar mensagem de teste no Webchat e ler a amostra;
+  só então escrever o contrato e ligar app ⇄ Opa pelo outbox, como a ponte do NOC.
+
 **Mudança fora de sessão (02/10/2026) — home enxuta e "Status da minha conexão":**
 
 - **Home** ficou só com: saudação + nome do assinante (sem o ícone de usuário), selo
