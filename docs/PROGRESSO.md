@@ -1854,3 +1854,20 @@ usuário: o teste do app tem que ser o servidor OoklaServer da UpDown
   o servidor de Cubatão): 94,47 Mbps de download e 94,55 de upload, ping de 2 ms parado,
   12 ms baixando e 161 ms enviando (a fila do upload enche; é dado real desta máquina).
   `flutter analyze` limpo, `flutter test` 133/133. **Não verificado:** num celular.
+
+## Entrada: revisão de segurança — senha igual ao login e portas do compose (18/11/2026)
+
+Da revisão de código de 18/11/2026 (achado F8), o que não mexe na demonstração:
+
+- **Em produção, senha igual ao login não entra** (`atendente-auth.service.ts`). O painel
+  fica na internet (`app.updown.com.br`) com `STAFF_MFA=false`, e `admin`/`admin` abriria a
+  conversa de todos os assinantes. A resposta é a mesma de senha errada; o log da API diz
+  para usar `deploy/servidor/senha-do-painel.sh`. Em desenvolvimento e teste, `admin`/`admin`
+  segue valendo para o telão.
+- **docker-compose**: Postgres, Redis e o console do MinIO publicados só em `127.0.0.1`
+  (estavam na rede local com as senhas de exemplo). A API S3 do MinIO (9000) continua na
+  rede: o celular baixa a mídia por URL pré-assinada.
+
+`TODO(seguranca)` que continua de pé, por decisão do negócio de 24/09/2026:
+`STAFF_MFA=false` no painel de produção. Antes de abrir o painel para mais gente,
+`STAFF_MFA=true`.

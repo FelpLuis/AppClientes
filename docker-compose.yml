@@ -21,7 +21,7 @@ services:
       - -c
       - log_min_duration_statement=500   # loga consulta lenta desde o dia 1
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -36,7 +36,7 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redisdata:/data
     healthcheck:
@@ -54,8 +54,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-updown}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-updown_dev_minio}
     ports:
-      - "9000:9000"   # API S3
-      - "9001:9001"   # console web
+      - "9000:9000"   # API S3 (o celular na rede local baixa a mídia por URL pré-assinada)
+      - "127.0.0.1:9001:9001"   # console web
     volumes:
       - miniodata:/data
     healthcheck:

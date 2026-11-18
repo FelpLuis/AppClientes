@@ -79,6 +79,22 @@ export class AtendenteAuthService {
         .catch(() => false);
       if (!senhaConfere) return recusar('senha');
 
+      // TODO(seguranca) parcial: em produção o painel fica na internet
+      // (app.updown.com.br) e, com STAFF_MFA=false, `admin`/`admin` abriria a conversa
+      // de todos os assinantes. Senha igual ao login não entra em produção — a conta
+      // da demonstração precisa de senha própria (deploy/servidor/senha-do-painel.sh).
+      // Resposta igual à de senha errada: não confirma para quem chuta que acertou.
+      if (
+        config().NODE_ENV === 'production' &&
+        dados.senha.trim().toLowerCase() === atendente.email.trim().toLowerCase()
+      ) {
+        this.logger.error(
+          { email: atendente.email },
+          'senha igual ao login recusada em produção: troque com deploy/servidor/senha-do-painel.sh',
+        );
+        return recusar('senha_igual_ao_login');
+      }
+
       // Segundo fator desligado: a senha basta e a sessão sai aqui. O registro em
       // auditoria diz `mfa: false` — quem ler a cadeia depois precisa saber que
       // aquele acesso passou sem o segundo fator, e não descobrir isso por dedução.
