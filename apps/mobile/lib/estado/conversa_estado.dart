@@ -45,6 +45,10 @@ class ConversaEstado extends ChangeNotifier {
     required this.chamado,
   }) {
     _assinatura = canal.eventos.listen(_receberEvento);
+    // O que o atendente mandou com o socket caído não vem pelo socket: busca ao religar.
+    _religou = canal.conectado.listen((ok) {
+      if (ok && !carregando) unawaited(buscarOQueFaltou());
+    });
     canal.assinar(chamado.id);
     carregar();
   }
@@ -55,6 +59,7 @@ class ConversaEstado extends ChangeNotifier {
   final Chamado chamado;
 
   late final StreamSubscription<EventoWs> _assinatura;
+  late final StreamSubscription<bool> _religou;
 
   final List<Mensagem> _doServidor = [];
   final Map<String, EstadoDeEnvio> _estadoDaFila = {};
@@ -93,6 +98,23 @@ class ConversaEstado extends ChangeNotifier {
     notifyListeners();
     unawaited(_marcarComoLidas());
     unawaited(despacharFila());
+  }
+
+  /// Mensagens desde a última que a tela tem, sem piscar a conversa.
+  Future<void> buscarOQueFaltou() async {
+    DateTime? ultima;
+    for (final m in _doServidor) {
+      if (ultima == null || m.criadaEm.isAfter(ultima)) ultima = m.criadaEm;
+    }
+    try {
+      final novas = await api.mensagens(chamado.id, desde: ultima, limite: 100);
+      if (novas.isEmpty) return;
+      novas.forEach(_reconciliar);
+      notifyListeners();
+      unawaited(_marcarComoLidas());
+    } on ErroDaApi {
+      // Sem rede de novo: a próxima religada tenta outra vez.
+    }
   }
 
   Future<void> _marcarComoLidas() async {
@@ -251,6 +273,7 @@ class ConversaEstado extends ChangeNotifier {
   void dispose() {
     _pararDigitando?.cancel();
     _assinatura.cancel();
+    _religou.cancel();
     // Sem `desassinar` aqui, de propósito. A sala é do app, não da tela: o
     // `ChamadosEstado` assina toda conversa em aberto para o contador de não lidas.
     // Desassinar ao sair da conversa fazia a resposta seguinte do atendente não

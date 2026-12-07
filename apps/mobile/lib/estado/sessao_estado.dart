@@ -65,7 +65,7 @@ class SessaoEstado extends ChangeNotifier {
     if (restaurada != null) {
       sessao = restaurada;
       estado = EstadoDaEntrada.dentro;
-      canal.conectar(restaurada.accessToken);
+      canal.conectar(api.tokenParaSocket);
       _ligarAvisos();
     }
     notifyListeners();
@@ -108,7 +108,7 @@ class SessaoEstado extends ChangeNotifier {
       );
       documentoEmUso = documento;
       estado = EstadoDaEntrada.dentro;
-      canal.conectar(sessao!.accessToken);
+      canal.conectar(api.tokenParaSocket);
       _ligarAvisos();
       notifyListeners();
       return true;

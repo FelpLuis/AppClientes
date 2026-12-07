@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../nucleo/ambiente.dart';
@@ -154,6 +155,28 @@ class Api {
     }
   }
 
+  /// Token de acesso para abrir o WebSocket, renovado antes se vence em menos de 1 min
+  /// (o socket não tem o "401 → renova → repete" das chamadas HTTP). Null sem sessão.
+  Future<String?> tokenParaSocket() async {
+    final atual = _sessao;
+    if (atual == null) return null;
+    if (venceEmBreve(atual.accessToken, DateTime.now()) && !await _renovar()) return null;
+    return _sessao?.accessToken;
+  }
+
+  /// Lê o `exp` do JWT. Token que não dá para ler segue como está: renovar à toa e
+  /// falhar derrubaria a sessão, e o gateway recusar só faz o socket tentar de novo.
+  @visibleForTesting
+  static bool venceEmBreve(String jwt, DateTime agora) {
+    try {
+      final carga = utf8.decode(base64Url.decode(base64Url.normalize(jwt.split('.')[1])));
+      final exp = ((jsonDecode(carga) as Map<String, dynamic>)['exp'] as num).toInt();
+      return agora.add(const Duration(minutes: 1)).isAfter(DateTime.fromMillisecondsSinceEpoch(exp * 1000));
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _renovar() {
     return _renovacaoEmCurso ??= _renovarDeVerdade().whenComplete(() {
       _renovacaoEmCurso = null;
@@ -168,7 +191,10 @@ class Api {
           corpo: {'refreshToken': atual.refreshToken}, comAutenticacao: false);
       await definirSessao(Sessao.deJson(j as Map<String, dynamic>));
       return true;
-    } on ErroDaApi {
+    } on ErroDaApi catch (e) {
+      // Sem rede não é recusa: a sessão continua e a próxima tentativa renova. (O
+      // socket renova ao religar, que no 4G é justamente quando a rede falta.)
+      if (e.semRede) return false;
       // Refresh recusado significa sessão encerrada — inclusive o caso de reuso
       // detectado, em que o servidor derrubou a família toda de propósito.
       await encerrarSessao();
