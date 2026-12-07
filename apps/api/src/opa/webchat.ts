@@ -14,6 +14,9 @@ import { io, type Socket } from 'socket.io-client';
  *                                      (o widget limita a 10 MB)
  *   <- customer-service-status({customerServiceId, status:'in-chat'|'finished'})
  *   <- Message(atendimentoId, 'enviada'|'recebida', mensagem)
+ *                                      'recebida' é o atendente ou o robô; a "API de
+ *                                      envio de mensagens" deixou de ser chamada em dez/2026
+ *   -> get_mensagens_atendimento_web_chat()   <- Messages([...]) histórico do atendimento
  *   -> encerrarAtendimento()
  *
  * Se o Opa mudar o widget, é aqui que quebra — e quebra lançando, para a fila tentar
@@ -32,15 +35,22 @@ export interface Confirmacao {
 
 interface MensagemDoSocket {
   id_user?: { _id?: string } | null;
+  id_rota?: unknown;
+}
+
+/** O que chega do Opa sem ser pedido: é por aqui que a resposta do atendente vem. */
+export interface Ouvintes {
+  sessao(opaSession: string): void;
+  recebida(atendimentoId: string, mensagem: Record<string, unknown>): void;
+  encerrado(atendimentoId: string): void;
+  caiu(): void;
 }
 
 export class SessaoDoWebchat {
-  private opaUser: string | null;
   private readonly socket: Socket;
 
-  private constructor(socket: Socket, opaUser: string | null) {
+  private constructor(socket: Socket) {
     this.socket = socket;
-    this.opaUser = opaUser;
   }
 
   static async abrir(
@@ -48,6 +58,7 @@ export class SessaoDoWebchat {
     canal: string,
     opaUser: string | null,
     timeoutMs: number,
+    ouvintes?: Ouvintes,
   ): Promise<SessaoDoWebchat> {
     const query = new URLSearchParams({ opa_tipo: 'page', opa_token: canal });
     if (opaUser) query.set('opa_session', opaUser);
@@ -57,12 +68,43 @@ export class SessaoDoWebchat {
       reconnection: false,
       timeout: timeoutMs,
     });
-    const sessao = new SessaoDoWebchat(socket, opaUser);
+    const sessao = new SessaoDoWebchat(socket);
     socket.on('opa_session', (id: unknown) => {
-      if (typeof id === 'string' && id) sessao.opaUser = id;
+      if (typeof id === 'string' && id) ouvintes?.sessao(id);
     });
+    if (ouvintes) {
+      socket.on('Message', (atendimentoId: unknown, modo: unknown, dados: unknown) => {
+        if (
+          modo === 'recebida' &&
+          typeof atendimentoId === 'string' &&
+          dados &&
+          typeof dados === 'object'
+        ) {
+          ouvintes.recebida(atendimentoId, dados as Record<string, unknown>);
+        }
+      });
+      // Histórico: o widget separa o que é do visitante pelo `id_user`; o resto é recebido.
+      socket.on('Messages', (lista: unknown) => {
+        if (!Array.isArray(lista)) return;
+        for (const m of lista as Array<MensagemDoSocket & Record<string, unknown>>) {
+          if (m && !m.id_user && typeof m.id_rota === 'string') ouvintes.recebida(m.id_rota, m);
+        }
+      });
+      socket.on(
+        'customer-service-status',
+        (estado: { status?: unknown; customerServiceId?: unknown } | null) => {
+          if (estado?.status === 'finished' && typeof estado.customerServiceId === 'string') {
+            ouvintes.encerrado(estado.customerServiceId);
+          }
+        },
+      );
+      socket.on('disconnect', () => ouvintes.caiu());
+    }
     await new Promise<void>((resolve, reject) => {
-      const desistir = setTimeout(() => reject(new Error('Webchat do Opa não conectou a tempo')), timeoutMs);
+      const desistir = setTimeout(
+        () => reject(new Error('Webchat do Opa não conectou a tempo')),
+        timeoutMs,
+      );
       socket.once('connect', () => {
         clearTimeout(desistir);
         resolve();
@@ -78,11 +120,9 @@ export class SessaoDoWebchat {
     return sessao;
   }
 
-  /** Identidade do visitante; o Opa manda logo depois de conectar. */
-  async identidade(esperaMs = 3000): Promise<string | null> {
-    const fim = Date.now() + esperaMs;
-    while (!this.opaUser && Date.now() < fim) await new Promise((r) => setTimeout(r, 100));
-    return this.opaUser;
+  /** Pede o histórico do atendimento aberto: traz o que chegou enquanto estava sem socket. */
+  pedirHistorico(): void {
+    this.socket.emit('get_mensagens_atendimento_web_chat');
   }
 
   async enviarTexto(conteudo: string, login: DadosLogin, timeoutMs: number): Promise<Confirmacao> {
@@ -105,7 +145,9 @@ export class SessaoDoWebchat {
    * que é a prova de que ela entrou num atendimento.
    */
   private async enviar(
-    mensagem: { tipo: 'texto'; conteudo: string } | { tipo: 'midia'; conteudo: { nomeArquivo: string; data: string } },
+    mensagem:
+      | { tipo: 'texto'; conteudo: string }
+      | { tipo: 'midia'; conteudo: { nomeArquivo: string; data: string } },
     login: DadosLogin,
     timeoutMs: number,
   ): Promise<Confirmacao> {
@@ -124,7 +166,12 @@ export class SessaoDoWebchat {
     });
     this.socket.emit('mensagem', '', '', {
       ...mensagem,
-      dadosLogin: { idWebPage: login.idWebPage, nomeUsuario: login.nomeUsuario, email: '', imagemPerfil: '' },
+      dadosLogin: {
+        idWebPage: login.idWebPage,
+        nomeUsuario: login.nomeUsuario,
+        email: '',
+        imagemPerfil: '',
+      },
     });
     return confirmada;
   }

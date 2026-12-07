@@ -105,6 +105,26 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 - **Os tokens do Opa (segurança, autenticação e a chave da URL) foram colados no chat em
   07/12: trocar no Opa e no `api.env`.**
 
+**Resposta do Opa não chegava ao app (07/12/2026, depois do deploy do `/webchat`):**
+
+- A ida funcionou no `.14` ("mensagens entregues ao Opa"), mas **nenhuma chamada** chegou a
+  `integracoes/opa/mensagens` — nem as do robô, que em 03/10 vinham por ela. Com o widget
+  novo o Opa entrega a resposta **pelo socket** (`Message(id, 'recebida', msg)`, mesmos
+  campos: `_id`, `id_atend.nome`, `mensagem`, `objeto`, `destinatario` = contato).
+  Conferido em UPD2026434415; reconectar com o `opa_session` mais novo volta ao mesmo
+  atendimento `in-chat`.
+- Novo `ConexoesDoOpa` (`opa/conexoes.ts`): um socket aberto por chamado em andamento no
+  Opa; o worker manda por ele (não abre outro) e ele fica ouvindo. Resposta → mesmo
+  `OpaService.aplicar` da rota (dedupe e anexos iguais), em fila por chamado (o Opa repete
+  a mensagem; duas juntas duplicavam). `finished` → fecha o chamado na hora. A cada 30 s
+  reabre o que caiu e pede o histórico (`get_mensagens_atendimento_web_chat`). Guarda cada
+  `opa_session` novo. Grava o atendimento ao receber (o robô responde antes do worker).
+  shortcut: um mapa por instância — com mais de uma API, travar no Redis.
+- A rota da "API de envio" continua no ar, caso o Opa volte a chamá-la.
+- e2e do Opa 8/8 (robô e atendente pelo socket, repetição sem duplicar, encerrar pelo
+  Opa); `pnpm check` e e2e 103/103. **Não verificado:** resposta de atendente de verdade.
+- **UPD2026434415** (teste) ficou aberto no Opa: encerrar pelo painel.
+
 **Conferência geral (07/12/2026) — tudo rodado de novo, com o Opa ponta a ponta:**
 
 - Pedido: todas as funcionalidades funcionando e o chat ligado ao Webchat do Opa!Suite.
