@@ -105,6 +105,13 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 - **Os tokens do Opa (segurança, autenticação e a chave da URL) foram colados no chat em
   07/12: trocar no Opa e no `api.env`.**
 
+**Conferido no `.14` (07/12/2026, fim do dia):** app 0.3.12 + API `5858805` — o cliente
+manda pelo app, a mensagem chega ao Opa, e a resposta do atendente aparece na conversa
+aberta sem reabrir. O ws-gw aceitou o handshake `bearer` pelo `wss://api.updown.com.br/ws`
+(teste com token de 2 min gerado no servidor). Os primeiros testes falharam por causa do
+deploy: o Redis (6380) e o ws-gw reiniciaram às 14:33–14:34, e o evento de quem respondeu
+nesse intervalo não volta pelo socket (só ao reabrir a conversa ou na próxima religada do app).
+
 **Chat do app em tempo real de verdade (07/12/2026, APK 0.3.12+15):**
 
 - Pedido: a resposta chegava, mas só aparecia ao reabrir a conversa. Três causas no app:
