@@ -5,8 +5,14 @@ import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
 import { ArmazenamentoService } from '../midia/armazenamento.service';
 import { opaLigado, type TarefaDoOpa } from './espelho';
-import { avisoDeArquivoGrande, LIMITE_DO_WEBCHAT_BYTES, nomeDoArquivoParaOpa, nomeNoOpa } from './texto';
-import { SessaoDoWebchat, type DadosLogin } from './webchat';
+import {
+  avisoDeArquivoGrande,
+  LIMITE_DO_WEBCHAT_BYTES,
+  nomeDoArquivoParaOpa,
+  nomeNoOpa,
+} from './texto';
+import { ConexoesDoOpa } from './conexoes';
+import type { DadosLogin } from './webchat';
 
 /**
  * O que o Opa já confirmou, por chamado: `<mensagem>` para o texto e `midia:<id>` para
@@ -17,7 +23,14 @@ const VALIDADE_ENVIADAS_S = 90 * 24 * 3600;
 
 type Envio =
   | { chave: string; tipo: 'texto'; texto: string }
-  | { chave: string; tipo: 'arquivo'; bucketKey: string; mime: string; bytes: number; nome: string };
+  | {
+      chave: string;
+      tipo: 'arquivo';
+      bucketKey: string;
+      mime: string;
+      bytes: number;
+      nome: string;
+    };
 
 /**
  * Leva o que o cliente escreve e anexa ao Webchat do Opa, entrando como o visitante
@@ -27,8 +40,8 @@ type Envio =
  * Anexo só vai depois de liberado pelo worker de mídia (varrido, foto sem EXIF): até
  * lá ele é pulado, e o worker de mídia enfileira a mensagem de novo quando liberar.
  *
- * Abre o socket, manda, confirma e fecha. A resposta do atendente não depende deste
- * socket: ela volta pela rota `integracoes/opa/mensagens` (OpaService).
+ * Manda pelo socket do chamado (`ConexoesDoOpa`), que fica aberto ouvindo a resposta do
+ * atendente; a rota `integracoes/opa/mensagens` continua valendo se o Opa voltar a chamá-la.
  *
  * Falha lança: a fila tenta de novo com recuo (ver `OPCOES_OPA` no relay).
  */
@@ -40,6 +53,7 @@ export class OpaWorker {
     private readonly uow: UnidadeDeTrabalho,
     private readonly redis: RedisService,
     private readonly armazenamento: ArmazenamentoService,
+    private readonly conexoes: ConexoesDoOpa,
   ) {}
 
   async enviar(tarefa: TarefaDoOpa, requestId: string): Promise<void> {
@@ -101,24 +115,24 @@ export class OpaWorker {
     // Encerrar um chamado que nunca chegou ao Opa: não há o que encerrar lá.
     if (pendentes.length === 0 && !(tarefa.encerrar && chamado.opaUser)) return;
 
-    const { OPA_URL, OPA_WEBCHAT_CANAL, OPA_TIMEOUT_MS } = config();
+    const { OPA_TIMEOUT_MS } = config();
     const login: DadosLogin = {
       idWebPage: `updown-app-${chamado.id}`,
       nomeUsuario: nomeNoOpa(chamado.customer.name, chamado.protocol),
     };
-    const sessao = await SessaoDoWebchat.abrir(OPA_URL, OPA_WEBCHAT_CANAL, chamado.opaUser, OPA_TIMEOUT_MS);
+    // O socket fica aberto depois do envio: é por ele que a resposta do atendente volta.
+    const sessao = await this.conexoes.obter(chamado.id, chamado.opaUser);
     try {
-      const opaUser = await sessao.identidade();
-      if (opaUser && opaUser !== chamado.opaUser) {
-        await this.gravar(chamado.id, { opaUser });
-      }
-
       for (const e of pendentes) {
         const ok =
           e.tipo === 'texto'
             ? await sessao.enviarTexto(e.texto, login, OPA_TIMEOUT_MS)
             : e.bytes > LIMITE_DO_WEBCHAT_BYTES
-              ? await sessao.enviarTexto(avisoDeArquivoGrande(e.mime, e.bytes), login, OPA_TIMEOUT_MS)
+              ? await sessao.enviarTexto(
+                  avisoDeArquivoGrande(e.mime, e.bytes),
+                  login,
+                  OPA_TIMEOUT_MS,
+                )
               : await sessao.enviarArquivo(
                   e.nome,
                   e.mime,
@@ -142,19 +156,27 @@ export class OpaWorker {
       if (tarefa.encerrar) {
         const encerrou = await sessao.encerrar(5000);
         this.logger.log({ chamado: chamado.id, encerrou }, 'encerramento enviado ao Opa');
+        this.conexoes.fechar(chamado.id);
       }
-    } finally {
-      sessao.fechar();
+    } catch (e) {
+      // Socket ruim: a próxima tentativa da fila abre outro.
+      this.conexoes.fechar(chamado.id);
+      throw e;
     }
     if (pendentes.length) {
-      this.logger.log({ chamado: chamado.id, envios: pendentes.length }, 'mensagens entregues ao Opa');
+      this.logger.log(
+        { chamado: chamado.id, envios: pendentes.length },
+        'mensagens entregues ao Opa',
+      );
     }
   }
 
   private async gravar(
     ticketId: string,
-    dados: { opaUser?: string; opaContatoId?: string; opaAtendimentoId?: string },
+    dados: { opaContatoId?: string; opaAtendimentoId?: string },
   ): Promise<void> {
-    await this.uow.executar(ATOR_SISTEMA, (tx) => tx.ticket.update({ where: { id: ticketId }, data: dados }));
+    await this.uow.executar(ATOR_SISTEMA, (tx) =>
+      tx.ticket.update({ where: { id: ticketId }, data: dados }),
+    );
   }
 }
