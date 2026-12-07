@@ -87,6 +87,27 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 - Verificado: tipos, lint, **282** testes; a classe do socket rodada contra o Opa.
   **Não verificado:** e2e e migration local (Docker parado).
 
+**Conferência geral (07/12/2026) — tudo rodado de novo, com o Opa ponta a ponta:**
+
+- Pedido: todas as funcionalidades funcionando e o chat ligado ao Webchat do Opa!Suite.
+  A ligação já existia (etapas 1–3 acima); faltava **prova automática** do caminho inteiro.
+- Novo `apps/api/test/opa.e2e-spec.ts` (6 testes): um servidor socket.io local fala o
+  protocolo do widget e o cliente real (`SessaoDoWebchat`) conecta nele. Cobre: 1ª mensagem
+  do chamado chega ao Webchat como o visitante `updown-app-<chamado>` com o protocolo no
+  nome; a seguinte volta ao mesmo visitante; resposta do atendente (rota da "API de envio")
+  aparece no app com o nome, uma vez só, e não ecoa ao Opa; chave/assinatura errada = 404;
+  conversa do site é ignorada; encerrar no app encerra lá. `socket.io` entrou como devDependency.
+- Corrigido o teste `chat-do-noc` "áudio anexado no NOC": contava também o áudio do
+  **cliente** do teste anterior (mesmo chamado). O código estava certo; o filtro agora é por
+  `remetente === 'staff'`.
+- Verificado neste ambiente (Postgres 16 + pgvector e Redis locais, S3 de teste no lugar do
+  MinIO, SMTP de teste no lugar do Mailpit — o Docker Hub não abre daqui): migrations + seed,
+  `pnpm check` (**354** unitários), `pnpm test:e2e` **101/101**, `pnpm build`, e no app
+  `flutter analyze` sem erro nem aviso e `flutter test` **146/146** (Flutter 3.50.2).
+- **Não verificado:** contra o Opa de verdade nesta rodada (as chaves `OPA_*` ficam só em
+  `/etc/updown/api.env` no `.14`), nem no aparelho. As etapas 2–3 do Opa precisam estar no
+  deploy do `.14` — o pacote `-opa` de 03/10 é da etapa 1 (commit `e34685f`).
+
 **Mudança fora de sessão (02/10/2026) — home enxuta e "Status da minha conexão":**
 
 - **Home** ficou só com: saudação + nome do assinante (sem o ícone de usuário), selo

@@ -253,9 +253,10 @@ describe('NOC → app', () => {
       .get(`/tickets/${chamadoId}/messages`)
       .set(comToken(sessao))
       .expect(200);
-    const audio = (r.body as Array<{ tipo: string; remetenteNome: string | null; midias: Array<Record<string, unknown>> }>).filter(
-      (m) => m.tipo === 'midia',
-    );
+    // O áudio do cliente, do teste anterior, está no mesmo chamado: conta só o do atendente.
+    const audio = (
+      r.body as Array<{ tipo: string; remetente: string; remetenteNome: string | null; midias: Array<Record<string, unknown>> }>
+    ).filter((m) => m.tipo === 'midia' && m.remetente === 'staff');
     expect(audio).toEqual([
       expect.objectContaining({
         remetenteNome: 'Ana',
