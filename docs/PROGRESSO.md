@@ -87,6 +87,24 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 - Verificado: tipos, lint, **282** testes; a classe do socket rodada contra o Opa.
   **Não verificado:** e2e e migration local (Docker parado).
 
+**Opa parou de receber o chat do app (07/12/2026) — o Opa mudou o widget:**
+
+- Sintoma no `.14`: "envio ao Opa falhou — Opa não confirmou a mensagem a tempo".
+- Causa (conferida contra `opasuite.updown.com.br`, `opa.js` atual): o widget agora fala
+  no namespace **`/webchat`** e a identidade do visitante é **`opa_session`** (evento e
+  query), não mais `opa_user`; `set_id_opa_user` sumiu. Na raiz o Opa responde e
+  desconecta (`41`). Sonda por polling, atendimento **UPD2026434383** (encerrado): no
+  `/webchat` a confirmação `Message(id, 'enviada', {id_user})` e o `dadosLogin.nomeUsuario`
+  seguem iguais. A coluna `tickets.opa_user` passa a guardar o `opa_session`.
+- O e2e do Opa agora derruba conexão na raiz, como o Opa: com o código antigo, 4 de 6 falham.
+- Junto, dois erros do mesmo log: o vigia do encerramento rodava fora de `comContexto`
+  ("Sem contexto de requisicao") e nunca fechou chamado; e `POST /tickets/:id/conexao`
+  dava 400 porque o app manda `avisos: null` (contrato agora aceita `null`; teste novo).
+- **Publicar no `.14`** para valer: pacote montado no servidor reaproveitando o
+  `/etc/updown/api.env` (os passos estão na conversa de 07/12).
+- **Os tokens do Opa (segurança, autenticação e a chave da URL) foram colados no chat em
+  07/12: trocar no Opa e no `api.env`.**
+
 **Conferência geral (07/12/2026) — tudo rodado de novo, com o Opa ponta a ponta:**
 
 - Pedido: todas as funcionalidades funcionando e o chat ligado ao Webchat do Opa!Suite.

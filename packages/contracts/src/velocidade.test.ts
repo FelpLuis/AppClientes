@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diagnosticoDoAparelho } from './velocidade';
+import { conexaoDoAparelho, diagnosticoDoAparelho } from './velocidade';
 
 const completo = {
   medidoEm: '2026-10-01T12:30:00.000-03:00',
@@ -44,5 +44,12 @@ describe('diagnosticoDoAparelho', () => {
 
   it('recusa tipo de conexão desconhecido', () => {
     expect(diagnosticoDoAparelho.safeParse({ ...completo, conexao: 'satelite' }).success).toBe(false);
+  });
+});
+
+describe('conexaoDoAparelho', () => {
+  it('aceita avisos null, como o app manda quando não há aviso', () => {
+    const corpo = { medidoEm: '2026-12-07T17:01:51.172947Z', conexao: 'movel', redeWifi: null, operadora: 'TIM', velocidade: null, avisos: null };
+    expect(conexaoDoAparelho.safeParse(corpo).success).toBe(true);
   });
 });

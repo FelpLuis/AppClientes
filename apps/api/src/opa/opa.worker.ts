@@ -112,7 +112,6 @@ export class OpaWorker {
       if (opaUser && opaUser !== chamado.opaUser) {
         await this.gravar(chamado.id, { opaUser });
       }
-      sessao.entrar(login);
 
       for (const e of pendentes) {
         const ok =

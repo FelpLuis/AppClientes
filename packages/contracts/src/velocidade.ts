@@ -96,7 +96,8 @@ export const conexaoDoAparelho = diagnosticoDoAparelho
   .extend({
     localizacao: diagnosticoDoAparelho.shape.localizacao.optional(),
     velocidade: diagnosticoDoAparelho.shape.velocidade.optional(),
-    avisos: diagnosticoDoAparelho.shape.avisos.optional(),
+    // O app manda `null` quando não há aviso (visto em produção em 07/12/2026).
+    avisos: diagnosticoDoAparelho.shape.avisos.nullish(),
   });
 export type ConexaoDoAparelho = z.infer<typeof conexaoDoAparelho>;
 

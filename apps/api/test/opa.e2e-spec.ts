@@ -35,7 +35,7 @@ const CONTATO = 'contato-0001';
 interface Recebida {
   opaUser: string;
   canal: string;
-  idWebPage: string | null;
+  idWebPage: string;
   tipo: string;
   conteudo: unknown;
   nomeUsuario: string;
@@ -61,19 +61,17 @@ function doOpa(corpo: object, { chave = CHAVE, assinatura = SEGURANCA } = {}) {
 beforeAll(async () => {
   http = createServer();
   opa = new ServidorIo(http);
-  opa.on('connection', (socket) => {
+  // Como o Opa desde dez/2026: a raiz desconecta, o widget fala em /webchat.
+  opa.on('connection', (socket) => socket.disconnect(true));
+  opa.of('/webchat').on('connection', (socket) => {
     const q = socket.handshake.query;
-    const opaUser = typeof q.opa_user === 'string' && q.opa_user ? q.opa_user : `visitante-${randomUUID()}`;
-    let idWebPage: string | null = null;
-    socket.emit('opa_user', opaUser);
-    socket.on('set_id_opa_user', (id: string) => {
-      idWebPage = id;
-    });
-    socket.on('mensagem', (_a: string, _b: string, m: { tipo: string; conteudo: unknown; dadosLogin: { nomeUsuario: string } }) => {
+    const opaUser = typeof q.opa_session === 'string' && q.opa_session ? q.opa_session : `visitante-${randomUUID()}`;
+    socket.emit('opa_session', opaUser);
+    socket.on('mensagem', (_a: string, _b: string, m: { tipo: string; conteudo: unknown; dadosLogin: { idWebPage: string; nomeUsuario: string } }) => {
       recebidas.push({
         opaUser,
         canal: String(q.opa_token),
-        idWebPage,
+        idWebPage: m.dadosLogin.idWebPage,
         tipo: m.tipo,
         conteudo: m.conteudo,
         nomeUsuario: m.dadosLogin.nomeUsuario,
