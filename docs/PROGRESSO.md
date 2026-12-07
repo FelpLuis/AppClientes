@@ -105,6 +105,30 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 - **Os tokens do Opa (segurança, autenticação e a chave da URL) foram colados no chat em
   07/12: trocar no Opa e no `api.env`.**
 
+**Conferido no `.14` (07/12/2026, fim do dia):** app 0.3.12 + API `5858805` — o cliente
+manda pelo app, a mensagem chega ao Opa, e a resposta do atendente aparece na conversa
+aberta sem reabrir. O ws-gw aceitou o handshake `bearer` pelo `wss://api.updown.com.br/ws`
+(teste com token de 2 min gerado no servidor). Os primeiros testes falharam por causa do
+deploy: o Redis (6380) e o ws-gw reiniciaram às 14:33–14:34, e o evento de quem respondeu
+nesse intervalo não volta pelo socket (só ao reabrir a conversa ou na próxima religada do app).
+
+**Chat do app em tempo real de verdade (07/12/2026, APK 0.3.12+15):**
+
+- Pedido: a resposta chegava, mas só aparecia ao reabrir a conversa. Três causas no app:
+  1. O WebSocket guardava o token do login (15 min): toda reconexão depois disso era
+     recusada pelo gateway e o app ficava sem tempo real até ser reaberto. Agora
+     `conectar` recebe `api.tokenParaSocket`, que lê o `exp` do JWT e renova antes.
+  2. Sem heartbeat: no 4G a conexão morre calada. `ping` a cada 20 s (o gateway já
+     respondia `pong`); sem resposta até o próximo, derruba e reabre. `conectado` só
+     dispara quando o gateway aceita (antes disparava antes do handshake).
+  3. O "ao voltar, busca o que perdeu (`?desde=`)" do comentário não existia: a conversa
+     agora faz `buscarOQueFaltou()` a cada religada, sem piscar a tela.
+- Junto: **refresh sem rede não desloga mais** (só recusa do servidor desloga) — o socket
+  renova na religada, que no 4G é justamente quando falta rede.
+- Verificado: `flutter analyze` limpo, `flutter test` 151/151 (4 novos em
+  `tempo_real_test.dart`), APK 60,2 MB. **Falta ver no aparelho.**
+- Pendente: `Ambiente.versaoApp` ainda diz `0.3.7` (não acompanha o `pubspec`).
+
 **Resposta do Opa não chegava ao app (07/12/2026, depois do deploy do `/webchat`):**
 
 - A ida funcionou no `.14` ("mensagens entregues ao Opa"), mas **nenhuma chamada** chegou a
