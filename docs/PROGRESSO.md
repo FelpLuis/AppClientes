@@ -87,6 +87,24 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
 - Verificado: tipos, lint, **282** testes; a classe do socket rodada contra o Opa.
   **Não verificado:** e2e e migration local (Docker parado).
 
+**Opa parou de receber o chat do app (07/12/2026) — o Opa mudou o widget:**
+
+- Sintoma no `.14`: "envio ao Opa falhou — Opa não confirmou a mensagem a tempo".
+- Causa (conferida contra `opasuite.updown.com.br`, `opa.js` atual): o widget agora fala
+  no namespace **`/webchat`** e a identidade do visitante é **`opa_session`** (evento e
+  query), não mais `opa_user`; `set_id_opa_user` sumiu. Na raiz o Opa responde e
+  desconecta (`41`). Sonda por polling, atendimento **UPD2026434383** (encerrado): no
+  `/webchat` a confirmação `Message(id, 'enviada', {id_user})` e o `dadosLogin.nomeUsuario`
+  seguem iguais. A coluna `tickets.opa_user` passa a guardar o `opa_session`.
+- O e2e do Opa agora derruba conexão na raiz, como o Opa: com o código antigo, 4 de 6 falham.
+- Junto, dois erros do mesmo log: o vigia do encerramento rodava fora de `comContexto`
+  ("Sem contexto de requisicao") e nunca fechou chamado; e `POST /tickets/:id/conexao`
+  dava 400 porque o app manda `avisos: null` (contrato agora aceita `null`; teste novo).
+- **Publicar no `.14`** para valer: pacote montado no servidor reaproveitando o
+  `/etc/updown/api.env` (os passos estão na conversa de 07/12).
+- **Os tokens do Opa (segurança, autenticação e a chave da URL) foram colados no chat em
+  07/12: trocar no Opa e no `api.env`.**
+
 **Conferência geral (07/12/2026) — tudo rodado de novo, com o Opa ponta a ponta:**
 
 - Pedido: todas as funcionalidades funcionando e o chat ligado ao Webchat do Opa!Suite.
@@ -104,6 +122,13 @@ continua no Perfil; **Cancelar** ficou sem nenhum caminho no app.
   MinIO, SMTP de teste no lugar do Mailpit — o Docker Hub não abre daqui): migrations + seed,
   `pnpm check` (**354** unitários), `pnpm test:e2e` **101/101**, `pnpm build`, e no app
   `flutter analyze` sem erro nem aviso e `flutter test` **146/146** (Flutter 3.50.2).
+- **APK 0.3.11+14 (07/12)**: `flutter build apk --release` com Flutter **3.47.1** (o do
+  `.metadata`; o 3.50 recusa o AGP 9.1.0), `API_URL=https://api.updown.com.br` e
+  `WS_URL=wss://api.updown.com.br/ws` (conferidos no `libapp.so`). 60,2 MB, chave de
+  depuração. E2e rerodado com banco zerado: 101/101.
+- **Publicação no `.14` não feita** desta sessão: a porta SSH 2225 recusa daqui e a chave
+  `ianoc_deploy` não está no container. Fazer da máquina de deploy com
+  `deploy/servidor/empacotar.sh` (migration 024 junto).
 - **Não verificado:** contra o Opa de verdade nesta rodada (as chaves `OPA_*` ficam só em
   `/etc/updown/api.env` no `.14`), nem no aparelho. As etapas 2–3 do Opa precisam estar no
   deploy do `.14` — o pacote `-opa` de 03/10 é da etapa 1 (commit `e34685f`).

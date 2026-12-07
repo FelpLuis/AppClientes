@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { ATOR_SISTEMA } from '../comum/contexto';
+import { randomUUID } from 'node:crypto';
+import { ATOR_SISTEMA, comContexto } from '../comum/contexto';
 import { RedisService } from '../comum/redis.service';
 import { UnidadeDeTrabalho } from '../comum/unidade-de-trabalho';
 import { config } from '../config/config';
@@ -51,6 +52,13 @@ export class VigiaDoOpa implements OnModuleInit, OnModuleDestroy {
   }
 
   async rodar(): Promise<void> {
+    // Fecha chamado e grava no audit_log: a auditoria exige um contexto, como no worker.
+    await comContexto({ requestId: randomUUID(), ator: { ...ATOR_SISTEMA }, ip: null, userAgent: null }, () =>
+      this.rodarNoContexto(),
+    );
+  }
+
+  private async rodarNoContexto(): Promise<void> {
     try {
       const pegou = await this.redis.cliente.set(CHAVE_DA_TRAVA, '1', 'EX', 50, 'NX');
       if (pegou !== 'OK') return;

@@ -3,12 +3,12 @@ import { io, type Socket } from 'socket.io-client';
 /**
  * Cliente do Webchat do Opa!Suite, falando o mesmo protocolo do widget do site
  * (`{OPA_URL}/js/opa.js`, socket.io 4). O Opa não documenta este protocolo; o que está
- * aqui foi conferido contra o servidor em 03/10/2026 (atendimento UPD2026367833):
+ * aqui foi conferido contra o servidor em 07/12/2026 (atendimento UPD2026434383).
+ * Até outubro era na raiz com `opa_user`; o Opa trocou e a raiz passou a desconectar.
  *
- *   conecta com  query opa_tipo=page&opa_token=<canal>[&opa_user=<visitante>]
- *   <- opa_user(id)                    identidade do visitante; reconectar com ela
+ *   conecta em   {OPA_URL}/webchat  query opa_tipo=page&opa_token=<canal>[&opa_session=<s>]
+ *   <- opa_session(s)                  identidade do visitante; reconectar com ela
  *                                      volta à mesma conversa
- *   -> set_id_opa_user(idWebPage)      o "login" do widget
  *   -> mensagem('', '', {tipo:'texto', conteudo, dadosLogin})
  *   -> mensagem('', '', {tipo:'midia', conteudo:{nomeArquivo, data:<data URL>}, dadosLogin})
  *                                      (o widget limita a 10 MB)
@@ -50,15 +50,15 @@ export class SessaoDoWebchat {
     timeoutMs: number,
   ): Promise<SessaoDoWebchat> {
     const query = new URLSearchParams({ opa_tipo: 'page', opa_token: canal });
-    if (opaUser) query.set('opa_user', opaUser);
-    const socket = io(url, {
+    if (opaUser) query.set('opa_session', opaUser);
+    const socket = io(`${url}/webchat`, {
       query: Object.fromEntries(query),
       transports: ['websocket'],
       reconnection: false,
       timeout: timeoutMs,
     });
     const sessao = new SessaoDoWebchat(socket, opaUser);
-    socket.on('opa_user', (id: unknown) => {
+    socket.on('opa_session', (id: unknown) => {
       if (typeof id === 'string' && id) sessao.opaUser = id;
     });
     await new Promise<void>((resolve, reject) => {
@@ -83,10 +83,6 @@ export class SessaoDoWebchat {
     const fim = Date.now() + esperaMs;
     while (!this.opaUser && Date.now() < fim) await new Promise((r) => setTimeout(r, 100));
     return this.opaUser;
-  }
-
-  entrar(login: DadosLogin): void {
-    this.socket.emit('set_id_opa_user', login.idWebPage);
   }
 
   async enviarTexto(conteudo: string, login: DadosLogin, timeoutMs: number): Promise<Confirmacao> {
